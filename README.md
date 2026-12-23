@@ -1,0 +1,49 @@
+# Website bán laptop đa thương hiệu
+
+Đồ án cuối kỳ môn **Thương mại điện tử** · Nhóm 5 thành viên · Kế hoạch 14 ngày
+
+Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc laptop theo giá, hãng và thông số, chọn một cấu hình có sẵn, đặt hàng rồi theo dõi giao nhận và thời hạn bảo hành. Cửa hàng quản lý giá và tồn kho theo từng mã cấu hình (SKU).
+
+**Giai đoạn hiện tại** là phân tích nghiệp vụ. Kho mã chứa tài liệu, sơ đồ và kịch bản kiểm thử dự kiến. Nhóm chưa chốt công nghệ và chưa có ứng dụng để chạy.
+
+## Quy trình bán hàng
+
+![Quy trình đặt hàng, xác nhận COD hoặc QR, xuất kho, giao hàng và xử lý hủy](images/01-don-hang.svg)
+
+| Quyết định | Quy tắc áp dụng |
+|---|---|
+| Cấu hình | Mỗi mẫu có một trang chi tiết. Mọi tiêu chí lọc phải khớp trên cùng một SKU. Khách chỉ chọn phiên bản đã được cửa hàng khai báo. |
+| COD | Giữ đủ hàng khi cửa hàng xác nhận đơn. Thu tiền khi giao thành công. |
+| Chuyển khoản QR | Giữ đủ hàng trước khi hiển thị QR. Quản trị viên kiểm tra khoản ghi có và xác nhận thủ công. Nút “Tôi đã chuyển khoản” chỉ gửi thông báo, không gia hạn giữ máy. |
+| Kho | Quản lý một kho, nhà cung cấp và phiếu nhập. Xuất khi bàn giao cho vận chuyển. Khi giao thất bại, chỉ nhập lại hàng đã nhận và kiểm tra đạt. |
+| Bảo hành | Tính từ ngày giao thành công theo thời hạn đã lưu cho từng mặt hàng khi đặt. Khách tra cứu trong đơn và liên hệ cửa hàng bằng mã đơn cùng SKU. |
+
+**Số có thể bán = Tồn đạt chuẩn − Số giữ tạm cho QR − Số giữ cho đơn đã xác nhận chưa xuất.**
+
+Khi duyệt QR, hệ thống chuyển lượng đã giữ tạm sang giữ cho đơn đã xác nhận. Máy chỉ rời kho một lần khi bàn giao.
+
+## Tài liệu và sơ đồ
+
+| Đọc theo thứ tự | Nội dung | Sơ đồ |
+|---|---|---|
+| [1. Định hướng đồ án](docs/DINH-HUONG-DO-AN.md) | Phạm vi, chi phí một đơn, phân công, tiến độ và kịch bản bảo vệ | [Vòng đời đơn hàng](images/01-don-hang.svg) |
+| [2. Cấu hình bán sẵn](docs/NGHIEP-VU-CAU-HINH.md) | Bộ lọc, biến thể, giỏ hàng và dữ liệu cần giữ khi đặt | [Mẫu và SKU](images/02-cau-hinh.svg) · [Quan hệ dữ liệu](images/07-quan-he-du-lieu.svg) |
+| [3. Đơn hàng và tồn kho](docs/NGHIEP-VU-DON-HANG-TON-KHO.md) | Trạng thái đơn, kiểm kê, xử lý hủy và giao thất bại | [Nhập, giữ và xuất kho](images/03-nhap-va-giu-kho.svg) |
+| [4. Chuyển khoản QR](docs/NGHIEP-VU-THANH-TOAN-QR.md) | Đối chiếu thủ công, hết hạn giữ, giao dịch sai lệch và hoàn tiền | [Thanh toán](images/04-thanh-toan-qr.svg) · [Báo chuyển](images/05-bao-chuyen-khoan.svg) · [Ngoài giờ](images/06-qr-ngoai-gio.svg) |
+
+## Tình huống để nhóm kiểm tra cùng nhau
+
+Giả sử trong giờ trực, kho còn một A32 và hai A16. Một đơn COD mua A32 đang chờ xác nhận. Khách khác đặt A32 qua QR với giá 17.900.000 đ và mã giảm 300.000 đ.
+
+1. Khi QR xuất hiện, cửa hàng đã giữ chiếc A32 cuối. Đơn COD chưa thể xác nhận. Hai chiếc A16 vẫn còn bán.
+2. Khách báo đã chuyển 17.600.000 đ. Thời hạn giữ không thay đổi. Quản trị viên đối chiếu với bảng kê mẫu trước khi xác nhận.
+3. Nếu khoản thu khớp trong hạn, giao máy với tiền thu hộ bằng 0 đ. Nếu hết hạn mà chưa duyệt, nhả máy và lưu hồ sơ để xử lý khoản tiền có thể đến muộn.
+
+Các con số và khung giờ trong tài liệu là dữ liệu minh họa. Buổi demo dùng bảng kê mẫu, không chuyển tiền thật và không cần kết nối ngân hàng.
+
+## Báo cáo tham khảo
+
+Hai báo cáo do giảng viên cung cấp để tham khảo cách phân tích nghiệp vụ. Các số trang trong tài liệu tính từ trang bìa PDF.
+
+- [OneShop – Sàn mỹ phẩm](docs/BaoCaoTMDT1.pdf)
+- [Website bán đồ công nghệ](docs/BAOCAO_TMĐT2.pdf)

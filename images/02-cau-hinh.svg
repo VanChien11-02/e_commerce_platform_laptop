@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="581" viewBox="0 0 1080 581" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Một mẫu máy, nhiều cấu hình có sẵn</title>
+<desc id="desc">Ví dụ minh họa với mẫu A15. Mỗi SKU có giá và tồn riêng.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path fill="#61798B" d="M0 0L10 5L0 10Z"/></marker></defs>
+<rect x="0" y="0" width="1080" height="581" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<rect x="40" y="29" width="7" height="61" fill="#006B61" stroke="none" stroke-width="1.5" rx="3"/>
+<text x="66" y="54" font-size="31" font-weight="700" text-anchor="start" fill="#142D45">Một mẫu máy, nhiều cấu hình có sẵn</text>
+<text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">Ví dụ minh họa với mẫu A15. Mỗi SKU có giá và tồn riêng.</text>
+<text x="1036" y="53" font-size="23" font-weight="700" text-anchor="end" fill="#006B61">02</text>
+<rect x="270" y="124" width="540" height="87" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="540" y="161.5" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Mẫu A15 · Core i5</text>
+<text x="540" y="188.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Dùng chung trang chi tiết, ảnh và mô tả mẫu.</text>
+<path d="M540 211V236M156 236H924" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round"/>
+<path d="M156 236V269" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="40" y="272" width="232" height="144" fill="#FFF2E9" stroke="#E9BFA0" stroke-width="1.5" rx="12"/>
+<text x="156" y="312" font-size="21" font-weight="700" text-anchor="middle" fill="#9A4927">A8</text>
+<text x="156" y="339" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">8 GB / 512 GB</text>
+<text x="156" y="362" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">14.900.000 đ</text>
+<text x="156" y="385" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Hết hàng</text>
+<path d="M412 236V269" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="296" y="272" width="232" height="144" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="412" y="312" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">A16</text>
+<text x="412" y="339" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">16 GB / 512 GB</text>
+<text x="412" y="362" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">16.900.000 đ</text>
+<text x="412" y="385" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Còn 2 máy</text>
+<path d="M668 236V269" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="552" y="272" width="232" height="144" fill="#E6F6F1" stroke="#80C5B0" stroke-width="1.5" rx="12"/>
+<text x="668" y="312" font-size="21" font-weight="700" text-anchor="middle" fill="#006B61">A32</text>
+<text x="668" y="339" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">32 GB / 512 GB</text>
+<text x="668" y="362" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">17.900.000 đ</text>
+<text x="668" y="385" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Còn 1 máy</text>
+<path d="M924 236V269" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="808" y="272" width="232" height="144" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="924" y="312" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">A16T</text>
+<text x="924" y="339" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">16 GB / 1 TB</text>
+<text x="924" y="362" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">18.900.000 đ</text>
+<text x="924" y="385" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Còn 2 máy</text>
+<text x="540" y="456" font-size="20" font-weight="700" text-anchor="middle" fill="#142D45">Lọc RAM 32 GB → A32. Thêm điều kiện SSD 1 TB → không có kết quả cho mẫu A15.</text>
+<text x="540" y="486" font-size="18" font-weight="400" text-anchor="middle" fill="#445D72">Bản A16T có SSD 1 TB nhưng chỉ có 16 GB RAM.</text>
+<rect x="40" y="515" width="1000" height="48" fill="#142D45" stroke="none" stroke-width="1.5" rx="9"/>
+<text x="540" y="546" font-size="18" font-weight="700" text-anchor="middle" fill="#FFFFFF">Mọi tiêu chí lọc phải cùng khớp trên một SKU đang bán và còn hàng.</text>
+</svg>

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="761" viewBox="0 0 1080 761" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Quan hệ dữ liệu cốt lõi</title>
+<desc id="desc">Mô hình khái niệm cho nhóm thảo luận. Trên mỗi mũi tên, 1–N nghĩa là một liên kết với nhiều.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path fill="#61798B" d="M0 0L10 5L0 10Z"/></marker></defs>
+<rect x="0" y="0" width="1080" height="761" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<rect x="40" y="29" width="7" height="61" fill="#006B61" stroke="none" stroke-width="1.5" rx="3"/>
+<text x="66" y="54" font-size="31" font-weight="700" text-anchor="start" fill="#142D45">Quan hệ dữ liệu cốt lõi</text>
+<text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">Mô hình khái niệm cho nhóm thảo luận. Trên mỗi mũi tên, 1–N nghĩa là một liên kết với nhiều.</text>
+<text x="1036" y="53" font-size="23" font-weight="700" text-anchor="end" fill="#006B61">07</text>
+<rect x="40" y="126" width="300" height="82" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="190" y="161" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Thương hiệu</text>
+<text x="190" y="188" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Hãng laptop</text>
+<rect x="390" y="126" width="300" height="82" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="540" y="161" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Mẫu laptop</text>
+<text x="540" y="188" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Tên, mô tả, ảnh</text>
+<rect x="740" y="126" width="300" height="82" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="890" y="161" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Danh mục</text>
+<text x="890" y="188" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Nhóm sản phẩm</text>
+<rect x="390" y="294" width="300" height="82" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="540" y="329" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Phiên bản</text>
+<text x="540" y="356" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">SKU, cấu hình, giá, tồn</text>
+<rect x="40" y="294" width="300" height="82" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="190" y="329" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Dòng giỏ hàng</text>
+<text x="190" y="356" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">SKU, số lượng</text>
+<rect x="740" y="294" width="300" height="82" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="890" y="329" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Dòng phiếu nhập</text>
+<text x="890" y="356" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">SKU, số nhận, giá nhập</text>
+<rect x="40" y="460" width="300" height="82" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="190" y="495" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Giỏ hàng</text>
+<text x="190" y="522" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Thuộc về khách</text>
+<rect x="390" y="460" width="300" height="82" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="540" y="495" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Dòng đơn hàng</text>
+<text x="540" y="522" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">SKU, giá chốt, bảo hành</text>
+<rect x="740" y="460" width="300" height="82" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="890" y="495" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Phiếu nhập</text>
+<text x="890" y="522" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Nhà cung cấp, ngày nhận</text>
+<rect x="40" y="592" width="300" height="82" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="190" y="627" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Giao dịch</text>
+<text x="190" y="654" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Mã đối chiếu, số tiền</text>
+<rect x="390" y="592" width="300" height="82" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="540" y="627" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Đơn hàng</text>
+<text x="540" y="654" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Khách, trạng thái, tổng</text>
+<rect x="740" y="592" width="300" height="82" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="890" y="627" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Nhà cung cấp</text>
+<text x="890" y="654" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Tên và liên hệ</text>
+<path d="M340 167H388" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="365" y="154" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M740 167H692" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="715" y="154" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M390 335H342" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="365" y="322" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M690 335H738" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="715" y="322" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M390 633H342" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="365" y="620" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M540 208V292" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="575" y="255" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M190 460V378" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="225" y="424" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M540 376V458" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="575" y="422" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M890 460V378" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="925" y="424" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M540 592V544" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="575" y="573" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<path d="M890 592V544" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="925" y="573" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">1–N</text>
+<rect x="40" y="695" width="1000" height="48" fill="#142D45" stroke="none" stroke-width="1.5" rx="9"/>
+<text x="540" y="726" font-size="18" font-weight="700" text-anchor="middle" fill="#FFFFFF">Mỗi dòng đơn lưu cấu hình và giá lúc đặt. Đổi giá trong danh mục không làm đổi đơn cũ.</text>
+</svg>

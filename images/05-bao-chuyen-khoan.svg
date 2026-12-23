@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="621" viewBox="0 0 1080 621" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Khi khách bấm “Tôi đã chuyển khoản”</title>
+<desc id="desc">Đơn DH1042 được tạo lúc 10:00. Thao tác báo chuyển là tùy chọn.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path fill="#61798B" d="M0 0L10 5L0 10Z"/></marker></defs>
+<rect x="0" y="0" width="1080" height="621" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<rect x="40" y="29" width="7" height="61" fill="#006B61" stroke="none" stroke-width="1.5" rx="3"/>
+<text x="66" y="54" font-size="31" font-weight="700" text-anchor="start" fill="#142D45">Khi khách bấm “Tôi đã chuyển khoản”</text>
+<text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">Đơn DH1042 được tạo lúc 10:00. Thao tác báo chuyển là tùy chọn.</text>
+<text x="1036" y="53" font-size="23" font-weight="700" text-anchor="end" fill="#006B61">05</text>
+<rect x="40" y="124" width="300" height="94" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="190" y="165" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Khách bấm báo</text>
+<text x="190" y="192" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Kiểm tra đơn của khách</text>
+<rect x="390" y="124" width="300" height="94" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="540" y="165" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Ghi lần báo đầu</text>
+<text x="540" y="192" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Ẩn QR, không gia hạn</text>
+<rect x="740" y="124" width="300" height="94" fill="#E6F6F1" stroke="#80C5B0" stroke-width="1.5" rx="12"/>
+<text x="890" y="165" font-size="21" font-weight="700" text-anchor="middle" fill="#006B61">Chờ đối chiếu</text>
+<text x="890" y="192" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Admin kiểm tra khoản thu</text>
+<path d="M342 171h44" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M692 171h44" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M167 357H913" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round"/>
+<text x="167" y="321" font-size="26" font-weight="700" text-anchor="middle" fill="#142D45">10:00</text>
+<rect x="158" y="348" width="18" height="18" fill="#006B61" stroke="none" stroke-width="1.5" rx="9"/>
+<text x="167" y="410" font-size="20" font-weight="700" text-anchor="middle" fill="#142D45">Giữ tạm 1 A32</text>
+<text x="167" y="442" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Mời khách chuyển tiền</text>
+<text x="541" y="321" font-size="26" font-weight="700" text-anchor="middle" fill="#142D45">10:15</text>
+<rect x="532" y="348" width="18" height="18" fill="#006B61" stroke="none" stroke-width="1.5" rx="9"/>
+<text x="541" y="410" font-size="20" font-weight="700" text-anchor="middle" fill="#142D45">Hết hạn chuyển</text>
+<text x="541" y="442" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Ẩn QR nếu còn hiển thị</text>
+<text x="913" y="321" font-size="26" font-weight="700" text-anchor="middle" fill="#142D45">10:30</text>
+<rect x="904" y="348" width="18" height="18" fill="#9A4927" stroke="none" stroke-width="1.5" rx="9"/>
+<text x="913" y="410" font-size="20" font-weight="700" text-anchor="middle" fill="#142D45">Hết hạn giữ tạm</text>
+<text x="913" y="442" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Nhả nếu chưa duyệt</text>
+<text x="540" y="505" font-size="20" font-weight="700" text-anchor="middle" fill="#006B61">Nếu đã duyệt lúc 10:22, máy vẫn được giữ để giao sau 10:30.</text>
+<rect x="40" y="555" width="1000" height="48" fill="#142D45" stroke="none" stroke-width="1.5" rx="9"/>
+<text x="540" y="586" font-size="18" font-weight="700" text-anchor="middle" fill="#FFFFFF">Báo một lần, bấm lặp hay quên bấm đều không thay đổi thời hạn giữ máy.</text>
+</svg>

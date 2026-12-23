@@ -1,0 +1,14 @@
+# Local tools and generated analysis
+/.agents/
+/.codex/
+/graphify-out/
+/tmp/
+
+# Local configuration
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

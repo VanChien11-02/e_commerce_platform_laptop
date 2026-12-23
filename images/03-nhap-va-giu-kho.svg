@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="722" viewBox="0 0 1080 722" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Nhập hàng, giữ hàng và xuất kho</title>
+<desc id="desc">Ví dụ với 2 máy A32 đạt kiểm tra. Mỗi bước chỉ cập nhật kho một lần.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path fill="#61798B" d="M0 0L10 5L0 10Z"/></marker></defs>
+<rect x="0" y="0" width="1080" height="722" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<rect x="40" y="29" width="7" height="61" fill="#006B61" stroke="none" stroke-width="1.5" rx="3"/>
+<text x="66" y="54" font-size="31" font-weight="700" text-anchor="start" fill="#142D45">Nhập hàng, giữ hàng và xuất kho</text>
+<text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">Ví dụ với 2 máy A32 đạt kiểm tra. Mỗi bước chỉ cập nhật kho một lần.</text>
+<text x="1036" y="53" font-size="23" font-weight="700" text-anchor="end" fill="#006B61">03</text>
+<rect x="40" y="125" width="300" height="94" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="190" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Lập phiếu nhập</text>
+<text x="190" y="193" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Nhà cung cấp, SKU, giá nhập</text>
+<rect x="390" y="125" width="300" height="94" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="540" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Kiểm đếm</text>
+<text x="540" y="193" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Xác nhận số máy đạt chuẩn</text>
+<rect x="740" y="125" width="300" height="94" fill="#E6F6F1" stroke="#80C5B0" stroke-width="1.5" rx="12"/>
+<text x="890" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#006B61">Cộng kho</text>
+<text x="890" y="193" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Ghi phiếu và lịch sử nhập</text>
+<path d="M342 172h44" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M692 172h44" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="62" y="274" font-size="19" font-weight="700" text-anchor="start" fill="#445D72">Sự kiện</text>
+<text x="560" y="274" font-size="19" font-weight="700" text-anchor="middle" fill="#445D72">Trong kho</text>
+<text x="748" y="274" font-size="19" font-weight="700" text-anchor="middle" fill="#445D72">Đang giữ</text>
+<text x="933" y="274" font-size="19" font-weight="700" text-anchor="middle" fill="#445D72">Có thể bán</text>
+<rect x="40" y="292" width="1000" height="52" fill="#F0F4F8" stroke="none" stroke-width="1.5" rx="6"/>
+<text x="62" y="325" font-size="19" font-weight="400" text-anchor="start" fill="#142D45">Nhận 2 máy từ nhà cung cấp</text>
+<text x="560" y="325" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">2</text>
+<text x="748" y="325" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">0</text>
+<text x="933" y="325" font-size="19" font-weight="700" text-anchor="middle" fill="#006B61">2</text>
+<rect x="40" y="348" width="1000" height="52" fill="#F7F9FB" stroke="none" stroke-width="1.5" rx="6"/>
+<text x="62" y="381" font-size="19" font-weight="400" text-anchor="start" fill="#142D45">Giữ 1 máy cho đơn QR</text>
+<text x="560" y="381" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">2</text>
+<text x="748" y="381" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">1</text>
+<text x="933" y="381" font-size="19" font-weight="700" text-anchor="middle" fill="#006B61">1</text>
+<rect x="40" y="404" width="1000" height="52" fill="#F0F4F8" stroke="none" stroke-width="1.5" rx="6"/>
+<text x="62" y="437" font-size="19" font-weight="400" text-anchor="start" fill="#142D45">Admin duyệt đủ tiền</text>
+<text x="560" y="437" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">2</text>
+<text x="748" y="437" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">1</text>
+<text x="933" y="437" font-size="19" font-weight="700" text-anchor="middle" fill="#006B61">1</text>
+<rect x="40" y="460" width="1000" height="52" fill="#E6F6F1" stroke="none" stroke-width="1.5" rx="6"/>
+<text x="62" y="493" font-size="19" font-weight="400" text-anchor="start" fill="#142D45">Bàn giao 1 máy cho vận chuyển</text>
+<text x="560" y="493" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">1</text>
+<text x="748" y="493" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">0</text>
+<text x="933" y="493" font-size="19" font-weight="700" text-anchor="middle" fill="#006B61">1</text>
+<rect x="40" y="516" width="1000" height="52" fill="#F0F4F8" stroke="none" stroke-width="1.5" rx="6"/>
+<text x="62" y="549" font-size="19" font-weight="400" text-anchor="start" fill="#142D45">Khách từ chối, máy đang về</text>
+<text x="560" y="549" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">1</text>
+<text x="748" y="549" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">0</text>
+<text x="933" y="549" font-size="19" font-weight="700" text-anchor="middle" fill="#006B61">1</text>
+<rect x="40" y="572" width="1000" height="52" fill="#F7F9FB" stroke="none" stroke-width="1.5" rx="6"/>
+<text x="62" y="605" font-size="19" font-weight="400" text-anchor="start" fill="#142D45">Nhận lại máy, kiểm tra đạt</text>
+<text x="560" y="605" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">2</text>
+<text x="748" y="605" font-size="19" font-weight="400" text-anchor="middle" fill="#142D45">0</text>
+<text x="933" y="605" font-size="19" font-weight="700" text-anchor="middle" fill="#006B61">2</text>
+<rect x="40" y="656" width="1000" height="48" fill="#142D45" stroke="none" stroke-width="1.5" rx="9"/>
+<text x="540" y="687" font-size="18" font-weight="700" text-anchor="middle" fill="#FFFFFF">Còn bán = Trong kho đạt chuẩn − Giữ tạm QR − Giữ cho đơn đã xác nhận chưa xuất.</text>
+</svg>

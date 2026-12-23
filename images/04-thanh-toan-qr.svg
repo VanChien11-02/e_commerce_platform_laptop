@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="680" viewBox="0 0 1080 680" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Chuyển khoản QR và đối chiếu thủ công</title>
+<desc id="desc">Ví dụ đơn DH1042, tổng cần nhận 17.600.000 đ. Thời gian minh họa trong giờ trực.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path fill="#61798B" d="M0 0L10 5L0 10Z"/></marker></defs>
+<rect x="0" y="0" width="1080" height="680" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<rect x="40" y="29" width="7" height="61" fill="#006B61" stroke="none" stroke-width="1.5" rx="3"/>
+<text x="66" y="54" font-size="31" font-weight="700" text-anchor="start" fill="#142D45">Chuyển khoản QR và đối chiếu thủ công</text>
+<text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">Ví dụ đơn DH1042, tổng cần nhận 17.600.000 đ. Thời gian minh họa trong giờ trực.</text>
+<text x="1036" y="53" font-size="23" font-weight="700" text-anchor="end" fill="#006B61">04</text>
+<rect x="40" y="122" width="300" height="94" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="190" y="163" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Kiểm tra đơn</text>
+<text x="190" y="190" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Đủ hàng và hạn mức</text>
+<rect x="390" y="122" width="300" height="94" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="540" y="163" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Giữ tạm toàn đơn</text>
+<text x="540" y="190" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Khóa giá và hạn giữ</text>
+<rect x="740" y="122" width="300" height="94" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="890" y="163" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Hiển thị mã QR</text>
+<text x="890" y="190" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Nội dung LT1042</text>
+<path d="M342 169h44" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M692 169h44" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M890 216V247H540V276" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="290" y="279" width="500" height="90" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="540" y="318" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Admin đối chiếu tài khoản nhận</text>
+<text x="540" y="345" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Kiểm tra số tiền, nội dung và mã giao dịch.</text>
+<path d="M540 369V395H190V450" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M540 395V450" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M540 395H890V450" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="205" y="430" font-size="16" font-weight="700" text-anchor="start" fill="#445D72">Khớp đủ, còn hạn</text>
+<text x="555" y="430" font-size="16" font-weight="700" text-anchor="start" fill="#445D72">Hết hạn giữ</text>
+<text x="905" y="430" font-size="16" font-weight="700" text-anchor="start" fill="#445D72">Tiền chưa khớp</text>
+<rect x="40" y="453" width="300" height="115" fill="#E6F6F1" stroke="#80C5B0" stroke-width="1.5" rx="12"/>
+<text x="190" y="491.5" font-size="21" font-weight="700" text-anchor="middle" fill="#006B61">Xác nhận đơn</text>
+<text x="190" y="518.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Giữ nguyên số máy.</text>
+<text x="190" y="541.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Phiếu giao thu hộ 0 đ.</text>
+<rect x="390" y="453" width="300" height="115" fill="#FFF2E9" stroke="#E9BFA0" stroke-width="1.5" rx="12"/>
+<text x="540" y="491.5" font-size="21" font-weight="700" text-anchor="middle" fill="#9A4927">Hủy và nhả máy</text>
+<text x="540" y="518.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Lưu lịch sử để đối chiếu</text>
+<text x="540" y="541.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">khoản tiền đến sau.</text>
+<rect x="740" y="453" width="300" height="115" fill="#FFF2E9" stroke="#E9BFA0" stroke-width="1.5" rx="12"/>
+<text x="890" y="491.5" font-size="21" font-weight="700" text-anchor="middle" fill="#9A4927">Cần xử lý</text>
+<text x="890" y="518.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Xác minh, liên hệ khách,</text>
+<text x="890" y="541.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">theo dõi khoản cần hoàn.</text>
+<rect x="40" y="614" width="1000" height="48" fill="#142D45" stroke="none" stroke-width="1.5" rx="9"/>
+<text x="540" y="645" font-size="18" font-weight="700" text-anchor="middle" fill="#FFFFFF">Khách không cần bấm báo để được đối chiếu. Chỉ admin mới xác nhận tiền đã về.</text>
+</svg>
