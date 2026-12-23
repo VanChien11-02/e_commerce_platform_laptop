@@ -6,6 +6,12 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 **[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · Dự án đã có khung Spring Boot, React với TypeScript và PostgreSQL. Màn hình hiện tại dành cho phát triển. Các chức năng bán hàng, đăng nhập và xác thực JWT đang chờ triển khai.
 
+## Quy định Git bắt buộc
+
+**Mỗi nhiệm vụ phải bắt đầu trên một nhánh mới từ `main` đã cập nhật.** Không code, commit hoặc push trực tiếp lên `main`. Push nhánh của mình, mở pull request vào `main` và chỉ merge khi **Build and test** của commit mới nhất đã đạt.
+
+Xem [các lệnh Git mẫu và cách xử lý khi CI lỗi](docs/PHAN-CONG-THANH-VIEN.md#git-ci) và [workflow GitHub Actions](.github/workflows/ci.yml).
+
 ## Chạy nhanh bằng Docker
 
 Sau khi clone, mở Docker Desktop ở chế độ Linux containers rồi chạy từ thư mục có [compose.yaml](compose.yaml). Chỉ cần Docker kèm Compose, không cần cài riêng Java, Maven, Node.js hay PostgreSQL.

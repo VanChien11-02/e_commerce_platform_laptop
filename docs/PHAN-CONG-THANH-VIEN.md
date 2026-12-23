@@ -2,6 +2,8 @@
 
 **5 thành viên · 14 ngày · React + TypeScript · Spring Boot · PostgreSQL**
 
+**Bắt buộc cho TV1–TV5** — Mỗi nhiệm vụ dùng một nhánh mới tách từ `main` đã cập nhật. Không code, commit hoặc push trực tiếp lên `main`. Xem [quy trình Git và CI](#git-ci) trước khi bắt đầu.
+
 **TV1 phụ trách toàn bộ frontend khách hàng và quản trị**, từ thiết kế, dựng trang, kết nối API đến kiểm tra giao diện cuối cùng. TV1 cũng phụ trách backend tài khoản và bảo mật. TV2–TV5 làm backend theo nghiệp vụ và được trực tiếp chỉnh frontend thuộc phần mình khi cần tích hợp hoặc sửa lỗi.
 
 ## 1. Ai phụ trách phần nào?
@@ -91,6 +93,46 @@ Các thư mục nghiệp vụ trên nằm trong `frontend/src/features/` theo c�
 | 10–12 | Kiểm thử phân quyền, giao thất bại, hoàn tiền, bảo hành và đánh giá. Khóa tính năng, sửa lỗi và chụp bằng chứng. |
 | 13–14 | Tổng hợp báo cáo, tập bảo vệ, chạy lại trên máy trình chiếu và dự phòng sự cố. |
 
-Mỗi người dùng nhánh ngắn theo chức năng, cập nhật từ `main` trước khi tích hợp và gửi pull request kèm cách kiểm tra. Với thay đổi giao diện, đính kèm ảnh. Với thay đổi API, cập nhật mẫu request, response và lỗi liên quan. Mỗi người viết phần báo cáo nghiệp vụ của mình, chuẩn bị ít nhất một ca thành công và một ca ngoại lệ.
+Mỗi người viết phần báo cáo nghiệp vụ của mình, chuẩn bị ít nhất một ca thành công và một ca ngoại lệ.
+
+<a id="git-ci"></a>
+
+## 6. Quy trình Git và CI bắt buộc
+
+### Bước 1. Tạo nhánh trước khi sửa file
+
+Chạy tại thư mục gốc. Kiểm tra `git status` trước khi đổi nhánh. Nếu còn thay đổi của việc khác, lưu chúng trên nhánh tương ứng trước. Ví dụ TV2 làm giỏ hàng có thể dùng các lệnh sau.
+
+```sh
+git status
+git switch main
+git pull --ff-only origin main
+git switch -c feature/tv2-cart
+git branch --show-current
+```
+
+Dòng cuối phải in ra nhánh mới. Tên nhánh nên nêu rõ nhiệm vụ, ví dụ `feature/tv1-login`, `fix/tv3-order-cancel`, `feature/tv4-qr` hoặc `feature/tv5-catalog`. Nếu lỡ sửa file trên `main` và chưa commit, dùng `git switch -c ten-nhanh-moi` ngay để mang thay đổi sang nhánh riêng.
+
+### Bước 2. Kiểm tra, commit và push nhánh của mình
+
+Chạy kiểm thử liên quan theo [hướng dẫn Docker](DOCKER.md). Thay đường dẫn và tên nhánh trong ví dụ bằng phần việc thực tế. Kiểm tra danh sách file trước khi commit, không đưa `.env`, thông tin đăng nhập hay dữ liệu thật vào Git.
+
+```sh
+git status
+git add -- frontend/src/features/cart backend/src/main/java/com/laptopstore/cart
+git diff --cached --stat
+git diff --cached --check
+git commit -m "Thêm chức năng cập nhật số lượng trong giỏ"
+git push -u origin feature/tv2-cart
+```
+
+### Bước 3. Mở pull request và đợi CI
+
+1. Trên GitHub chọn **Compare & pull request**. Đặt base là `main` và compare là nhánh vừa push. Ghi cách kiểm tra, đính kèm ảnh nếu sửa giao diện và mẫu JSON nếu đổi API.
+2. [CI](../.github/workflows/ci.yml) chạy khi push lên nhánh và khi mở, mở lại hoặc cập nhật pull request vào `main`. Job **Build and test** kiểm tra Docker Compose, build ứng dụng, chạy kiểm thử Spring Boot và React, kiểm tra kết nối qua Vite và chạy SQL trên PostgreSQL sau khi Flyway tạo bảng.
+3. Nếu lỗi, mở **Checks → Build and test** để xem bước thất bại. Sửa trên chính nhánh đó rồi commit và chạy `git push`. Pull request tự cập nhật. Nếu có xung đột, chạy `git fetch origin` và `git merge origin/main` trên nhánh đang làm, giải quyết xung đột, kiểm thử rồi push lại.
+4. Chỉ merge qua pull request sau khi CI của thay đổi mới nhất đạt. Bắt đầu nhiệm vụ kế tiếp bằng một nhánh mới từ `main`.
+
+**Lưu ý cho người quản lý repo** — Workflow kiểm tra code sau khi push. Để GitHub từ chối push trực tiếp lên `main`, cần bật quy tắc bảo vệ nhánh riêng, yêu cầu pull request và đặt `Build and test` là kiểm tra bắt buộc.
 
 **Tài liệu đối chiếu** · [Định hướng dự án](DINH-HUONG-DO-AN.md) · [Thiết kế 18 bảng](THIET-KE-DATABASE.md) · [Cấu hình](NGHIEP-VU-CAU-HINH.md) · [Đơn và kho](NGHIEP-VU-DON-HANG-TON-KHO.md) · [Thanh toán QR](NGHIEP-VU-THANH-TOAN-QR.md)
