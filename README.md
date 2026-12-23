@@ -4,7 +4,13 @@
 
 Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc laptop theo giá, hãng và thông số, chọn một cấu hình có sẵn, đặt hàng rồi theo dõi giao nhận và thời hạn bảo hành. Cửa hàng quản lý giá và tồn kho theo từng mã cấu hình (SKU).
 
-**Giai đoạn hiện tại** là thiết kế cơ sở dữ liệu. Nhóm chọn Spring Boot, React với TypeScript và PostgreSQL. Kho mã đã có bản thiết kế SQL để chạy thử, chưa có ứng dụng web.
+**[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · Dự án đã có khung Spring Boot, React với TypeScript và PostgreSQL. Màn hình hiện tại dành cho phát triển. Các chức năng bán hàng, đăng nhập và xác thực JWT đang chờ triển khai.
+
+| Phần | Điểm bắt đầu |
+|---|---|
+| Backend | [Package theo nghiệp vụ](backend/src/main/java/com/laptopstore/) · [Cấu hình](backend/src/main/resources/application.yml) · `GET /api/v1/health` |
+| Frontend | [Các module React](frontend/src/features/) · [Router](frontend/src/app/routes.tsx) · [HTTP client](frontend/src/shared/api/httpClient.ts) |
+| PostgreSQL | [Flyway migrations](backend/src/main/resources/db/migration/) · Khởi động Spring Boot với database trống lần đầu |
 
 **[Phân công 5 thành viên và mốc bàn giao](docs/PHAN-CONG-THANH-VIEN.md)** · TV1 phụ trách toàn bộ frontend, tài khoản và bảo mật. TV2–TV5 phụ trách backend theo nghiệp vụ và có thể chỉnh giao diện tương ứng.
 
@@ -12,7 +18,7 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 [Thiết kế PostgreSQL và 4 sơ đồ ERD](docs/THIET-KE-DATABASE.md) · [Tạo lược đồ](database/schema.sql) · [Kiểm thử SQL](database/smoke-test.sql)
 
-Lược đồ gồm **18 bảng và 3 view**. Xem [sơ đồ tổng quan](images/07-quan-he-du-lieu.svg) trước khi đọc từng ERD. Bản SQL này dùng để khởi tạo mới, không tự chuyển đổi dữ liệu từ bản cũ. Chạy `schema.sql` một lần trong database PostgreSQL trống dành riêng cho kiểm thử, sau đó chạy `smoke-test.sql`. Xem mục 7 trong tài liệu thiết kế để biết lệnh và phạm vi kiểm tra.
+Lược đồ gồm **18 bảng nghiệp vụ và 3 view**. Xem [sơ đồ tổng quan](images/07-quan-he-du-lieu.svg) trước khi đọc từng ERD. Database ứng dụng do Flyway quản lý. Chỉ chạy `schema.sql` và `smoke-test.sql` trên database thử riêng nếu kiểm tra thiết kế SQL độc lập. Xem mục 7 trong tài liệu thiết kế để biết lệnh và phạm vi kiểm tra.
 
 ## Quy trình bán hàng
 

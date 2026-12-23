@@ -12,3 +12,16 @@
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Maven, Node and generated output
+/backend/target/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/coverage/
+/frontend/.vite/
+*.tsbuildinfo
+*.log
+*.iml
+.classpath
+.project
+.settings/

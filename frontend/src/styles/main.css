@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  @apply bg-slate-50 text-slate-900;
+}
+.container-app { @apply mx-auto w-[92%] max-w-5xl; }
+.tab { @apply grow rounded-lg px-5 py-2 text-center text-sm font-medium text-slate-600; }
+.tab.current { @apply bg-white text-blue-700 shadow-sm; }
+.hero { background: radial-gradient(ellipse at 85% 20%, #4974ff, transparent 57%), linear-gradient(115deg, #112453, #143db7); }
+.notebook {
+  position: absolute;
+  top: 14%; right: 10%; width: 27%; aspect-ratio: 1.68;
+  transform: perspective(800px) rotateY(-18deg) rotateX(-8deg) rotateZ(6deg);
+  border: 2px solid #c3d7fa; border-radius: 11px;
+  background: #0d1635; padding: 6px;
+  box-shadow: 7px 14px 38px #091c5f80;
+}
+.notebook div {
+  height: 100%; border-radius: 5px;
+  background:
+    radial-gradient(ellipse at 100% 105%, #3022ae, #796afa 34%, #e2c8ff 40%, transparent 41%),
+    radial-gradient(ellipse at 15% -35%, #0939ad 21%, #2786ff 49%, #6ee7ff 60%, #1552cb 61%, #211780);
+}
+.notebook::after {
+  content: ""; position: absolute; inset: 99% -10% auto; height: 8%;
+  background: linear-gradient(#cddaf4 30%, #768db1);
+  border-radius: 2px 2px 24px 24px;
+}
+@media (max-width: 760px) { .notebook { display: none; } }

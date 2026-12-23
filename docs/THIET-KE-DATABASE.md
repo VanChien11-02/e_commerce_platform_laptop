@@ -310,6 +310,8 @@ Hai mảng tương ứng từng vị trí, đã gộp SKU trùng. Nếu hợp l�
 
 ## 7. Kiểm tra bản thiết kế
 
+Khi chạy ứng dụng, dùng [hướng dẫn khởi động](KHOI-DONG-DU-AN.md). Flyway áp dụng [migration đầu tiên](../backend/src/main/resources/db/migration/V1__initial_schema.sql) trong giao dịch riêng. Các lệnh dưới đây dành cho thử nghiệm SQL độc lập, không nạp lại lược đồ trên database đã chạy Flyway.
+
 Trong một database **trống chỉ dành cho thử nghiệm**, chạy từ thư mục gốc bằng tài khoản có quyền tạo bảng và hàm. Thay `laptop_test` bằng tên database thử của nhóm. SQL dùng schema mặc định của kết nối.
 
 ```sh
