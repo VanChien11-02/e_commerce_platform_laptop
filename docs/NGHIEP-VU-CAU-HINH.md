@@ -21,10 +21,10 @@ Cửa hàng có 5 chiếc A15 có thể bán. Khách cần hai chiếc A32 vẫn
 
 ## 2. Quản trị viên nhập hàng thế nào?
 
-1. Tạo mẫu A15 một lần. Nhập hãng, tên mẫu, thế hệ, hình ảnh và mô tả dùng chung. Chỉ ghi thông số chung khi mọi cấu hình đều đúng như vậy.
-2. Thêm từng cấu hình thực tế từ danh sách hàng cửa hàng có thể cung cấp. Mỗi dòng gồm SKU, CPU, RAM, SSD, GPU, màu nếu có, giá bán, số lượng, số tháng bảo hành và trạng thái kinh doanh. Giá vốn chỉ cần lưu nếu nhóm triển khai tính lãi.
+1. Tạo mẫu A15 một lần. Chọn một hoặc nhiều danh mục, nhập hãng, tên mẫu, thế hệ, hình ảnh và mô tả dùng chung. Chỉ ghi thông số chung khi mọi cấu hình đều đúng như vậy.
+2. Thêm từng cấu hình có sẵn. Chọn CPU và GPU từ danh mục chuẩn, nhập mã SKU, RAM, SSD, màu, giá bán, số tháng bảo hành và trạng thái kinh doanh. Tồn ban đầu bằng 0. Giá vốn và số lượng ghi ở lần nhập kho.
 3. Kiểm tra mã duy nhất toàn cửa hàng, giá bán dương, tồn là số nguyên không âm. Trong cùng mẫu máy, phân biệt theo tổ hợp CPU, RAM, SSD, GPU và màu sắc do cửa hàng khai báo sẵn. Chặn nhập trùng cả tổ hợp. Hiện rõ các thuộc tính khác nhau trên nhãn lựa chọn. Ví dụ A15 bên dưới chỉ khác RAM và SSD.
-4. Nhập thêm 3 chiếc A32 thì tăng tồn A32 từ 1 lên 4. Nhập bản 32 GB / 1 TB lần đầu thì tạo SKU mới. Tránh chỉnh A32 thành cấu hình khác vì các đơn trước đã dùng mã này.
+4. Ghi biến động IMPORT cho 3 chiếc A32 thì tăng tồn A32 từ 1 lên 4. Nhập bản 32 GB / 1 TB lần đầu thì tạo SKU mới. Tránh chỉnh A32 thành cấu hình khác vì các đơn trước đã dùng mã này.
 5. Khi ngừng kinh doanh một cấu hình, ẩn lựa chọn mua mới và giữ lịch sử. Các đơn đã chốt vẫn hiển thị cấu hình, giá và bảo hành lúc mua.
 
 **Ranh giới giữa hai mẫu.** Với đồ án, nên nhóm các phiên bản cùng thiết kế và thế hệ. Nếu hai máy chỉ trùng tên thương mại nhưng khác thế hệ, thiết kế hoặc thông số được mô tả chung, tách thành hai mẫu để tránh đăng sai ảnh và mô tả. Mẫu chỉ có một cấu hình vẫn dùng một SKU, màn hình tự chọn bản đó.
@@ -62,7 +62,7 @@ Với 2–4 phiên bản, dùng mỗi dòng hoặc nút cho một cấu hình đ
 
 ## 4. Từ giỏ hàng đến bảo hành
 
-Với [chuyển khoản QR và giữ hàng](./NGHIEP-VU-THANH-TOAN-QR.md), giữ tạm ngay khi tạo đơn, chuyển sang giữ đã xác nhận khi đối chiếu đủ tiền, thu hộ 0 đ. Bảng dưới và các ca hủy đơn chờ trong tài liệu này minh họa COD.
+Với [chuyển khoản QR và giữ hàng](./NGHIEP-VU-THANH-TOAN-QR.md), chỉ tạo đơn từ 08:00 đến trước 20:30 giờ Việt Nam, giữ tạm ngay khi tạo đơn, chuyển sang giữ đã xác nhận khi đối chiếu đủ tiền, thu hộ 0 đ. Bảng dưới và các ca hủy đơn chờ trong tài liệu này minh họa COD.
 
 | Mốc | Quy tắc nghiệp vụ |
 |---|---|
@@ -80,19 +80,19 @@ Với [chuyển khoản QR và giữ hàng](./NGHIEP-VU-THANH-TOAN-QR.md), giữ
 
 ## 5. Dữ liệu tối thiểu để các phần khớp nhau
 
-![Quan hệ giữa mẫu, SKU, giỏ, đơn, giao dịch và phiếu nhập](../images/07-quan-he-du-lieu.svg)
+![Quan hệ giữa mẫu, SKU, đơn, giao dịch và biến động kho](../images/07-quan-he-du-lieu.svg)
 
-Sơ đồ chỉ mô tả các quan hệ chính, chưa chốt cấu trúc bảng hay hệ quản trị cơ sở dữ liệu.
+Sơ đồ trên mô tả quan hệ khái niệm. Trong [thiết kế PostgreSQL](THIET-KE-DATABASE.md), mỗi tài khoản có một giỏ hiện hành nên các dòng giỏ tham chiếu trực tiếp người dùng.
 
 | Đối tượng | Dữ liệu chính | Người dùng dữ liệu |
 |---|---|---|
-| Mẫu laptop | ID mẫu, hãng, tên, thế hệ, ảnh, mô tả chung | Danh mục và trang chi tiết |
-| Phiên bản | ID phiên bản, ID mẫu, SKU duy nhất, thông số, giá, tồn, số tháng bảo hành, trạng thái bán | Bộ lọc, trang chi tiết, quản trị kho |
-| Dòng giỏ | ID giỏ, ID phiên bản, số lượng. Mỗi giỏ chỉ có một dòng cho mỗi phiên bản. | Giỏ hàng và đặt hàng |
+| Mẫu laptop | ID mẫu, hãng, các danh mục, tên, thế hệ, ảnh, mô tả chung | Danh mục và trang chi tiết |
+| Phiên bản | ID phiên bản, ID mẫu, SKU duy nhất, ID CPU và GPU, RAM, SSD, màu, giá, tồn tính từ kho, số tháng bảo hành, trạng thái bán | Bộ lọc, trang chi tiết, quản trị kho |
+| Dòng giỏ | ID người dùng, ID phiên bản, số lượng. Mỗi giỏ chỉ có một dòng cho mỗi phiên bản. | Giỏ hàng và đặt hàng |
 | Đơn | Mã đơn, khách, địa chỉ, trạng thái, tạm tính, giảm giá, phí, tổng phải thu, tình trạng thu tiền, ngày giao | Khách và cửa hàng |
 | Dòng đơn | ID đơn, ID phiên bản và bản sao thông tin mua tại thời điểm đặt | Soạn hàng, lịch sử, bảo hành, thống kê |
 
-Một mẫu có nhiều phiên bản. Một đơn có nhiều dòng, mỗi dòng bán đúng một phiên bản. Thống kê bán chạy có thể cộng số lượng đã giao theo mẫu, rồi xem từng SKU để quyết định nhập thêm bản nào. Tổng tồn theo mẫu được tính từ các SKU để tránh lệch số khi có đơn hoặc nhập hàng.
+Một mẫu có nhiều phiên bản. Một đơn có nhiều dòng, mỗi dòng bán đúng một phiên bản. Thống kê bán chạy có thể cộng số lượng đã giao theo mẫu, rồi xem từng SKU để quyết định nhập thêm bản nào. Tổng tồn theo mẫu được tính từ các SKU để tránh lệch số khi có đơn hoặc nhập hàng. Một mẫu có thể thuộc cả “Sinh viên” và “Văn phòng” qua `product_categories`. Khi lọc nhiều danh mục, dùng EXISTS để mỗi mẫu chỉ xuất hiện một lần.
 
 ## 6. Kiểm thử trước khi bảo vệ
 

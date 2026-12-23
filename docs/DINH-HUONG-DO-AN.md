@@ -26,7 +26,7 @@ Số trang tính từ bìa trong trình đọc PDF. [Mẫu 1 – OneShop](./BaoC
 
 - **Danh mục** gồm nhiều hãng và nhiều mức giá. Trong cùng một mẫu máy, khách chọn các phiên bản có sẵn, có thể khác CPU, RAM, SSD, GPU và màu sắc. Dữ liệu thử nên có khoảng 12–18 cấu hình thuộc ít nhất 3 hãng, trải từ máy phổ thông đến máy hiệu năng cao.
 - **Khách vãng lai** xem, tìm kiếm, lọc và đọc chi tiết máy. **Khách có tài khoản** đặt hàng và xem đơn của mình. **Quản trị viên** quản lý sản phẩm, tồn kho và đơn hàng. Một cửa hàng, một kho.
-- **Thanh toán** gồm COD và QR chuyển khoản do admin đối chiếu thủ công. **Nhập hàng** gồm danh sách nhà cung cấp, phiếu nhập và tự cộng kho khi xác nhận thực nhận.
+- **Thanh toán** gồm COD cả ngày và QR từ 08:00 đến trước 20:30 giờ Việt Nam, do admin đối chiếu thủ công. **Nhập hàng** ghi trực tiếp số máy đạt kiểm tra theo nhà cung cấp, mã lô, SKU và giá vốn.
 - **Bảo hành** chỉ hiển thị điều kiện, hạn dự kiến theo chính sách, ngày hết hạn thực tế sau khi giao và cách liên hệ cửa hàng. Nhân viên tiếp nhận thủ công bằng mã đơn và tên sản phẩm.
 - **Ngoài phạm vi hai tuần** gồm bảng hỏi tư vấn, gợi ý theo ngành học, chat, quản lý từng serial, phiếu sửa chữa, quy trình đổi trả và hoàn tiền tự động. Chức năng so sánh riêng chỉ cân nhắc khi luồng mua đã ổn định.
 
@@ -34,7 +34,7 @@ Số trang tính từ bìa trong trình đọc PDF. [Mẫu 1 – OneShop](./BaoC
 
 ### Tìm và lọc máy
 
-Khách tìm theo tên, lọc kết hợp khoảng giá, hãng, CPU, RAM và SSD. Có thể thêm GPU nếu dữ liệu đã chuẩn hóa. Cho phép sắp xếp giá tăng hoặc giảm, xem các bộ lọc đang bật và xóa từng điều kiện. Nếu không có kết quả, giữ các tiêu chí đã chọn để người dùng dễ sửa.
+Khách tìm theo tên, lọc kết hợp khoảng giá, hãng, CPU, RAM, SSD và GPU. Cho phép sắp xếp giá tăng hoặc giảm, xem các bộ lọc đang bật và xóa từng điều kiện. Nếu không có kết quả, giữ các tiêu chí đã chọn để người dùng dễ sửa.
 
 | Mẫu / mã cấu hình | Hãng | CPU | RAM / SSD | Giá bán | Tồn |
 |---|---|---|---|---:|---:|
@@ -56,7 +56,7 @@ Xem [nghiệp vụ cấu hình bán sẵn và các tình huống kiểm thử](.
 
 ![Vòng đời đơn hàng COD và QR từ lúc chọn cấu hình đến khi giao, hủy hoặc nhận lại máy](../images/01-don-hang.svg)
 
-Xem [quản lý đơn và kho](./NGHIEP-VU-DON-HANG-TON-KHO.md) cùng [chuyển khoản QR và giữ hàng](./NGHIEP-VU-THANH-TOAN-QR.md). Phần dưới minh họa COD. Với QR, giữ đủ từng SKU trước khi hiển thị mã. Trong giờ trực, đề xuất 15 phút chuyển và thêm 15 phút đối chiếu. [Chính sách ngoài giờ](./NGHIEP-VU-THANH-TOAN-QR.md#ngoai-gio) đặt hạn giữ theo ca trực, kèm hạn mức theo tài khoản và SKU. Bấm báo chuyển không gia hạn. Khi admin xác nhận đủ tiền, giữ nguyên máy để giao và đặt tiền thu hộ bằng 0.
+Xem [quản lý đơn và kho](./NGHIEP-VU-DON-HANG-TON-KHO.md) cùng [chuyển khoản QR và giữ hàng](./NGHIEP-VU-THANH-TOAN-QR.md). Phần dưới minh họa COD. Với QR, giữ đủ từng SKU trước khi hiển thị mã. Khách có 15 phút chuyển và cửa hàng có thêm 15 phút đối chiếu. [Ngoài khung nhận QR](./NGHIEP-VU-THANH-TOAN-QR.md#ngoai-gio), khách có thể đặt COD. Bấm báo chuyển không gia hạn. Khi admin xác nhận đủ tiền, giữ nguyên máy để giao và đặt tiền thu hộ bằng 0.
 
 | Bước | Quy tắc | Kiểm tra khi demo |
 |---|---|---|
@@ -80,7 +80,7 @@ Ví dụ chính sách demo là **12 tháng kể từ ngày nhận hàng**. Trư�
 
 ## 4. Kiểm tra tính khả thi của chương trình bán hàng
 
-Thử chiến dịch “Ưu đãi laptop cuối tuần”. Banner trang chủ dẫn đến danh sách máy thuộc chương trình. Dùng một mã `LAP300` giảm 300.000 đ cho đơn từ 15 triệu trong thời gian chiến dịch, mỗi đơn một mã. Trường hợp không đủ điều kiện, hiện rõ lý do. Cho khách kiểm tra lại tổng tiền trước khi đặt.
+Thử chiến dịch “Ưu đãi laptop cuối tuần”. Banner trang chủ dẫn đến danh sách máy thuộc chương trình. Dùng một mã `LAP300` giảm 300.000 đ cho đơn từ 15 triệu trong thời gian chiến dịch, mỗi đơn một mã. Trường hợp không đủ điều kiện, hiện rõ lý do. Cho khách kiểm tra lại tổng tiền trước khi đặt. Hệ thống cũng hỗ trợ mã giảm theo phần trăm có trần và giới hạn lượt toàn chương trình hoặc theo khách. Xem [quy tắc voucher](THIET-KE-DATABASE.md#voucher).
 
 | Khoản mục cho đơn A32 | Số tiền giả định |
 |---|---:|
@@ -104,7 +104,7 @@ Nếu không giảm, cùng giả định chi phí thì mỗi đơn còn 900.000 
 | 2 | Giỏ hàng, mã giảm giá, tính tiền, COD và màn hình QR | Chiến dịch, chi phí một đơn, ảnh mã hợp lệ và không hợp lệ |
 | 3 | Quản trị cấu hình, tồn theo mã hàng, giữ hàng và xác nhận đơn | Sơ đồ xử lý đơn, thử hai đơn mua chiếc cuối và hủy lặp |
 | 4 | Đối chiếu QR, lịch sử đơn, mô phỏng giao nhận, tra bảo hành | Ngày giao, kiểm tra trạng thái còn hạn, hết hạn và đơn bị hủy |
-| 5 | Tài khoản, phân quyền, nhà cung cấp, phiếu nhập, tích hợp và kiểm tra bản chạy | Mô hình B2C, sơ đồ tổng thể, tổng hợp kết quả thử, điều phối demo |
+| 5 | Tài khoản, phân quyền, nhà cung cấp, nhập theo lô, tích hợp và kiểm tra bản chạy | Mô hình B2C, sơ đồ tổng thể, tổng hợp kết quả thử, điều phối demo |
 
 Từng người viết phần mình ngay khi có dữ liệu và chụp màn hình cùng một đơn. Người 3 và 4 thống nhất trạng thái đơn, người 1 và 3 thống nhất mã cấu hình, người 2 và 5 thống nhất khách đặt và dữ liệu đơn. Người 5 điều phối, cả nhóm cùng sửa lỗi tích hợp.
 
@@ -112,12 +112,13 @@ Từng người viết phần mình ngay khi có dữ liệu và chụp màn hì
 |---|---|
 | 1–2 | Chốt phạm vi, vẽ luồng theo vai trò, chọn công nghệ quen thuộc, chuẩn bị mẫu A15 với bốn cấu hình và mẫu B14. Thống nhất cấu trúc dữ liệu, chính sách mẫu, chia chương báo cáo. |
 | 3–5 | Một khách đăng nhập, chọn A32, đặt COD. Quản trị viên thấy đúng đơn, đúng tiền và đúng cấu hình trên cùng dữ liệu. |
-| 6–7 | Chạy COD, nhập kho từ phiếu và thử giữ máy trước khi mở QR. Chụp bằng chứng lần đầu. Nếu chưa chạy được, dừng bổ sung tính năng. |
-| 8–10 | Thử đơn trùng, hủy, giao thất bại, quyền truy cập. Thử QR hết hạn, đối chiếu muộn, giữ trùng và tra bảo hành. Thử với người ngoài nhóm. |
+| 6–7 | Chạy COD, nhập kho trực tiếp và thử giữ máy trước khi mở QR. Chụp bằng chứng lần đầu. Nếu chưa chạy được, dừng bổ sung tính năng. |
+| 8–9 | Chạy trọn luồng COD và QR từ chọn máy đến giao, kiểm tra tranh máy cuối, gửi lặp và hết hạn QR. |
+| 10 | Thử hủy, giao thất bại, đối chiếu muộn, quyền truy cập, bảo hành và đánh giá. Thử với người ngoài nhóm. |
 | 11–12 | Khóa tính năng. Đối chiếu sơ đồ, số tiền, chính sách với web. Mỗi người hoàn tất nội dung và ảnh của mình. |
 | 13–14 | Tập bảo vệ, khôi phục dữ liệu thử, kiểm tra trên máy trình chiếu, chuẩn bị video dự phòng, chừa thời gian nộp. |
 
-**Nếu chậm tiến độ**, bỏ bộ lọc GPU và chuyển phần phân tích mã ưu đãi sang báo cáo. Vẫn giữ lọc giá, hãng, cấu hình, mô tả, giỏ, COD, QR đối chiếu thủ công, phiếu nhập, xác nhận kho, hủy, giao và tra hạn bảo hành.
+**Nếu chậm tiến độ**, bỏ bộ lọc GPU và chuyển phần phân tích mã ưu đãi sang báo cáo. Vẫn giữ lọc giá, hãng, cấu hình, mô tả, giỏ, COD, QR đối chiếu thủ công, nhập theo lô, xác nhận kho, hủy, giao và tra hạn bảo hành.
 
 ## 6. Khung báo cáo đề xuất
 

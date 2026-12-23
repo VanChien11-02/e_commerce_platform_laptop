@@ -1,41 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="692" viewBox="0 0 1080 692" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
-<title id="title">Điều kiện giữ máy ngoài giờ</title>
-<desc id="desc">Chính sách thử nghiệm với ca trực 08:00–21:00. Áp dụng khi không còn đủ 30 phút trực.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="664" viewBox="0 0 1080 664" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Khi nào khách có thể đặt đơn QR?</title>
+<desc id="desc">Giờ Việt Nam · Cửa hàng trực từ 08:00 đến 21:00. COD nhận đơn cả ngày.</desc>
 <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path fill="#61798B" d="M0 0L10 5L0 10Z"/></marker></defs>
-<rect x="0" y="0" width="1080" height="692" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<rect x="0" y="0" width="1080" height="664" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
 <rect x="40" y="29" width="7" height="61" fill="#006B61" stroke="none" stroke-width="1.5" rx="3"/>
-<text x="66" y="54" font-size="31" font-weight="700" text-anchor="start" fill="#142D45">Điều kiện giữ máy ngoài giờ</text>
-<text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">Chính sách thử nghiệm với ca trực 08:00–21:00. Áp dụng khi không còn đủ 30 phút trực.</text>
+<text x="66" y="54" font-size="31" font-weight="700" text-anchor="start" fill="#142D45">Khi nào khách có thể đặt đơn QR?</text>
+<text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">Giờ Việt Nam · Cửa hàng trực từ 08:00 đến 21:00. COD nhận đơn cả ngày.</text>
 <text x="1036" y="53" font-size="23" font-weight="700" text-anchor="end" fill="#006B61">06</text>
-<rect x="40" y="128" width="460" height="112" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
-<text x="270" y="165" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Tài khoản còn lượt?</text>
-<text x="270" y="192" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Chưa có đơn QR giữ tạm, chưa dùng lượt</text>
-<text x="270" y="215" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">qua ca và đơn chỉ mua một máy.</text>
-<rect x="40" y="306" width="460" height="112" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
-<text x="270" y="343" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">SKU đủ điều kiện?</text>
-<text x="270" y="370" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Chưa có giữ tạm qua ca cho SKU này.</text>
-<text x="270" y="393" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Sau khi giữ, còn bán ít nhất một máy.</text>
-<rect x="40" y="489" width="460" height="112" fill="#E6F6F1" stroke="#80C5B0" stroke-width="1.5" rx="12"/>
-<text x="270" y="526" font-size="21" font-weight="700" text-anchor="middle" fill="#006B61">Giữ trước khi hiện QR</text>
-<text x="270" y="553" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">15 phút để chuyển, giữ tối đa đến 08:30</text>
-<text x="270" y="576" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">của ca sáng kế tiếp nếu chưa duyệt.</text>
-<path d="M270 240V303" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
-<path d="M270 418V486" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
-<text x="315" y="279" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Có</text>
-<text x="315" y="460" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Có</text>
-<rect x="644" y="215" width="396" height="134" fill="#FFF2E9" stroke="#E9BFA0" stroke-width="1.5" rx="12"/>
-<text x="842" y="250" font-size="21" font-weight="700" text-anchor="middle" fill="#9A4927">Dừng trước khi phát QR</text>
-<text x="842" y="277" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Không giữ thêm hàng. Khách có thể</text>
-<text x="842" y="300" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">chọn COD nếu còn hàng hoặc</text>
-<text x="842" y="323" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">quay lại trong giờ trực.</text>
-<path d="M500 184H842V212" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
-<path d="M500 362H842V352" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
-<text x="576" y="169" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Không</text>
-<text x="576" y="393" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Không</text>
-<rect x="644" y="489" width="396" height="112" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
-<text x="842" y="526" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Ví dụ đặt lúc 23:00</text>
-<text x="842" y="553" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Chuyển trước 23:15. Nếu chưa duyệt,</text>
-<text x="842" y="576" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">nhả hàng lúc 08:30 hôm sau.</text>
-<rect x="40" y="626" width="1000" height="48" fill="#142D45" stroke="none" stroke-width="1.5" rx="9"/>
-<text x="540" y="657" font-size="18" font-weight="700" text-anchor="middle" fill="#FFFFFF">Hủy đơn nhả hàng nhưng không cấp thêm lượt giữ qua đêm cho tài khoản trong cùng ca.</text>
+<rect x="295" y="122" width="490" height="86" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="540" y="159" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Máy chủ kiểm tra giờ tạo đơn mới</text>
+<text x="540" y="186" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Từ 08:00 đến trước 20:30?</text>
+<path d="M540 208V234H270V274" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M540 234H810V274" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="319" y="260" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Có</text>
+<text x="872" y="260" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Không</text>
+<rect x="40" y="277" width="460" height="109" fill="#E6F6F1" stroke="#80C5B0" stroke-width="1.5" rx="12"/>
+<text x="270" y="312.5" font-size="21" font-weight="700" text-anchor="middle" fill="#006B61">Cho phép đặt QR</text>
+<text x="270" y="339.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Kiểm tra giá, lượt voucher và tồn kho.</text>
+<text x="270" y="362.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Giữ đủ hàng rồi mới hiển thị mã.</text>
+<rect x="580" y="277" width="460" height="109" fill="#FFF2E9" stroke="#E9BFA0" stroke-width="1.5" rx="12"/>
+<text x="810" y="312.5" font-size="21" font-weight="700" text-anchor="middle" fill="#9A4927">Tạm ngừng nhận QR mới</text>
+<text x="810" y="339.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Khách có thể chọn COD hoặc quay lại sau.</text>
+<text x="810" y="362.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Không tự tạo đơn, giữ máy hay dùng mã giảm.</text>
+<path d="M270 386V430" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<path d="M810 386V430" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="40" y="433" width="460" height="111" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
+<text x="270" y="469.5" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Ví dụ đặt lúc 20:25</text>
+<text x="270" y="496.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Chuyển trước 20:40. Nếu chưa duyệt,</text>
+<text x="270" y="519.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">hệ thống nhả hàng lúc 20:55.</text>
+<rect x="580" y="433" width="460" height="111" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
+<text x="810" y="469.5" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Ví dụ đặt lúc 20:30</text>
+<text x="810" y="496.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Chỉ nhận đơn mới bằng COD.</text>
+<text x="810" y="519.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Mở lại QR lúc 08:00 ngày hôm sau.</text>
+<rect x="40" y="598" width="1000" height="48" fill="#142D45" stroke="none" stroke-width="1.5" rx="9"/>
+<text x="540" y="629" font-size="18" font-weight="700" text-anchor="middle" fill="#FFFFFF">Đơn QR đã cấp giữ nguyên thời hạn. Bấm báo chuyển không gia hạn và không xác nhận tiền.</text>
 </svg>

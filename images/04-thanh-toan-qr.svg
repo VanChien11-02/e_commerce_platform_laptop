@@ -9,7 +9,7 @@
 <text x="1036" y="53" font-size="23" font-weight="700" text-anchor="end" fill="#006B61">04</text>
 <rect x="40" y="122" width="300" height="94" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
 <text x="190" y="163" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Kiểm tra đơn</text>
-<text x="190" y="190" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Đủ hàng và hạn mức</text>
+<text x="190" y="190" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Đúng giờ và đủ hàng</text>
 <rect x="390" y="122" width="300" height="94" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
 <text x="540" y="163" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Giữ tạm toàn đơn</text>
 <text x="540" y="190" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Khóa giá và hạn giữ</text>
@@ -25,9 +25,12 @@
 <path d="M540 369V395H190V450" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
 <path d="M540 395V450" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
 <path d="M540 395H890V450" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
-<text x="205" y="430" font-size="16" font-weight="700" text-anchor="start" fill="#445D72">Khớp đủ, còn hạn</text>
-<text x="555" y="430" font-size="16" font-weight="700" text-anchor="start" fill="#445D72">Hết hạn giữ</text>
-<text x="905" y="430" font-size="16" font-weight="700" text-anchor="start" fill="#445D72">Tiền chưa khớp</text>
+<rect x="60" y="414" width="260" height="21" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<text x="190" y="430" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Khớp đủ, còn hạn</text>
+<rect x="410" y="414" width="260" height="21" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<text x="540" y="430" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Chưa duyệt khi hết hạn</text>
+<rect x="760" y="414" width="260" height="21" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<text x="890" y="430" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Sai tiền hoặc đến muộn</text>
 <rect x="40" y="453" width="300" height="115" fill="#E6F6F1" stroke="#80C5B0" stroke-width="1.5" rx="12"/>
 <text x="190" y="491.5" font-size="21" font-weight="700" text-anchor="middle" fill="#006B61">Xác nhận đơn</text>
 <text x="190" y="518.5" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Giữ nguyên số máy.</text>

@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="790" viewBox="0 0 1080 790" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
 <title id="title">Từ giỏ hàng đến giao máy</title>
-<desc id="desc">Một đơn giao trọn gói. Thời điểm giữ hàng phụ thuộc vào cách thanh toán.</desc>
+<desc id="desc">COD nhận đơn cả ngày. Chỉ cấp QR mới từ 08:00 đến trước 20:30 giờ Việt Nam.</desc>
 <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path fill="#61798B" d="M0 0L10 5L0 10Z"/></marker></defs>
 <rect x="0" y="0" width="1080" height="790" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
 <rect x="40" y="29" width="7" height="61" fill="#006B61" stroke="none" stroke-width="1.5" rx="3"/>
 <text x="66" y="54" font-size="31" font-weight="700" text-anchor="start" fill="#142D45">Từ giỏ hàng đến giao máy</text>
-<text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">Một đơn giao trọn gói. Thời điểm giữ hàng phụ thuộc vào cách thanh toán.</text>
+<text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">COD nhận đơn cả ngày. Chỉ cấp QR mới từ 08:00 đến trước 20:30 giờ Việt Nam.</text>
 <text x="1036" y="53" font-size="23" font-weight="700" text-anchor="end" fill="#006B61">01</text>
 <rect x="310" y="119" width="460" height="80" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
 <text x="540" y="153" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Khách đặt hàng</text>
@@ -29,18 +29,21 @@
 <text x="813" y="450" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Xuất kho khi bàn giao cho vận chuyển.</text>
 <path d="M813 472V510H540V555" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
 <path d="M813 510H890V555" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
-<text x="555" y="541" font-size="16" font-weight="700" text-anchor="start" fill="#445D72">Giao thành công</text>
-<text x="905" y="541" font-size="16" font-weight="700" text-anchor="start" fill="#445D72">Khách từ chối</text>
+<rect x="410" y="525" width="260" height="21" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<text x="540" y="541" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Giao thành công</text>
+<rect x="760" y="525" width="260" height="21" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<text x="890" y="541" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Khách từ chối</text>
 <rect x="390" y="558" width="300" height="120" fill="#E6F6F1" stroke="#80C5B0" stroke-width="1.5" rx="12"/>
 <text x="540" y="599" font-size="21" font-weight="700" text-anchor="middle" fill="#006B61">Đã giao</text>
-<text x="540" y="626" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Chỉ thu tiền với đơn COD.</text>
+<text x="540" y="626" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Thu COD hoặc giao trả trước.</text>
 <text x="540" y="649" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Bắt đầu bảo hành.</text>
 <rect x="740" y="558" width="300" height="120" fill="#FFF2E9" stroke="#E9BFA0" stroke-width="1.5" rx="12"/>
 <text x="890" y="599" font-size="21" font-weight="700" text-anchor="middle" fill="#9A4927">Chờ hàng về</text>
 <text x="890" y="626" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Kiểm tra và nhập máy đạt.</text>
 <text x="890" y="649" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Đóng đơn “Đã nhận lại”.</text>
 <path d="M190 472V555" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
-<text x="205" y="524" font-size="16" font-weight="700" text-anchor="start" fill="#445D72">Hủy trước bàn giao</text>
+<rect x="60" y="508" width="260" height="21" fill="#FFFFFF" stroke="none" stroke-width="1.5" rx="0"/>
+<text x="190" y="524" font-size="17" font-weight="700" text-anchor="middle" fill="#445D72">Hủy trước bàn giao</text>
 <rect x="40" y="558" width="300" height="120" fill="#FFF2E9" stroke="#E9BFA0" stroke-width="1.5" rx="12"/>
 <text x="190" y="599" font-size="21" font-weight="700" text-anchor="middle" fill="#9A4927">Đã hủy</text>
 <text x="190" y="626" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Nhả phần đã giữ, nếu có.</text>

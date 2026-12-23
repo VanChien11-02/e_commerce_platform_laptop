@@ -25,7 +25,7 @@ COD dùng cách thứ ba. QR dùng cách thứ hai, giữ tạm trước khi hi�
 - **Tiền QR** do admin xác minh trước khi bàn giao. Khi giao không thu lại. Đơn trả trước bị hủy vẫn cần theo dõi tiền đã nhận và khoản phải hoàn.
 - **Kho** trả lời hai câu khác nhau. Cửa hàng đang có bao nhiêu máy đạt kiểm tra? Trong số đó còn bao nhiêu chiếc có thể nhận bán cho đơn mới?
 
-Với [QR ngoài giờ](./NGHIEP-VU-THANH-TOAN-QR.md#ngoai-gio), kiểm tra hạn mức theo SKU và tài khoản trong cùng thao tác cấp giữ. Mốc nhả được ấn định trước khi hiện QR. Lời báo chuyển của khách không có tác động lên kho.
+Theo [giờ nhận đơn QR](./NGHIEP-VU-THANH-TOAN-QR.md#ngoai-gio), chỉ tạo đơn QR từ 08:00 đến trước 20:30 giờ Việt Nam. Khách có 15 phút chuyển, hạn giữ là 30 phút kể từ lúc tạo. Báo đã chuyển không gia hạn. Đơn đã cấp tiếp tục theo hạn cũ. Ngoài khung này nhận đơn mới bằng COD.
 
 ### Quy ước số lượng theo SKU
 
@@ -33,7 +33,7 @@ Với [QR ngoài giờ](./NGHIEP-VU-THANH-TOAN-QR.md#ngoai-gio), kiểm tra hạ
 
 “Trong kho đạt chuẩn” gồm cả hàng đang soạn hoặc đóng gói tại cửa hàng. Hàng bên vận chuyển, đang quay về hoặc chờ kiểm tra lỗi được theo dõi riêng. Khi kiểm kê thực tế, đối chiếu cả khu hàng lỗi để không nhầm hàng bị cách ly với hàng thất thoát.
 
-Tính lượng đang giữ từ các dòng hàng trong phiên QR còn hiệu lực và các đơn đã xác nhận chưa xuất. Khi QR được duyệt, chỉ chuyển loại giữ. Mỗi dòng hàng tham gia đúng một nhóm. Nếu lưu bộ đếm riêng thì đồng bộ cùng đơn trong một giao dịch.
+Tính lượng đang giữ từ các dòng hàng trong phiên QR còn hiệu lực và các đơn đã xác nhận chưa xuất. Khi QR được duyệt, chỉ chuyển loại giữ. Mỗi dòng hàng tham gia đúng một nhóm.
 
 | Sự kiện với số lượng q | Trong kho đạt chuẩn | Đang giữ | Có thể bán |
 |---|---:|---:|---:|
@@ -72,7 +72,7 @@ Bảng chuyển trạng thái bên dưới minh họa COD. Với QR, áp dụng 
 | Đã xác nhận → Đang giao | Quản trị viên | Đối chiếu nhãn SKU, cấu hình và số lượng, lưu thời điểm bàn giao và mã vận chuyển nếu có. Xuất số máy đã giữ. |
 | Đang giao → Đã giao | Quản trị viên | Ghi nhận đã giao và đã thu đúng tổng COD trong demo. Lưu ngày giao một lần, tính hạn theo từng dòng đơn. |
 | Đang giao → Chờ hàng về | Quản trị viên | Ghi lý do từ chối hoặc không giao được. Chưa thu tiền, chưa bảo hành, chưa cộng kho. |
-| Chờ hàng về → Đã nhận lại | Quản trị viên | Đối chiếu số thực nhận từng SKU. Chỉ cộng máy đạt kiểm tra. Ghi máy lỗi vào biên bản riêng. Nếu còn thiếu máy, giữ đơn chờ xử lý, chưa ghi nhận nhập lại toàn lô. |
+| Chờ hàng về → Đã nhận lại | Quản trị viên | Đối chiếu số thực nhận từng SKU. Chỉ cộng máy đạt kiểm tra. Ghi số máy lỗi và lý do trên dòng hoàn. Nếu còn thiếu máy, giữ đơn chờ xử lý, chưa ghi nhận nhập lại toàn lô. |
 
 **Kết thúc** ở đã giao, đã hủy hoặc đã nhận lại. Không mở lại đơn đã kết thúc bằng cách sửa trạng thái tùy ý. Đề nghị đổi cấu hình trước giao được xử lý bằng hủy và đặt lại sau khi khách đồng ý. Khách đã nhận máy rồi báo lỗi đi theo chính sách bảo hành, tách khỏi giao thất bại.
 
@@ -95,23 +95,25 @@ Dùng mẫu A15 với A32 còn 1 và A16 còn 2. A32 giá 17,9 triệu, A16 giá
 
 ## 5. Quản trị kho ngoài luồng bán hàng
 
-![Phiếu nhập và biến động tồn của hai máy A32 từ lúc nhận đến khi hoàn về](../images/03-nhap-va-giu-kho.svg)
+![Nhập trực tiếp và biến động tồn của hai máy A32 từ lúc nhận đến khi hoàn về](../images/03-nhap-va-giu-kho.svg)
 
 | Công việc | Cách xử lý và ví dụ |
 |---|---|
-| Nhập hàng | Chọn nhà cung cấp (mã, tên và liên hệ), lập phiếu nháp gồm SKU, số thực nhận đạt, đơn giá, ngày và người nhập. Chỉ cộng kho một lần khi xác nhận phiếu. Đặt 5 máy nhưng mới nhận 3 thì chỉ cộng 3. |
+| Nhập hàng | Chọn một nhà cung cấp, nhập SKU, số thực nhận đạt và đơn giá vốn. Khi lưu, ghi trực tiếp các dòng IMPORT cùng mã lô trong một giao dịch. Đặt 5 máy nhưng mới nhận 3 thì chỉ cộng 3. |
 | Kiểm kê | Đếm cả hàng đã soạn còn ở cửa hàng, tách máy lỗi. So với số trong kho đạt chuẩn. Lập điều chỉnh chênh lệch có lý do, giữ nguyên lịch sử cũ. |
 | Mất hoặc lỗi hàng đã giữ | Nếu số đếm thấp hơn lượng đang giữ, chặn xác nhận mới cho SKU đó. Kiểm tra đơn bị ảnh hưởng, liên hệ khách và xử lý phần đã giữ trước khi chốt điều chỉnh. Không để tồn âm hoặc bán máy lỗi. |
 | Cảnh báo nhập thêm | Có thể thử ngưỡng 1 chiếc theo SKU. Khi còn bán 0, kiểm tra đang giữ và đơn chờ trước khi kết luận cần nhập thêm. |
 | Ngừng bán | Ẩn SKU khỏi đặt mới, giữ lịch sử, giải quyết đơn chờ thủ công. Hàng còn tồn vẫn hiển thị trong báo cáo kho. |
 
-**Nhật ký tối thiểu.** Mỗi lần nhập, giữ, nhả, xuất, nhận hàng quay về hoặc điều chỉnh cần ghi thời điểm, người thao tác, SKU, số lượng thay đổi, mã đơn hoặc mã phiếu và lý do. Lịch sử trạng thái đơn ghi bước cũ và mới. Hai nhật ký liên kết bằng mã đơn để giải thích được vì sao số liệu thay đổi. Khi làm bản gọn, sự kiện giữ và nhả có thể đọc từ lịch sử đơn cùng các dòng hàng cố định.
+**Nhật ký kho.** Ghi `stock_movements` cho nhập (IMPORT), xuất (EXPORT), nhận lại (RETURN) và kiểm kê (ADJUSTMENT). Mỗi dòng có người thực hiện, thời gian, SKU và số lượng có dấu. Nhập có nhà cung cấp, giá vốn và mã lô, xuất và nhận lại gắn đúng dòng đơn. Điều chỉnh phải có lý do. Gộp SKU trùng trước khi ghi. Mỗi cặp mã lô và SKU chỉ được nhập một lần. Không có bước lưu nháp hay duyệt phiếu.
+
+**Nhật ký đơn.** Đọc việc giữ, nhả từ trạng thái, mốc hết hạn và số lượng từng dòng cố định. Lưu mỗi lần chuyển bước trong `order_status_history`. Giữ và nhả không sinh dòng kho vật lý.
 
 ## 6. Màn hình và quy tắc kiểm soát
 
 **Khách hàng**
 
-- Trang đặt hàng hiển thị đúng mã cấu hình, số lượng, đơn giá, giảm giá, phí giao, phương thức, tổng phải trả và địa chỉ trước khi gửi.
+- Trang đặt hàng hiển thị đúng mã cấu hình, số lượng, đơn giá, giảm giá, phí giao, phương thức, tổng phải trả và địa chỉ trước khi gửi. Điền sẵn địa chỉ duy nhất từ hồ sơ nếu có. Khi khách sửa địa chỉ giao, lưu riêng trên đơn.
 - Đơn của tôi hiển thị trạng thái hiện tại, các mốc thời gian, lý do hủy hoặc giao thất bại và hạn bảo hành sau giao. Chỉ chủ đơn được xem, nút tự hủy chỉ khả dụng khi chờ xác nhận COD hoặc QR chưa báo chuyển và còn trong hạn chuyển.
 
 **Quản trị viên**
@@ -129,11 +131,11 @@ Dùng mẫu A15 với A32 còn 1 và A16 còn 2. A32 giá 17,9 triệu, A16 giá
 
 ## 7. Kiểm thử nghiệm thu
 
-Các ca sau là kết quả kỳ vọng cho website, chưa phải kết quả kiểm thử hệ thống thật. Các ca đơn hàng ở đây dùng COD. Tài liệu QR có thêm 12 ca cơ bản và 8 ca ngoài giờ.
+Các ca sau là kết quả kỳ vọng cho website, chưa phải kết quả kiểm thử hệ thống thật. Các ca đơn hàng ở đây dùng COD. Tài liệu QR có thêm 12 ca cơ bản và bảng kiểm tra theo giờ nhận đơn.
 
 | Ca | Thao tác | Kết quả đạt |
 |---|---|---|
-| 01 | Nhập A32 hai lần bằng cùng mã phiếu do bấm lặp | Chỉ một lần tăng kho. |
+| 01 | Nhập A32 hai lần bằng cùng mã lô do bấm lặp | Chỉ một lần tăng kho. |
 | 02 | Giỏ có A32, cửa hàng thay giá trước khi khách đặt | Khách thấy giá mới và phải đồng ý trước khi đặt. |
 | 03 | Hủy đơn chờ | Kho không đổi, khách khác không thể hủy hộ. |
 | 04 | Hai phiên quản trị xác nhận hai đơn mua A32 cuối cùng một lúc | Chỉ một đơn giữ được máy. Kiểm thử tuần tự chưa chứng minh được xử lý đồng thời. |
@@ -148,4 +150,4 @@ Các ca sau là kết quả kỳ vọng cho website, chưa phải kết quả ki
 
 ### Giới hạn cho 14 ngày
 
-Ưu tiên thực hiện COD và QR đối chiếu thủ công từ đặt đến giao, hủy hai thời điểm, giữ và xuất kho theo SKU, tra lịch sử, nhà cung cấp, phiếu nhập tự cộng kho và nhận lại hàng đạt kiểm tra. Nếu thiếu thời gian, ghi nhận hàng lỗi bằng biên bản thủ công, trình bày kiểm kê và cảnh báo nhập thêm trong báo cáo. Chưa cần nhiều kho, giao từng phần, đồng bộ giao dịch ngân hàng, đổi trả tự động sau mua, tích hợp vận chuyển hay theo dõi serial.
+Ưu tiên thực hiện COD và QR đối chiếu thủ công từ đặt đến giao, hủy hai thời điểm, giữ và xuất kho theo SKU, tra lịch sử, nhà cung cấp, nhập trực tiếp theo lô và nhận lại hàng đạt kiểm tra. Nếu thiếu thời gian, ghi nhận hàng lỗi bằng biên bản thủ công, trình bày kiểm kê và cảnh báo nhập thêm trong báo cáo. Chưa cần nhiều kho, giao từng phần, đồng bộ giao dịch ngân hàng, đổi trả tự động sau mua, tích hợp vận chuyển hay theo dõi serial.

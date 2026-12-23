@@ -8,14 +8,14 @@
 <text x="66" y="87" font-size="18" font-weight="400" text-anchor="start" fill="#445D72">Ví dụ với 2 máy A32 đạt kiểm tra. Mỗi bước chỉ cập nhật kho một lần.</text>
 <text x="1036" y="53" font-size="23" font-weight="700" text-anchor="end" fill="#006B61">03</text>
 <rect x="40" y="125" width="300" height="94" fill="#EBF2FF" stroke="#AAC3EC" stroke-width="1.5" rx="12"/>
-<text x="190" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Lập phiếu nhập</text>
+<text x="190" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#2453A4">Chọn lô hàng</text>
 <text x="190" y="193" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Nhà cung cấp, SKU, giá nhập</text>
 <rect x="390" y="125" width="300" height="94" fill="#F1F5F9" stroke="#CAD6E0" stroke-width="1.5" rx="12"/>
 <text x="540" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#142D45">Kiểm đếm</text>
 <text x="540" y="193" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Xác nhận số máy đạt chuẩn</text>
 <rect x="740" y="125" width="300" height="94" fill="#E6F6F1" stroke="#80C5B0" stroke-width="1.5" rx="12"/>
 <text x="890" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#006B61">Cộng kho</text>
-<text x="890" y="193" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Ghi phiếu và lịch sử nhập</text>
+<text x="890" y="193" font-size="17" font-weight="400" text-anchor="middle" fill="#445D72">Ghi trực tiếp theo mã lô</text>
 <path d="M342 172h44" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
 <path d="M692 172h44" fill="none" stroke="#61798B" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arr)"/>
 <text x="62" y="274" font-size="19" font-weight="700" text-anchor="start" fill="#445D72">Sự kiện</text>

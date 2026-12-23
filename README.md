@@ -4,7 +4,13 @@
 
 Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc laptop theo giá, hãng và thông số, chọn một cấu hình có sẵn, đặt hàng rồi theo dõi giao nhận và thời hạn bảo hành. Cửa hàng quản lý giá và tồn kho theo từng mã cấu hình (SKU).
 
-**Giai đoạn hiện tại** là phân tích nghiệp vụ. Kho mã chứa tài liệu, sơ đồ và kịch bản kiểm thử dự kiến. Nhóm chưa chốt công nghệ và chưa có ứng dụng để chạy.
+**Giai đoạn hiện tại** là thiết kế cơ sở dữ liệu. Nhóm chọn Spring Boot, React với TypeScript và PostgreSQL. Kho mã đã có bản thiết kế SQL để chạy thử, chưa có ứng dụng web.
+
+## Cơ sở dữ liệu
+
+[Thiết kế PostgreSQL và 4 sơ đồ ERD](docs/THIET-KE-DATABASE.md) · [Tạo lược đồ](database/schema.sql) · [Kiểm thử SQL](database/smoke-test.sql)
+
+Lược đồ gồm **18 bảng và 3 view**. Xem [sơ đồ tổng quan](images/07-quan-he-du-lieu.svg) trước khi đọc từng ERD. Bản SQL này dùng để khởi tạo mới, không tự chuyển đổi dữ liệu từ bản cũ. Chạy `schema.sql` một lần trong database PostgreSQL trống dành riêng cho kiểm thử, sau đó chạy `smoke-test.sql`. Xem mục 7 trong tài liệu thiết kế để biết lệnh và phạm vi kiểm tra.
 
 ## Quy trình bán hàng
 
@@ -12,10 +18,12 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 | Quyết định | Quy tắc áp dụng |
 |---|---|
-| Cấu hình | Mỗi mẫu có một trang chi tiết. Mọi tiêu chí lọc phải khớp trên cùng một SKU. Khách chỉ chọn phiên bản đã được cửa hàng khai báo. |
-| COD | Giữ đủ hàng khi cửa hàng xác nhận đơn. Thu tiền khi giao thành công. |
-| Chuyển khoản QR | Giữ đủ hàng trước khi hiển thị QR. Quản trị viên kiểm tra khoản ghi có và xác nhận thủ công. Nút “Tôi đã chuyển khoản” chỉ gửi thông báo, không gia hạn giữ máy. |
-| Kho | Quản lý một kho, nhà cung cấp và phiếu nhập. Xuất khi bàn giao cho vận chuyển. Khi giao thất bại, chỉ nhập lại hàng đã nhận và kiểm tra đạt. |
+| Cấu hình | Mỗi mẫu có một trang chi tiết và có thể thuộc nhiều danh mục. Mỗi SKU tham chiếu CPU và GPU có sẵn. Mọi tiêu chí lọc phải khớp trên cùng một SKU. Khách chỉ chọn phiên bản đã được cửa hàng khai báo. |
+| COD | Nhận đơn cả ngày. Giữ đủ hàng khi cửa hàng xác nhận đơn. Thu tiền khi giao thành công. |
+| Chuyển khoản QR | Chỉ cấp mã mới từ 08:00 đến trước 20:30 giờ Việt Nam. Khách có 15 phút chuyển, giữ tối đa 30 phút khi chờ duyệt. Giữ đủ hàng trước khi hiển thị QR. Quản trị viên kiểm tra khoản ghi có và xác nhận thủ công. Nút “Tôi đã chuyển khoản” chỉ gửi thông báo, không gia hạn giữ máy. |
+| Kho | Quản lý một kho, nhập trực tiếp theo nhà cung cấp và mã lô. Xuất khi bàn giao cho vận chuyển. Khi giao thất bại, chỉ nhập lại hàng đã nhận và kiểm tra đạt. |
+| Địa chỉ và voucher | Điền sẵn địa chỉ từ hồ sơ, lưu riêng địa chỉ giao trên đơn. Mỗi đơn dùng tối đa một mã giảm tiền hoặc phần trăm, có thể giới hạn lượt. |
+| Hoàn tiền | Admin ghi nhận tối đa một lần hoàn toàn bộ hoặc một phần cho từng khoản chuyển. Tiền về sau hủy được xử lý trên đơn gốc. |
 | Bảo hành | Tính từ ngày giao thành công theo thời hạn đã lưu cho từng mặt hàng khi đặt. Khách tra cứu trong đơn và liên hệ cửa hàng bằng mã đơn cùng SKU. |
 
 **Số có thể bán = Tồn đạt chuẩn − Số giữ tạm cho QR − Số giữ cho đơn đã xác nhận chưa xuất.**
@@ -27,9 +35,9 @@ Khi duyệt QR, hệ thống chuyển lượng đã giữ tạm sang giữ cho �
 | Đọc theo thứ tự | Nội dung | Sơ đồ |
 |---|---|---|
 | [1. Định hướng đồ án](docs/DINH-HUONG-DO-AN.md) | Phạm vi, chi phí một đơn, phân công, tiến độ và kịch bản bảo vệ | [Vòng đời đơn hàng](images/01-don-hang.svg) |
-| [2. Cấu hình bán sẵn](docs/NGHIEP-VU-CAU-HINH.md) | Bộ lọc, biến thể, giỏ hàng và dữ liệu cần giữ khi đặt | [Mẫu và SKU](images/02-cau-hinh.svg) · [Quan hệ dữ liệu](images/07-quan-he-du-lieu.svg) |
+| [2. Cấu hình bán sẵn](docs/NGHIEP-VU-CAU-HINH.md) | Bộ lọc, biến thể, giỏ hàng và dữ liệu cần giữ khi đặt | [Mẫu và SKU](images/02-cau-hinh.svg) · [Tổng quan 18 bảng](images/07-quan-he-du-lieu.svg) |
 | [3. Đơn hàng và tồn kho](docs/NGHIEP-VU-DON-HANG-TON-KHO.md) | Trạng thái đơn, kiểm kê, xử lý hủy và giao thất bại | [Nhập, giữ và xuất kho](images/03-nhap-va-giu-kho.svg) |
-| [4. Chuyển khoản QR](docs/NGHIEP-VU-THANH-TOAN-QR.md) | Đối chiếu thủ công, hết hạn giữ, giao dịch sai lệch và hoàn tiền | [Thanh toán](images/04-thanh-toan-qr.svg) · [Báo chuyển](images/05-bao-chuyen-khoan.svg) · [Ngoài giờ](images/06-qr-ngoai-gio.svg) |
+| [4. Chuyển khoản QR](docs/NGHIEP-VU-THANH-TOAN-QR.md) | Đối chiếu thủ công, hết hạn giữ, giao dịch sai lệch và hoàn tiền | [Thanh toán](images/04-thanh-toan-qr.svg) · [Báo chuyển](images/05-bao-chuyen-khoan.svg) · [Giờ nhận QR](images/06-qr-ngoai-gio.svg) |
 
 ## Tình huống để nhóm kiểm tra cùng nhau
 

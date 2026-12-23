@@ -1,8 +1,8 @@
 # Chuyển khoản QR và giữ hàng theo SKU
 
-**Hướng 1 đã chọn.** Cửa hàng nhận COD và chuyển khoản QR. Quản trị viên đối chiếu thủ công trên tài khoản nhận. Chỉ quản trị viên được xác nhận tiền đã về. Nhóm không xây ngân hàng mô phỏng hoặc kết nối nhận giao dịch tự động. Nhóm cũng chọn quản lý nhà cung cấp đơn giản, phiếu nhập và tự cộng kho khi xác nhận thực nhận. Tài liệu này bổ sung cho [đơn hàng và tồn kho](./NGHIEP-VU-DON-HANG-TON-KHO.md) và [quy tắc cấu hình](./NGHIEP-VU-CAU-HINH.md).
+**Hướng 1 đã chọn.** Cửa hàng nhận COD và chuyển khoản QR. Quản trị viên đối chiếu thủ công trên tài khoản nhận. Chỉ quản trị viên được xác nhận tiền đã về. Nhóm không xây ngân hàng mô phỏng hoặc kết nối nhận giao dịch tự động. Tài liệu này bổ sung cho [đơn hàng và tồn kho](./NGHIEP-VU-DON-HANG-TON-KHO.md) và [quy tắc cấu hình](./NGHIEP-VU-CAU-HINH.md).
 
-**Quy tắc giữ hàng cho bản demo.** Khách có 15 phút để chuyển. Trong giờ có người trực, cửa hàng có thêm 15 phút đối chiếu. Ngoài giờ, xem [chính sách ngoài giờ và cách hạn chế giữ hàng ảo](#ngoai-gio). Hạn giữ được xác định lúc tạo đơn, khách bấm báo chuyển không làm thay đổi hạn. Các mốc là giả định của nhóm. Đồ án dùng dữ liệu giả lập, mã minh họa không dùng chuyển tiền thật. Chưa tích hợp tài khoản ngân hàng, thông báo tự động hay hoàn tiền tự động.
+**Phương án A.** Mở đơn QR từ 08:00 đến trước 20:30 mỗi ngày, theo giờ Việt Nam. Khách có 15 phút để chuyển, cửa hàng có thêm 15 phút đối chiếu. [Ngoài khung nhận QR](#ngoai-gio), khách có thể đặt COD. Đồ án dùng bảng kê mẫu và mã minh họa, không chuyển tiền thật.
 
 ## 1. Cửa hàng hứa điều gì với khách?
 
@@ -25,7 +25,7 @@ Cửa hàng chỉ mời chuyển tiền sau khi đã giữ đủ tất cả SKU.
 
 A32 là phiên bản RAM 32 GB, SSD 512 GB của mẫu A15. Còn 1 máy. Đơn gồm 1 A32 giá 17.900.000 đ, mã LAP300 giảm 300.000 đ và miễn phí giao. Tổng cần nhận là **17.600.000 đ**.
 
-1. Khách kiểm tra địa chỉ, cấu hình, giá cuối và chọn chuyển khoản QR. Máy chủ kiểm tra lại giá, mã ưu đãi và lượng còn bán. Nếu thiếu một dòng, dừng trước khi phát QR và không giữ dòng nào.
+1. Khách kiểm tra địa chỉ, cấu hình, giá cuối và chọn chuyển khoản QR. Máy chủ kiểm tra giờ nhận QR, giá, mã ưu đãi và lượng còn bán. Nếu thiếu một dòng, dừng trước khi phát QR và không giữ dòng nào.
 2. Lúc 10:00, hệ thống tạo đơn chờ xác nhận, giữ 1 A32 và tạo mã nội dung duy nhất `LT1042`. Sau khi lưu thành công, trang thanh toán mới hiện QR. Tồn đạt chuẩn vẫn là 1, giữ 1, có thể bán 0.
 3. Khách quét QR bằng ứng dụng ngân hàng, kiểm tra người nhận, số tiền, nội dung và xác nhận trong ứng dụng. QR có thể mang sẵn thông tin người nhận, số tiền và nội dung theo [mô tả của NAPAS](https://napas.com.vn/napas-va-cac-ngan-hang-chinh-thuc-ra-mat-thuong-hieu-vietqr-va-dich-vu-chuyen-tien-nhanh-napas247-bang-ma-qr-182755.htm).
 4. Khách có thể bấm **Tôi đã chuyển khoản**. Hệ thống ghi giờ báo, ẩn QR, chuyển sang chờ đối chiếu và đưa đơn lên danh sách cần kiểm tra. Nút này không bắt buộc, không xác nhận tiền và không gia hạn giữ máy. Nếu khách quên bấm, quản trị viên vẫn có thể đối chiếu.
@@ -45,13 +45,7 @@ A32 là phiên bản RAM 32 GB, SSD 512 GB của mẫu A15. Còn 1 máy. Đơn g
 
 Một QR chuyển khoản thông thường giúp điền lệnh chuyển. Trong mô hình này, web không có kết nối đọc giao dịch nên không tự biết tiền đã về. Việc ẩn QR chỉ kết thúc lời mời thanh toán của cửa hàng. Khách có thể đã lưu ảnh hoặc lập lệnh từ trước, vì vậy vẫn cần xử lý tiền đến muộn.
 
-## 3. Hai mốc thời gian và ba phương án xử lý
-
-| Phương án | Ưu điểm | Rủi ro |
-|---|---|---|
-| Nhả đúng phút 15 nếu chưa xác nhận | Giữ kho ngắn | Tiền vừa về nhưng admin chưa thấy, máy đã bán cho người khác |
-| Giữ đến khi admin quyết định | Có thể đối chiếu từng đơn trước khi nhả | Đơn bỏ quên có thể giữ hàng cả đêm |
-| **15 phút chuyển + 15 phút kiểm tra có giới hạn** | Cho admin thời gian kiểm tra và có trần giữ máy | Cần kiểm tra đều, vẫn có thể trễ. Phải quản lý giao dịch chưa khớp |
+## 3. Hai mốc thời gian tính từ lúc đặt
 
 **Ví dụ trong giờ trực.** Thời hạn tính từ lúc tạo đơn thành công theo đồng hồ máy chủ. Các mốc dưới đây cùng múi giờ Việt Nam.
 
@@ -63,49 +57,26 @@ Tải lại trang, đóng trình duyệt, mở trên máy khác hoặc báo đã
 
 <a id="ngoai-gio"></a>
 
-### Chính sách ngoài giờ và cách hạn chế giữ hàng ảo
+### Giờ nhận đơn QR và cách hạn chế giữ hàng ảo
 
-![Kiểm tra hạn mức tài khoản và SKU trước khi cho phép giữ máy ngoài giờ](../images/06-qr-ngoai-gio.svg)
+![Mốc giờ nhận đơn QR và lựa chọn COD](../images/06-qr-ngoai-gio.svg)
 
-**Vấn đề.** Lúc 23:05, một khách đã chuyển tiền, một khách khác chỉ bấm báo. Khi chưa kiểm tra được tài khoản nhận, cả hai có thể để lại dữ liệu giống nhau trên website. Bắt nhập mã giao dịch hay tải ảnh giúp tìm giao dịch, nhưng không đủ căn cứ cấp quyền giữ máy lâu hơn. Nếu tự gia hạn theo nút bấm, người báo sai được lợi còn khách chuyển thật quên bấm lại mất quyền giữ.
+Cửa hàng trực 08:00–21:00. Từ **20:30** dừng cấp mã mới để hoàn tất đối chiếu. COD nhận đơn cả ngày và chỉ giữ hàng sau khi cửa hàng xác nhận. Mọi mốc tính theo `Asia/Ho_Chi_Minh`.
 
-**Thông số dùng thử của cửa hàng.** Giả sử có người trực từ 08:00 đến 21:00 mỗi ngày. Chọn một trong hai khung ngay khi tạo đơn, trước khi mời khách chuyển tiền.
+| Thời điểm gửi yêu cầu | Kết quả mong đợi |
+|---|---|
+| 07:59:59 | Chỉ nhận COD. Giỏ vẫn còn nguyên nếu khách không đặt. |
+| 08:00 | Nhận QR, hạn chuyển 08:15, hạn giữ 08:30. |
+| 20:29:59 | Nhận QR, hạn chuyển 20:44:59, hạn giữ 20:59:59. |
+| 20:30, 21:00 hoặc 23:00 | Từ chối tạo QR, không ghi đơn, không giữ hàng, không tiêu lượt voucher. |
+| Khách mở trang lúc 20:29 nhưng gửi lúc 20:31 | Máy chủ kiểm tra lại. Hiện lựa chọn COD và giữ nguyên giỏ. |
+| Khách mở lại đơn đã cấp lúc 20:25 vào 20:35 | Vẫn được chuyển trước 20:40 và được giữ đến 20:55 nếu chưa duyệt. |
 
-| Điều kiện lúc tạo đơn | Hạn chuyển | Hạn giữ tạm tối đa |
-|---|---|---|
-| Trong ca và còn đủ 30 phút để xử lý | Sau 15 phút | Sau 30 phút |
-| Ngoài ca hoặc ca còn dưới 30 phút, đủ điều kiện nhận QR ngoài giờ | Sau 15 phút | 08:30 của ca sáng kế tiếp |
-| Không đủ điều kiện nhận QR ngoài giờ | Chưa phát QR | Chưa giữ. Đề nghị COD nếu còn hàng hoặc chờ cửa hàng mở lại |
+Giao diện khóa tùy chọn QR khi ngoài giờ và giải thích “Cửa hàng nhận đơn chuyển khoản từ 08:00 đến trước 20:30. Bạn có thể chọn COD hoặc quay lại sau.” Không tự đổi đơn sang COD. Khi gửi lại cùng mã yêu cầu, trả đơn đã tạo trước khi xét giờ nhận đơn mới.
 
-Ví dụ đặt lúc 23:00 thì hạn chuyển là 23:15 và hạn giữ là 08:30 sáng hôm sau. Đặt lúc 07:50 thì hạn chuyển là 08:05 và hạn giữ là 08:30 cùng ngày. Đây là một giới hạn tối đa, admin có thể duyệt sớm khi thấy tiền. Nếu không có ca sáng hôm sau hoặc không có người đối chiếu theo lịch, tạm dừng nhận QR ngoài giờ và thông báo trước khi đặt.
+**Mỗi tài khoản chỉ có một đơn QR đang chờ.** Khóa đơn và ghi lần báo đầu tiên khi khách còn trong hạn chuyển. Bấm liên tục, mở lại trên máy khác hoặc không bấm đều giữ nguyên hạn. Admin kiểm tra cả đơn chưa báo, ưu tiên hạn giữ gần nhất. Hết hạn chưa xác minh không đủ căn cứ kết luận khách gian lận.
 
-#### Các giới hạn cần kiểm tra trước khi giữ kho
-
-1. **Giới hạn mỗi tài khoản.** Mỗi tài khoản có tối đa một đơn QR đang giữ tạm. Mở lại đơn hiện có nếu bấm đặt lặp. Ngoài giờ, mỗi tài khoản chỉ tạo tối đa một phiên giữ qua ca, kể cả khi tự hủy, mỗi phiên tối đa một máy. Giờ trực vẫn cho mua nhiều sản phẩm. Nếu chưa có xác minh số điện thoại, không coi số tự nhập là bằng chứng định danh.
-2. **Giới hạn chung theo SKU.** Bản thận trọng chỉ cho giữ qua ca tối đa một chiếc của mỗi SKU trên toàn cửa hàng và chỉ khi sau khi giữ còn ít nhất một chiếc khả dụng. Áp dụng ngay cả khi khách dùng nhiều tài khoản. Kiểm tra cả hạn mức và tồn trong cùng giao dịch. Nếu đã có một phiên giữ qua ca cho A32 thì không nhận thêm phiên qua ca cho A32 cho đến khi phiên trước kết thúc. Giới hạn này áp dụng cho việc cấp giữ tạm, không ngăn các giao dịch hợp lệ khác sau đó.
-3. **Không cho kéo dài bằng thao tác lặp.** Khách có thể báo chuyển một lần trên đơn của mình trong thời gian cho phép. Chỉ ghi giờ báo đầu tiên, ẩn QR và đưa vào hàng chờ kiểm tra. Không đổi thời hạn, số lượng giữ, giá, trạng thái đã thu hoặc thứ tự ưu tiên theo giờ hết giữ. Tải lại, bấm lặp, đóng trình duyệt hoặc mở thiết bị khác không thay đổi kết quả.
-4. **Đối chiếu tất cả đơn.** Đầu ca, admin rà cả đơn không bấm báo, ưu tiên hạn giữ gần nhất. Đối chiếu khoản ghi có qua kênh chính thức của ngân hàng. Nếu khớp đủ thì xác nhận, giữ nguyên số lượng đang giữ. Nếu chưa thấy tiền, kiểm tra lại trước hạn. Đúng hạn, đơn chưa duyệt hết giữ và được lưu để đối chiếu muộn theo mục 4.
-
-**Đánh đổi.** Bản thận trọng chấp nhận hạn chế QR cho chiếc cuối ngoài giờ và có thể làm người mua thật lỡ cơ hội mua. Nếu muốn QR khả dụng 24/7 cho mọi SKU, nhóm có thể bỏ điều kiện chừa một máy nhưng phải chấp nhận nguy cơ chiếc cuối bị giữ cả đêm. Giới hạn theo tài khoản riêng lẻ không khắc phục được tình huống này. Nếu muốn tự xác minh cả đêm, cần nguồn thông tin ghi có đáng tin cậy từ phía nhận. Trong đồ án, quản trị viên dùng bảng kê mẫu để minh họa bước đối chiếu.
-
-#### Chống lạm dụng mà không phạt nhầm
-
-- Quy tắc chính dùng hạn mức và thời hạn, không yêu cầu hệ thống kết luận khách gian lận. Phân biệt “hết hạn, chưa xác minh” với “đã rà giao dịch nhưng chưa tìm được khoản khớp”.
-- Chỉ cân nhắc hạn chế thêm sau khi admin rà lại, ví dụ hai lần báo chuyển không khớp trong 7 ngày thì tạm dừng tạo phiên QR qua đêm 24 giờ, vẫn có thể liên hệ hoặc dùng COD. Đây là phần mở rộng. Không tính trường hợp admin kiểm tra trễ, đang tra soát, chuyển thiếu, sai nội dung hoặc trục trặc ngân hàng. Có cách gỡ hạn chế và sửa lịch sử khi tìm thấy tiền.
-- Nếu khách đã chuyển nhưng không bấm báo, vẫn đối chiếu bình thường. Nếu ghi có được phát hiện sau khi nhả máy, liên hệ để xử lý khoản đã nhận. Không mời chuyển lại. Không lấy máy của một đơn khác.
-
-#### Ca kiểm thử bổ sung
-
-| Ca | Thử nghiệm | Kết quả mong đợi |
-|---|---|---|
-| C1 | Cùng đặt lúc 23:00 trên hai SKU đủ điều kiện. Một người bấm báo, một người không bấm | Cùng hạn chuyển 23:15 và hạn giữ 08:30. Không ai được tự xác nhận tiền. |
-| C2 | Khách báo sai, bấm nhiều lần, tải lại, mở thiết bị khác | Một lượt báo có hiệu lực, không thêm hàng hoặc thời gian. Hết hạn nếu chưa duyệt. |
-| C3 | Khách chuyển đúng nhưng quên bấm. Admin thấy tiền lúc 08:10 | Được xác nhận, không giữ lần hai, không nhả lúc 08:30. |
-| C4 | SKU còn hai máy, hai tài khoản cùng xin giữ ngoài giờ | Chỉ một được cấp giữ tạm, còn một máy khả dụng. |
-| C5 | SKU chỉ còn một máy vào 23:00 | Theo bản thận trọng, thông báo giới hạn trước khi nhận tiền. Không phát QR, không giữ máy. |
-| C6 | Hủy đơn chưa chuyển rồi đặt lại ngay trong cùng ca đêm | Nhả máy đúng một lần, không cấp phiên giữ qua ca thứ hai cho cùng tài khoản. |
-| C7 | Tiền đã về, admin vắng mặt đến 08:40 | Tồn được nhả đúng hạn. Khi phát hiện tiền, đưa vào xử lý riêng, không đánh dấu khách gian lận. |
-| C8 | Đặt lúc 20:30, 20:31 và 07:50 với lịch trực nêu trên | Hạn giữ lần lượt là 21:00, 08:30 hôm sau và 08:30 cùng ngày. |
+Hệ thống không cấp phiên giữ tạm qua đêm. Đơn đã xác nhận vẫn giữ hàng đến khi hủy hoặc bàn giao.
 
 ## 4. Quản trị viên kiểm tra gì?
 
@@ -121,7 +92,7 @@ Phân biệt mã `LT1042` do cửa hàng tạo để tìm đơn và mã giao d�
 | Chuyển thiếu, ví dụ 17.000.000 đ | Ghi nhận thực nhận, còn thiếu 600.000 đ. Liên hệ khách, chỉ duyệt nếu đối chiếu đủ các khoản trước hạn | Chưa bàn giao, không tự gia hạn |
 | Thừa tiền hoặc chuyển hai lần | Ghi đủ từng khoản thực nhận. Xác minh phần đủ cho đơn, theo dõi khoản thừa cần hoàn riêng | Một đơn chỉ giao một lần |
 | Sai nội dung | Đưa khoản tiền vào danh sách chưa khớp, tra bằng mã giao dịch và giờ nhận. Tránh ghép chỉ theo số tiền | Chỉ duyệt khi đã khớp đúng đơn và giữ còn hiệu lực |
-| Tiền đến sau hủy hoặc được phát hiện sau khi nhả máy | Ghi đủ tiền, liên hệ khách. Nếu còn hàng và khách đồng ý, tạo đơn thay thế có liên kết khoản thu cũ. Nếu hết hoặc khách không đồng ý, theo dõi hoàn thủ công | Không tự khôi phục đơn, không lấy máy của đơn khác, không yêu cầu khách trả lần hai |
+| Tiền về sau hủy hoặc phát hiện sau khi nhả máy | Khớp khoản thu với đơn cũ, liên hệ và hoàn thủ công. Khách muốn mua lại thì đặt đơn độc lập | Giữ nguyên trạng thái hủy. Không lấy hàng của đơn khác |
 | Đã thu đủ rồi hủy trước giao | Lưu lịch sử thu, tạo khoản chờ hoàn. Ghi ngày, số tiền, mã hoàn khi hoàn tất | Nhả phần giữ đúng một lần khi việc hủy được duyệt |
 | Đã thu đủ nhưng khách từ chối khi giao | Ghi nhận cần xử lý tiền đã thu theo chính sách cửa hàng, kiểm tra và xác minh trước khi hoàn | Chờ máy về, kiểm tra rồi nhập lại máy đạt chuẩn |
 
@@ -137,18 +108,20 @@ Giữ 7 trạng thái đơn hàng đã thống nhất. Phân biệt lý do chờ
 | Thanh toán QR | Mã nội dung duy nhất, hạn chuyển, hạn giữ, lúc khách báo, trạng thái chờ chuyển / chờ đối chiếu / đã thanh toán / hết hạn / cần xử lý |
 | Giữ hàng | SKU và số lượng theo dòng đơn, trạng thái giữ tạm / giữ đã xác nhận / đã nhả / đã xuất. Mốc hết hạn chỉ áp dụng giữ tạm |
 | Giao dịch đối chiếu | Tài khoản cửa hàng, mã giao dịch, số tiền thực nhận, nội dung, giờ ghi có, giờ kiểm tra, người duyệt, liên kết đơn nếu khớp. Mã giao dịch duy nhất trong từng tài khoản nhận |
-| Hoàn tiền | Tham chiếu khoản thu, số phải hoàn, đang chờ / đã hoàn, thời gian, người thực hiện và mã hoàn. Không xóa khoản thu ban đầu |
+| Hoàn tiền | Ghi ngay trên giao dịch ngân hàng, tối đa một lần hoàn toàn bộ hoặc một phần. Lưu số tiền, trạng thái, thời gian, người và mã hoàn |
 
 **Còn bán = Tồn đạt chuẩn − Giữ tạm QR còn hiệu lực − Giữ cho đơn đã xác nhận chưa bàn giao.**
 
-Đếm mỗi dòng hàng một lần. Với một kho, giao toàn đơn và không tách kiện, có thể lưu trạng thái giữ một lần trên đơn, lấy số lượng từ dòng hàng cố định. Khi tổng hợp, chỉ tính giữ tạm còn hạn và các đơn đã xác nhận chưa xuất. Không duy trì thêm một bộ đếm độc lập nếu chưa có cơ chế bảo đảm khớp.
+Đếm mỗi dòng hàng một lần. View `sku_inventory` tính lượng giữ từ trạng thái đơn, thời hạn và số lượng từng dòng. Không ghi thêm biến động vật lý khi giữ hoặc nhả.
+
+**Hoàn thủ công.** Mỗi lần ghi có là một dòng `bank_transactions`. Với khoản đã khớp, giữ nguyên liên kết đến đơn gốc. Đánh dấu `PENDING` cho số tiền cần hoàn và chỉ chuyển `REFUNDED` khi có mã hoàn. Nếu khách chuyển dư rồi đơn bị hủy, gộp phần cần trả trước khi thực hiện hoàn. Nếu đã hoàn một phần mà phát sinh nghĩa vụ hoàn tiếp, admin phải đối chiếu và xử lý ngoài phạm vi bản demo, không ghi đè bằng chứng cũ.
 
 ### Bốn thao tác phải bảo đảm nhất quán
 
-1. **Tạo đơn.** Dùng một mã yêu cầu duy nhất cho lần đặt. Kiểm tra lại mọi SKU, giá và voucher trên máy chủ. Khóa các dòng tồn theo cùng thứ tự với COD. Lưu đơn, giữ đủ mọi SKU và mã thanh toán trong một giao dịch. Nếu không đủ thì hoàn tác toàn bộ. Nếu QR hiển thị lỗi, cho mở lại cùng đơn với hạn cũ.
+1. **Tạo đơn.** Dùng một mã yêu cầu duy nhất cho lần đặt. Kiểm tra giờ nhận QR trước và sau khi chờ khóa. Kiểm tra lại mọi SKU, giá và voucher trên máy chủ. Khóa các dòng tồn theo cùng thứ tự với COD. Lưu đơn, giữ đủ mọi SKU và mã thanh toán trong một giao dịch. Nếu không đủ thì hoàn tác toàn bộ. Nếu QR hiển thị lỗi, cho mở lại cùng đơn với hạn cũ.
 2. **Xác nhận tiền.** Kiểm tra quyền admin, khoản thu chưa dùng cho đơn khác, đơn còn chờ và chưa quá hạn giữ theo giờ máy chủ sau khi khóa. Cập nhật kết quả đối chiếu, xác nhận đơn và chuyển giữ tạm thành giữ đã xác nhận cùng lúc. Khoản thu thật vẫn phải được ghi nhận để xử lý riêng nếu đơn đã hết hạn.
 3. **Hết hạn hoặc hủy.** Máy chủ kiểm tra định kỳ, ví dụ mỗi phút. Các thao tác xem tồn, giữ mới và duyệt cũng kiểm tra hạn trực tiếp để tránh phụ thuộc tác vụ chạy trễ. Chỉ nhả nếu đang giữ tạm và đã hết hạn hoặc hủy hợp lệ. Khi hết hạn và duyệt trùng nhau, chỉ một thao tác được quyết định kết quả. Đến đúng mốc hết giữ thì xử lý theo nhánh hết hạn. Đơn đã xác nhận không bị tác vụ tự hủy.
-4. **Xuất kho.** Chặn bàn giao đơn QR chưa đối chiếu đủ. Giảm trong kho và lượng giữ cùng lần bàn giao. Không ghi thêm khoản thu khi phát hàng. Nếu chuyển khoản bị ghi nhận muộn, một khoản chỉ được phân bổ cho một đơn thực hiện, truy vết lại cả đơn cũ và đơn thay thế.
+4. **Xuất kho.** Chặn bàn giao đơn QR chưa đối chiếu đủ. Giảm trong kho và lượng giữ cùng lần bàn giao. Không ghi thêm khoản thu khi phát hàng.
 
 ## 6. Kịch bản thuyết trình và kiểm thử
 
@@ -162,7 +135,7 @@ Dùng đồng hồ mô phỏng để nhảy tới các mốc. Dùng bảng kê m
 | 04 | Khách tải lại hoặc bấm đặt hai lần | Một đơn, một mã, một lượt giữ, hạn cũ. |
 | 05 | Tiền về 10:14, admin duyệt 10:22, khách quên báo | Vẫn duyệt được. Qua 10:30 giữ đúng 1 máy. Khi giao thu hộ 0 đ. |
 | 06 | Bấm đã chuyển nhưng không có giao dịch | Chưa được giao. Đúng 10:30 hết giữ kể cả khi đã đóng trình duyệt. |
-| 07 | Tiền về 10:14, admin phát hiện 10:35, máy đã bán | Không tự giành lại máy. Xử lý đơn thay thế với sự đồng ý của khách nếu có hàng hoặc theo dõi hoàn. |
+| 07 | Tiền về 10:14, admin phát hiện 10:35, máy đã bán | Không mở lại đơn. Ghi nhận khoản tiền và theo dõi hoàn thủ công. |
 | 08 | Duyệt trùng lúc hết hạn | Một kết quả duy nhất. Không có đơn xác nhận thiếu hàng hoặc giữ âm. |
 | 09 | Dùng lại cùng mã giao dịch cho hai đơn | Chặn lần gán thứ hai. |
 | 10 | Thiếu, thừa, sai nội dung hoặc hai khoản cùng số tiền | Lưu từng giao dịch, không tự duyệt qua số tiền hoặc ảnh. |
