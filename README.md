@@ -6,6 +6,8 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 **Giai đoạn hiện tại** là thiết kế cơ sở dữ liệu. Nhóm chọn Spring Boot, React với TypeScript và PostgreSQL. Kho mã đã có bản thiết kế SQL để chạy thử, chưa có ứng dụng web.
 
+**[Phân công 5 thành viên và mốc bàn giao](docs/PHAN-CONG-THANH-VIEN.md)** · TV1 phụ trách toàn bộ frontend, tài khoản và bảo mật. TV2–TV5 phụ trách backend theo nghiệp vụ và có thể chỉnh giao diện tương ứng.
+
 ## Cơ sở dữ liệu
 
 [Thiết kế PostgreSQL và 4 sơ đồ ERD](docs/THIET-KE-DATABASE.md) · [Tạo lược đồ](database/schema.sql) · [Kiểm thử SQL](database/smoke-test.sql)

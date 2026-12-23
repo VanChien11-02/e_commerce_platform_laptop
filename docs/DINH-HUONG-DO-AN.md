@@ -98,15 +98,9 @@ Nếu không giảm, cùng giả định chi phí thì mỗi đơn còn 900.000 
 
 ## 5. Chia việc và mốc kiểm tra
 
-| Người | Phụ trách trên web | Phần báo cáo và bằng chứng |
-|---|---|---|
-| 1 | Danh mục, lọc theo cấu hình, tìm kiếm và chọn phiên bản trên trang chi tiết | Chân dung khách hàng, khảo sát hai đối thủ, thử giữ đúng phiên bản sau khi lọc |
-| 2 | Giỏ hàng, mã giảm giá, tính tiền, COD và màn hình QR | Chiến dịch, chi phí một đơn, ảnh mã hợp lệ và không hợp lệ |
-| 3 | Quản trị cấu hình, tồn theo mã hàng, giữ hàng và xác nhận đơn | Sơ đồ xử lý đơn, thử hai đơn mua chiếc cuối và hủy lặp |
-| 4 | Đối chiếu QR, lịch sử đơn, mô phỏng giao nhận, tra bảo hành | Ngày giao, kiểm tra trạng thái còn hạn, hết hạn và đơn bị hủy |
-| 5 | Tài khoản, phân quyền, nhà cung cấp, nhập theo lô, tích hợp và kiểm tra bản chạy | Mô hình B2C, sơ đồ tổng thể, tổng hợp kết quả thử, điều phối demo |
+Xem [phân công 5 thành viên](PHAN-CONG-THANH-VIEN.md) để biết đầu việc, phần bàn giao và cách phối hợp khi sửa frontend. TV1 phụ trách toàn bộ giao diện, tài khoản và bảo mật. TV2–TV5 phụ trách backend từng nghiệp vụ và có thể chỉnh các màn hình liên quan.
 
-Từng người viết phần mình ngay khi có dữ liệu và chụp màn hình cùng một đơn. Người 3 và 4 thống nhất trạng thái đơn, người 1 và 3 thống nhất mã cấu hình, người 2 và 5 thống nhất khách đặt và dữ liệu đơn. Người 5 điều phối, cả nhóm cùng sửa lỗi tích hợp.
+Mỗi người viết phần báo cáo tương ứng và chụp bằng chứng trên cùng bộ dữ liệu. TV1 trình bày hành trình người dùng và phân quyền, TV2 phân tích ưu đãi và chi phí một đơn, TV3 trình bày giao nhận và bảo hành, TV4 minh họa đối soát, TV5 giải thích cấu hình và tồn kho.
 
 | Ngày | Mốc nhóm tự kiểm tra |
 |---|---|

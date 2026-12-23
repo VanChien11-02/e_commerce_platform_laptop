@@ -321,12 +321,6 @@ Chỉ chạy lệnh đầu một lần trên database trống. Lệnh sau chạy
 
 **Phạm vi đã thử trên PostgreSQL 18.7.** Nạp lược đồ, danh mục nhiều nhóm, lọc cùng SKU, nhập trùng, voucher, giờ cấp và giữ QR, COD tranh máy cuối, giao dịch trùng, giao thành công và bảo hành, quá hạn, hoàn hàng COD có máy lỗi, tiền đến muộn, hoàn toàn bộ hoặc một phần và chặn ghi đè lần hoàn. Ca hai kết nối QR thắng COD được thử riêng ngoài tập lệnh smoke test. Đây là kiểm tra cơ sở dữ liệu. Tác vụ định kỳ, phân quyền và kiểm thử tích hợp Spring Boot/React còn ở bước triển khai sau.
 
-## 8. Phân công đề xuất
+## 8. Phân công quản lý dữ liệu
 
-| Thành viên | Phần chính | Giao điểm cần thống nhất |
-|---|---|---|
-| 1 | Danh mục và tìm kiếm | Dùng giá hiệu lực và tồn trong `sku_inventory`, trả đúng ID phiên bản. |
-| 2 | Giỏ, voucher và đặt hàng | Dùng lại kiểm kho với bạn 3. Chốt giá và tạo mã QR với bạn 4. |
-| 3 | Quản trị cấu hình, kho và chuyển trạng thái | Đóng gói quy tắc khóa, giữ, xuất và nhận lại. |
-| 4 | Đối chiếu, hoàn tiền và sau giao | Duyệt QR cùng thao tác xác nhận của bạn 3. Bảo hành theo dòng đã giao. |
-| 5 | Tài khoản, nhà cung cấp, nhập trực tiếp, tích hợp và kiểm thử | Dữ liệu dùng chung, phân quyền, gửi lặp và hai phiên tranh SKU. |
+Xem mục 4 trong [phân công thành viên](PHAN-CONG-THANH-VIEN.md) để tra người phụ trách ghi từng bảng và cách phối hợp khi đặt hàng, duyệt QR, xuất kho hoặc nhận hàng quay về. Khi một thao tác liên quan nhiều module, dùng chung giao dịch theo mục 6.
