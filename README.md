@@ -6,6 +6,18 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 **[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · Dự án đã có khung Spring Boot, React với TypeScript và PostgreSQL. Màn hình hiện tại dành cho phát triển. Các chức năng bán hàng, đăng nhập và xác thực JWT đang chờ triển khai.
 
+## Chạy nhanh bằng Docker
+
+Sau khi clone, mở Docker Desktop ở chế độ Linux containers rồi chạy từ thư mục có [compose.yaml](compose.yaml). Chỉ cần Docker kèm Compose, không cần cài riêng Java, Maven, Node.js hay PostgreSQL.
+
+```sh
+docker compose up -d --build --wait
+```
+
+Mở [cửa hàng](http://localhost:5173/), [trang quản trị](http://localhost:5173/admin), [Swagger](http://localhost:8080/swagger-ui/index.html) hoặc [kiểm tra API](http://localhost:8080/api/v1/health). PostgreSQL dùng cổng `5433` trên máy. Dừng bằng `docker compose down` để giữ dữ liệu. Xem [hướng dẫn Docker](docs/DOCKER.md) để đổi cổng, cập nhật code và chạy kiểm thử.
+
+## Cấu trúc dự án
+
 | Phần | Điểm bắt đầu |
 |---|---|
 | Backend | [Package theo nghiệp vụ](backend/src/main/java/com/laptopstore/) · [Cấu hình](backend/src/main/resources/application.yml) · `GET /api/v1/health` |

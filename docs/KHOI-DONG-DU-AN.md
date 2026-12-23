@@ -1,5 +1,7 @@
 # Chạy dự án và bắt đầu viết code
 
+**Cách nhanh nhất cho cả nhóm** là mở Docker Desktop và chạy `docker compose up -d --build --wait` ở thư mục gốc. Xem [hướng dẫn Docker](DOCKER.md), sau đó chuyển thẳng đến mục 4 để nhận phần việc. Các bước 1–3 bên dưới dành cho người muốn cài và chạy trực tiếp trên máy.
+
 Dùng JDK 21, Node.js 22.12+ (nên dùng Node 24), npm và PostgreSQL 15 trở lên. Maven Wrapper trong `backend/` tải Maven ở lần chạy đầu. Mọi lệnh bên dưới chạy từ thư mục gốc trong PowerShell, trừ khi đã chuyển thư mục.
 
 ## 1. Chuẩn bị PostgreSQL riêng cho từng người

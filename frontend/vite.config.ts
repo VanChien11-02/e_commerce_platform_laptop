@@ -8,7 +8,12 @@ export default defineConfig(({ mode }) => {
   return {
     cacheDir: '.vite',
     plugins: [react(), tailwindcss()],
-    server: { proxy },
+    server: {
+      proxy,
+      watch: process.env.VITE_USE_POLLING === 'true'
+        ? { usePolling: true, interval: 500 }
+        : undefined,
+    },
     preview: { proxy },
   }
 })
