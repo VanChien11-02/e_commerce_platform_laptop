@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: laptop-ci-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
+      # backend/Dockerfile runs mvn package, including the Spring Boot tests.
+      - name: Build images, test Spring Boot and start services
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Test React
+        run: docker compose exec -T frontend npm test
+
+      - name: Check TypeScript and build frontend
+        run: docker compose exec -T frontend npm run build
+
+      - name: Check API through Vite
+        run: |
+          curl -fsS --max-time 20 http://127.0.0.1:5173/api/v1/health |
+            jq -e '.status == "UP"'
+
+      - name: Test PostgreSQL after Flyway migrations
+        run: |
+          docker compose exec -T db psql -X -v ON_ERROR_STOP=1 \
+            -U laptop_store -d laptop_store < database/smoke-test.sql
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 100
+
+      - name: Remove CI containers and test volume
+        if: always()
+        run: docker compose down --volumes --remove-orphans
