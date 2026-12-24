@@ -1,30 +1,102 @@
 @import "tailwindcss";
 
+:root {
+  --brand-navy: #081224;
+  --brand-slate: #12263a;
+  --brand-blue: #2563eb;
+  --brand-blue-dark: #1d4ed8;
+  --brand-sky: #38bdf8;
+}
+
 body {
-  font-family: "Segoe UI", Arial, sans-serif;
-  @apply bg-slate-50 text-slate-900;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  @apply bg-slate-50 text-slate-900 antialiased;
 }
-.container-app { @apply mx-auto w-[92%] max-w-5xl; }
-.tab { @apply grow rounded-lg px-5 py-2 text-center text-sm font-medium text-slate-600; }
-.tab.current { @apply bg-white text-blue-700 shadow-sm; }
-.hero { background: radial-gradient(ellipse at 85% 20%, #4974ff, transparent 57%), linear-gradient(115deg, #112453, #143db7); }
-.notebook {
+
+.container-app {
+  @apply mx-auto w-[94%] max-w-7xl;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Tactile button ledge (inspired by Haldoren brief, tuned for Blue Retail Pro) */
+.tactile-btn {
+  box-shadow: 0 3px 0 rgba(7, 14, 30, 0.35), 0 8px 18px rgba(7, 14, 30, 0.22);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease;
+}
+
+.tactile-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 rgba(7, 14, 30, 0.38), 0 12px 24px rgba(37, 99, 235, 0.26);
+}
+
+.tactile-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(7, 14, 30, 0.35);
+}
+
+/* Studio laptop screen glass sheen & transition flash */
+.screen-glass::after {
+  content: "";
   position: absolute;
-  top: 14%; right: 10%; width: 27%; aspect-ratio: 1.68;
-  transform: perspective(800px) rotateY(-18deg) rotateX(-8deg) rotateZ(6deg);
-  border: 2px solid #c3d7fa; border-radius: 11px;
-  background: #0d1635; padding: 6px;
-  box-shadow: 7px 14px 38px #091c5f80;
+  inset: 0;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.11) 0%, rgba(147, 197, 253, 0.04) 28%, transparent 46%);
+  pointer-events: none;
 }
-.notebook div {
-  height: 100%; border-radius: 5px;
-  background:
-    radial-gradient(ellipse at 100% 105%, #3022ae, #796afa 34%, #e2c8ff 40%, transparent 41%),
-    radial-gradient(ellipse at 15% -35%, #0939ad 21%, #2786ff 49%, #6ee7ff 60%, #1552cb 61%, #211780);
+
+@keyframes flashPop {
+  0% { opacity: 0; }
+  30% { opacity: 0.45; }
+  100% { opacity: 0; }
 }
-.notebook::after {
-  content: ""; position: absolute; inset: 99% -10% auto; height: 8%;
-  background: linear-gradient(#cddaf4 30%, #768db1);
-  border-radius: 2px 2px 24px 24px;
+
+.flash-active {
+  animation: flashPop 0.42s ease-out forwards;
 }
-@media (max-width: 760px) { .notebook { display: none; } }
+
+@keyframes lanyardSway {
+  0% { transform: rotate(-1.1deg); }
+  100% { transform: rotate(1.1deg); }
+}
+
+.lanyard-pendulum {
+  transform-origin: 50% 0%;
+  animation: lanyardSway 3.6s ease-in-out infinite alternate;
+}
+
+.lanyard-pendulum:hover {
+  animation-play-state: paused;
+}
+
+@keyframes drip {
+  0% { top: -40%; opacity: 0; }
+  25% { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+
+.drip-bead {
+  animation: drip 1.7s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+}
+
+.hero-parallax {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lanyard-pendulum,
+  .drip-bead,
+  .flash-active {
+    animation: none !important;
+  }
+  .hero-parallax,
+  .tactile-btn {
+    transition: none !important;
+  }
+}

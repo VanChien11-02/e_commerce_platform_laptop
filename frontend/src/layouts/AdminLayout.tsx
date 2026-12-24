@@ -1,0 +1,161 @@
+import {
+  ArrowLeft,
+  Clock,
+  Laptop,
+  LayoutDashboard,
+  Menu,
+  PackageCheck,
+  QrCode,
+  TicketPercent,
+  Truck,
+  Users,
+  Warehouse,
+  X,
+} from 'lucide-react'
+import { useState } from 'react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useAuth } from '../shared/auth/AuthContext'
+import { mockStore } from '../shared/mock/mockStore'
+import { useStoreVersion } from '../shared/mock/useMockStore'
+import { formatVnClockLabel, isQrWindowOpen } from '../shared/utils/vnClock'
+import { DemoControlBar } from './DemoControlBar'
+
+const ADMIN_NAV = [
+  { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, end: true },
+  { to: '/admin/orders', label: 'Xử lý đơn hàng', icon: PackageCheck },
+  { to: '/admin/payments', label: 'Đối soát QR', icon: QrCode },
+  { to: '/admin/products', label: 'Sản phẩm & SKU', icon: Laptop },
+  { to: '/admin/inventory', label: 'Tồn kho SKU', icon: Warehouse },
+  { to: '/admin/suppliers', label: 'Nhà cung cấp', icon: Truck },
+  { to: '/admin/vouchers', label: 'Voucher', icon: TicketPercent },
+  { to: '/admin/users', label: 'Tài khoản', icon: Users },
+]
+
+export function AdminLayout() {
+  useStoreVersion()
+  const { user } = useAuth()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
+  const pendingQrCount = mockStore
+    .getState()
+    .orders.filter(o => o.paymentMethod === 'QR' && o.status === 'PENDING').length
+  const qrOpen = isQrWindowOpen()
+
+  const navContent = (
+    <div className="flex h-full flex-col justify-between">
+      <div>
+        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+          <Link to="/admin" className="flex items-center gap-2 font-extrabold text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
+              <Laptop size={17} />
+            </span>
+            <span className="text-sm">
+              LAPTOP<span className="text-sky-400">ADMIN</span>
+            </span>
+          </Link>
+          <span className="font-code rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
+            ADMIN
+          </span>
+        </div>
+
+        <nav className="space-y-1 p-3 text-sm">
+          {ADMIN_NAV.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={() => setDrawerOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+                  isActive
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                }`
+              }
+            >
+              <Icon size={16} />
+              <span className="flex-1">{label}</span>
+              {to === '/admin/payments' && pendingQrCount > 0 && (
+                <span className="font-code rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-bold text-slate-950">
+                  {pendingQrCount}
+                </span>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+
+      <div className="border-t border-slate-800 p-4 text-xs text-slate-400 space-y-3">
+        <div className="rounded-xl bg-slate-900/90 p-3 border border-slate-800">
+          <div className="flex items-center gap-1.5 text-sky-300 font-semibold">
+            <Clock size={13} /> {formatVnClockLabel()}
+          </div>
+          <p className="mt-1 text-[11px]">
+            {qrOpen ? 'Đang trong khung nhận QR (08:00–20:30)' : 'Ngoài giờ nhận QR (chỉ nhận COD)'}
+          </p>
+        </div>
+        <Link
+          to="/"
+          className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 py-2 font-semibold text-slate-200 hover:border-sky-400 hover:text-white"
+        >
+          <ArrowLeft size={14} /> Xem Cửa hàng
+        </Link>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 bg-[#081224] lg:block">{navContent}</aside>
+
+      {/* Mobile Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="w-64 bg-[#081224] shadow-2xl">{navContent}</div>
+          <button
+            type="button"
+            aria-label="Đóng menu"
+            onClick={() => setDrawerOpen(false)}
+            className="flex-1 bg-slate-950/60"
+          />
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(v => !v)}
+              className="rounded-lg border border-slate-200 p-2 text-slate-600 lg:hidden cursor-pointer"
+              aria-label="Mở menu quản trị"
+            >
+              {drawerOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
+            <span className="text-sm font-bold text-slate-900">Khu Quản trị Laptop Store</span>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs">
+            {pendingQrCount > 0 && (
+              <Link
+                to="/admin/payments"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 font-semibold text-amber-800 hover:bg-amber-100"
+              >
+                {pendingQrCount} đơn QR chờ đối chiếu
+              </Link>
+            )}
+            <span className="font-medium text-slate-600">{user?.fullName}</span>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6">
+          <Outlet />
+        </main>
+      </div>
+
+      <DemoControlBar />
+    </div>
+  )
+}
