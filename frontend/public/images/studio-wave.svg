@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750" fill="none">
+  <defs>
+    <radialGradient id="sky" cx=".28" cy="0" r="1.06">
+      <stop stop-color="#549bff"/>
+      <stop offset=".36" stop-color="#1d40ce"/>
+      <stop offset=".76" stop-color="#080c60"/>
+      <stop offset="1" stop-color="#020728"/>
+    </radialGradient>
+    <linearGradient id="crest" x1=".53" y1=".05" x2=".36" y2=".83">
+      <stop stop-color="#d1fcff"/>
+      <stop offset=".12" stop-color="#3ac3ff"/>
+      <stop offset=".4" stop-color="#195cf7"/>
+      <stop offset=".73" stop-color="#192ab8"/>
+      <stop offset="1" stop-color="#030736"/>
+    </linearGradient>
+    <linearGradient id="swell" x1=".28" y1=".21" x2=".56" y2=".8">
+      <stop stop-color="#040935"/>
+      <stop offset=".3" stop-color="#132ae4"/>
+      <stop offset=".62" stop-color="#318dff"/>
+      <stop offset=".9" stop-color="#7aeaff"/>
+      <stop offset="1" stop-color="#edffff"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".58" y1=".02" x2=".49" y2=".92">
+      <stop stop-color="#6ebdff"/>
+      <stop offset=".26" stop-color="#2f5aff"/>
+      <stop offset=".69" stop-color="#131494"/>
+      <stop offset="1" stop-color="#070642"/>
+    </linearGradient>
+    <linearGradient id="curl" x1=".18" y1=".55" x2=".96" y2=".24">
+      <stop stop-color="#0b19a8"/>
+      <stop offset=".27" stop-color="#165bfd"/>
+      <stop offset=".6" stop-color="#50d3ff"/>
+      <stop offset="1" stop-color="#f4ffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="750" fill="url(#sky)"/>
+  <path d="M-40 295C440 494 542 102 830 -25L1260-25V800H-40Z" fill="url(#crest)"/>
+  <path d="M-40 304C538 615 635-52 1012-6L1230-10V800H-40Z" fill="url(#fold)"/>
+  <path d="M-40 356C505 683 697-15 1230 54V800H-40Z" fill="url(#crest)"/>
+  <path d="M-50 525C116 544 387 616 696 275S1107 -67 1240-57V250C833 16 625 718-50 659Z" fill="url(#swell)"/>
+  <path d="M-50 655C506 712 799 38 1240 250L1250 811H-50Z" fill="url(#fold)"/>
+  <path d="M-40 723C402 696 675 155 1240 287C777 264 672 662 417 780H-40Z" fill="url(#curl)"/>
+  <path d="M267 789C608 735 722 189 1240 288V792Z" fill="url(#crest)"/>
+  <path d="M473 815C754 653 809 307 1240 318V810Z" fill="url(#fold)"/>
+  <path d="M732 766C997 546 1082 468 1250 470V790Z" fill="url(#crest)"/>
+</svg>

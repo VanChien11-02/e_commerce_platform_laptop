@@ -19,6 +19,7 @@ Thumbs.db
 /frontend/dist/
 /frontend/coverage/
 /frontend/.vite/
+/frontend/public/fonts/CabinetGrotesk-Variable.woff2
 *.tsbuildinfo
 *.log
 *.iml

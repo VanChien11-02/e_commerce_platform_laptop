@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowLeft, CheckCircle2, ShieldCheck, ShoppingBag } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
@@ -8,6 +8,7 @@ import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import { Badge, Button, Card, EmptyState, ErrorBanner, MoneyText, SkuTag, useToast } from '../../../shared/ui'
 import { formatSsd } from '../../../shared/utils/format'
 import { isQrWindowOpen } from '../../../shared/utils/vnClock'
+import { AddToCartButton } from '../../cart/components/AddToCartButton'
 import { ProductReviewsSection } from '../../review/components/ProductReviewsSection'
 import { VariantSelector } from '../components/VariantSelector'
 
@@ -21,6 +22,7 @@ export function ProductDetailPage() {
   const [error, setError] = useState('')
   const [qty, setQty] = useState(1)
   const [activeImage, setActiveImage] = useState<string | null>(null)
+  const photo = useRef<HTMLImageElement>(null)
 
   const detail = mockStore.getProductBySlug(slug)
   if (!detail) {
@@ -60,17 +62,18 @@ export function ProductDetailPage() {
 
   const handleAddToCart = () => {
     setError('')
-    if (!current) return
+    if (!current || !canBuy) return false
     if (!user) {
       toast('Vui lòng đăng nhập tài khoản khách hàng để thêm vào giỏ.', 'info')
       navigate(`/login?redirect=${encodeURIComponent(`/products/${slug}?sku=${current.sku}`)}`)
-      return
+      return false
     }
     try {
       mockStore.addToCart(user.id, current.id, qty)
-      toast(`Đã thêm ${qty} × ${current.sku} vào giỏ hàng.`, 'success')
+      return true
     } catch (err) {
       setError(normalizeApiError(err).message)
+      return false
     }
   }
 
@@ -105,6 +108,7 @@ export function ProductDetailPage() {
           <Card className="overflow-hidden p-4 space-y-3">
             <div className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
               <img
+                ref={photo}
                 src={resolvedImage}
                 alt={product.name}
                 className="aspect-[16/10] w-full object-cover"
@@ -226,19 +230,20 @@ export function ProductDetailPage() {
                 </div>
               )}
 
-              <Button
-                size="lg"
-                className="flex-1"
-                disabled={!canBuy}
-                onClick={handleAddToCart}
-              >
-                <ShoppingBag size={17} />
-                {canBuy && current
-                  ? `Thêm ${current.sku} vào giỏ hàng`
-                  : current && !current.active
-                    ? 'Phiên bản ngừng kinh doanh'
-                    : 'Phiên bản tạm hết hàng — Không thể mua'}
-              </Button>
+              {canBuy && current ? (
+                <AddToCartButton
+                  key={`${user?.id}-${current.id}`}
+                  userId={user?.id}
+                  sku={current.sku}
+                  photo={photo}
+                  onAdd={handleAddToCart}
+                />
+              ) : (
+                <Button size="lg" className="flex-1" disabled>
+                  <ShoppingBag size={17} />
+                  {current && !current.active ? 'Phiên bản ngừng kinh doanh' : 'Phiên bản tạm hết hàng — Không thể mua'}
+                </Button>
+              )}
             </div>
 
             <div

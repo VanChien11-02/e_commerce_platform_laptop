@@ -11,11 +11,15 @@ Tài liệu mô tả hiện trạng triển khai toàn bộ giao diện khách h
 - **Stack:** React 19, TypeScript 5.9 (`strict`), Vite 7, Tailwind CSS v4, React Router v7, TanStack Query v5, React Hook Form, Axios, Lucide React, Vitest 4. Không thêm thư viện ngoài `frontend/package.json` và không dùng ảnh/font CDN ngoài.
 - **Phong cách Blue Retail Pro v3:**
   - Khu vực tiêu đề, Hero trang chủ, Footer tối kiểu biên tập (4 cột kèm đường kẻ mảnh + wordmark `LaptopStore` dạng nét viền toàn chiều ngang + thanh trạng thái hệ thống) và Sidebar Quản trị dùng tông navy đậm (`#060B17` / `#081224`).
-  - Khu vực mua sắm và bảng dữ liệu quản trị dùng nền sáng sạch (`#F8FAFC` / `#FFFFFF`), màu nhấn chính xanh dương (`#2563EB`), giá tiền dùng `tabular-nums`, mã SKU/đơn hàng/mã chuyển khoản/tồn kho dùng monospace.
+  - Khu vực mua sắm và bảng dữ liệu quản trị dùng nền sáng (`#F8FAFC` / `#FFFFFF`) và màu nhấn xanh dương (`#2563EB`). Toàn bộ giao diện dùng [Cabinet Grotesk](https://www.fontshare.com/fonts/cabinet-grotesk), kết hợp [Manrope](https://fontsource.org/fonts/manrope) cho các ký tự tiếng Việt còn thiếu. Giá và mã số dùng `tabular-nums`.
   - Màu ngữ nghĩa tách bạch: xanh lá (còn hàng / đã đối chiếu / còn bảo hành), vàng hổ phách (chỉ còn 1 máy / chờ đối chiếu QR / chờ hoàn), đỏ (tạm hết hàng / bị chặn xác nhận / đã hủy).
-- **Studio Laptop Hero (chỉ hiển thị ở Trang chủ `/`):**
-  - Ảnh studio cục bộ tại `frontend/public/images/studio-laptop-hero.jpg` (`1344×756`), ghép màn hình hiển thị tương tác bằng phép biến đổi phối cảnh `matrix3d` ([homography.ts](../frontend/src/features/catalog/utils/homography.ts)) khớp 4 góc nội viền màn hình.
-  - Chuyển đổi trực tiếp giữa 3 cấu hình tiêu biểu (`A15/A32`, `B14/B32`, `C16/C16G`), kèm thẻ treo ưu đãi `LAP300` lắc nhẹ và thẻ `Spec Ticket` đục lỗ. Tôn trọng `@media (prefers-reduced-motion: reduce)` và không khóa cuộn trang.
+- **Landing page laptop 3D ở trang chủ `/`**
+  - Cuộn xuống để mở dần nắp và xoay laptop từ góc nghiêng về chính diện. Cuộn lên để gập lại. Cuộn tiếp để xem danh mục hoặc bấm **Lọc máy** để đến thẳng phần mua sắm.
+  - Bấm màn hình laptop hoặc nút **←** và **→** để đổi giữa `A15/A32`, `B14/B32` và `C16/C16G`. **Xem cấu hình** mở trang chi tiết với đúng SKU đang hiển thị. Bấm thẻ **LAP300** để sao chép mã.
+  - [StudioLaptop](../frontend/src/features/catalog/components/StudioLaptop.tsx) dựng thân máy và màn hình bằng CSS 3D. [StudioLaptopHero](../frontend/src/features/catalog/components/StudioLaptopHero.tsx) điều khiển góc mở theo vị trí cuộn tự nhiên. Khi bật chế độ giảm chuyển động, máy mở sẵn ở chính diện, bỏ qua đoạn cuộn hiệu ứng và tắt parallax.
+- **Thêm sản phẩm vào giỏ ở trang chi tiết**
+  - Chọn SKU còn hàng và số lượng rồi bấm **Thêm vào giỏ hàng**. Khi thêm thành công, ảnh thu nhỏ bay về biểu tượng giỏ ở đầu trang. Nếu ảnh đã cuộn khỏi màn hình, hiệu ứng bắt đầu từ nút. Chế độ giảm chuyển động hiển thị xác nhận ngay.
+  - Thanh tóm tắt hiển thị SKU vừa thêm, tổng số máy và tạm tính của toàn bộ giỏ. **Thanh toán ngay** mở trang xác nhận đơn để khách kiểm tra trước khi đặt hàng. Nếu có dòng vượt tồn kho, **Kiểm tra giỏ** mở giỏ để điều chỉnh.
 
 ---
 
@@ -27,7 +31,7 @@ Toàn bộ route được cấu hình trong [frontend/src/app/routes.tsx](../fro
 
 | Route | Màn hình | Module | Quyền | File chính |
 |---|---|---|---|---|
-| `/` | Trang chủ (Studio Hero + Lọc SKU) | `catalog` | Công khai | `features/catalog/pages/HomePage.tsx` |
+| `/` | Trang chủ (landing page laptop 3D và lọc SKU) | `catalog` | Công khai | `features/catalog/pages/HomePage.tsx` |
 | `/products` | Danh sách & bộ lọc cùng SKU | `catalog` | Công khai | `features/catalog/pages/ProductListPage.tsx` |
 | `/products/:slug` | Chi tiết máy, chọn cấu hình nguyên bộ & đánh giá | `catalog` + `review` | Công khai | `features/catalog/pages/ProductDetailPage.tsx` |
 | `/login` | Đăng nhập (+ điền nhanh tài khoản mẫu) | `auth` | Công khai | `features/auth/pages/LoginPage.tsx` |
@@ -57,7 +61,14 @@ Toàn bộ route được cấu hình trong [frontend/src/app/routes.tsx](../fro
 
 ## 3. Chạy thử frontend & sử dụng Thanh Demo (Mock)
 
+| Thao tác | Video WebM | Ảnh chụp |
+| --- | --- | --- |
+| Cuộn để mở laptop và xoay về chính diện, sau đó chuyển từ A32 sang B32 và C16G | [Xem demo 3D](demo/tv1/studio-3d.webm) | [Máy tính](demo/tv1/trang-chu.png) · [Điện thoại](demo/tv1/mobile.png) |
+| Thêm B32 vào giỏ và xem thanh tóm tắt với nút **Thanh toán ngay** | [Xem demo giỏ hàng](demo/tv1/them-vao-gio.webm) | [Sau khi thêm](demo/tv1/them-vao-gio.png) |
+
 Không cần chạy Spring Boot hay PostgreSQL để kiểm tra toàn bộ giao diện:
+
+Lần đầu chạy `npm run dev` hoặc `npm run build` trên máy mới, [prepare-cabinet.mjs](../frontend/scripts/prepare-cabinet.mjs) tải tệp WOFF2 từ Fontshare vào `frontend/public/fonts/`. Tệp Cabinet được lưu cục bộ và không đưa vào Git. Nếu chưa có tệp và máy ngoại tuyến, trình duyệt dùng phông dự phòng. Lần chạy tiếp theo có mạng sẽ thử lại.
 
 ```powershell
 # Cách 1: Chạy trực tiếp bằng npm (từ thư mục gốc e:\tmđt)
@@ -89,8 +100,9 @@ npm.cmd run build   # Kiểm tra TypeScript (tsc --noEmit) và build Vite
 
 *(Lưu ý trên Windows có dấu tiếng Việt trong đường dẫn: nếu `vite build` gặp lỗi `EPERM` khi xóa `dist/assets`, chạy `.\node_modules\.bin\tsc.cmd --noEmit` và `.\node_modules\.bin\vite.cmd build --emptyOutDir false`.)*
 
-Phạm vi đã kiểm thử tự động (**34/34 tests PASS**):
+Phạm vi kiểm thử tự động (**39 bài kiểm thử**)
 - `src/app/routes.test.ts` (20 tests): xác nhận đủ 20 route khách & admin khớp chính xác, không rơi về `*`.
 - `src/shared/mock/mockStore.test.ts` (10 tests): lọc đồng thời trên cùng 1 SKU (`RAM 32 GB`, `< 17tr`, `SSD 1 TB`), voucher `LAP300`/`SV10`/`HETLUOT`, giữ hàng QR chặn đơn COD `DH1041`, idempotency `requestKey` qua mốc `20:30`, từ chối duyệt QR quá hạn giữ & chặn trùng `bankReference`, khóa hoàn tiền đơn lẻ & tự gắn `PENDING` cho khoản chuyển thiếu khi đơn hết hạn/hủy, bảo toàn bản chụp giá/bảo hành đơn cũ, kiểm soát quyền sở hữu đơn và tính hạn bảo hành theo múi giờ `Asia/Ho_Chi_Minh`.
 - `src/shared/auth/routeAccess.test.ts` (3 tests): ma trận quyền `GUEST` / `CUSTOMER` / `ADMIN`.
-- `src/features/catalog/utils/homography.test.ts` (1 test): độ chính xác phép chiếu phối cảnh `matrix3d` (`< 0.01px`).
+- `src/features/catalog/utils/laptopPose.test.ts` (3 test) kiểm tra tư thế đầu và cuối, chiều mở và xoay khi cuộn hai chiều, giới hạn khi cuộn quá đoạn hiệu ứng và khi không có khoảng cuộn.
+- `src/features/cart/cartFlight.test.ts` (3 test) kiểm tra vị trí xuất phát và đích đến của ảnh thu nhỏ, kể cả khi ảnh sản phẩm bị che, nằm ngoài màn hình hoặc chưa có ảnh.

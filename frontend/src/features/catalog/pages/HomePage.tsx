@@ -16,10 +16,9 @@ export function HomePage() {
 
   return (
     <div>
-      {/* Studio Laptop Hero — ONLY rendered on HomePage */}
       <StudioLaptopHero />
 
-      <div id="home-catalog" className="container-app space-y-8 py-8">
+      <div id="home-catalog" className="container-app scroll-mt-(--store-header) space-y-8 py-8">
         {/* Quick trust strip */}
         <div className="grid gap-3 sm:grid-cols-3">
           <Card className="flex items-start gap-3 p-4">

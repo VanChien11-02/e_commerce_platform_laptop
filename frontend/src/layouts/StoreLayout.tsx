@@ -1,5 +1,5 @@
 import { Laptop, LogOut, Mail, Package, Phone, Search, Shield, ShoppingBag, User as UserIcon } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../shared/auth/AuthContext'
 import { mockStore } from '../shared/mock/mockStore'
@@ -15,9 +15,21 @@ export function StoreLayout() {
   const { toast } = useToast()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const isHome = pathname === '/'
   const [searchQuery, setSearchQuery] = useState('')
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const qrOpen = isQrWindowOpen()
+  const headerRef = useRef<HTMLElement>(null)
+
+  // The search and campaign rows wrap differently with viewport size and login state.
+  useLayoutEffect(() => {
+    const header = headerRef.current!
+    const measure = () => header.parentElement?.style.setProperty('--store-header', `${header.offsetHeight}px`)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -51,10 +63,10 @@ export function StoreLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#081224] text-white shadow-md">
+      <header ref={headerRef} className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#081224] text-white shadow-md">
         <div className="container-app flex flex-wrap items-center justify-between gap-3 py-3.5">
           <Link to="/" className="flex items-center gap-2.5 font-extrabold tracking-tight">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-500/30">
+            <span className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-500/30 ${isHome ? 'max-[380px]:hidden' : ''}`}>
               <Laptop size={20} />
             </span>
             <span className="text-lg">
@@ -107,11 +119,12 @@ export function StoreLayout() {
             )}
 
             <Link
+              id="store-cart"
               to="/cart"
               className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-2 text-white hover:bg-blue-500 transition"
             >
               <ShoppingBag size={15} />
-              <span>Giỏ hàng</span>
+              <span className={isHome ? 'max-sm:sr-only' : undefined}>Giỏ hàng</span>
               <span className="font-code rounded-full bg-white/20 px-1.5 py-0.2 text-[11px]">{cartCount}</span>
             </Link>
 
@@ -158,7 +171,7 @@ export function StoreLayout() {
         </div>
 
         {/* Blue campaign strip */}
-        <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-sky-600 text-white">
+        <div className={`bg-gradient-to-r from-blue-700 via-blue-600 to-sky-600 text-white ${isHome ? 'max-md:hidden' : ''}`}>
           <div className="container-app flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <span>Ưu đãi laptop cuối tuần · Mã</span>
@@ -288,7 +301,6 @@ export function StoreLayout() {
                 fontSize="144"
                 fontWeight="700"
                 letterSpacing="-3"
-                fontFamily='"Segoe UI", system-ui, -apple-system, sans-serif'
               >
                 LaptopStore
               </text>
