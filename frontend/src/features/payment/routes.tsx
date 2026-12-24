@@ -1,16 +1,20 @@
-import { QrCode } from 'lucide-react'
-import { FeaturePage, type FeatureRoute } from '../../shared/components/FeaturePage'
+import type { RouteObject } from 'react-router-dom'
+import { RequireAuth } from '../../shared/auth/RouteGuards'
+import { AdminPaymentsPage } from './pages/AdminPaymentsPage'
+import { OrderPaymentPage } from './pages/OrderPaymentPage'
 
 // TV1 · Giao diện / TV4 · QR, đối soát và hoàn tiền
-export const paymentRoutes: FeatureRoute[] = [
+export const paymentRoutes: RouteObject[] = [
   {
     path: '/orders/:id/payment',
-    element: <FeaturePage title="Thanh toán QR" module="payment" />,
-    handle: { title: 'Thanh toán QR', icon: QrCode },
+    element: (
+      <RequireAuth>
+        <OrderPaymentPage />
+      </RequireAuth>
+    ),
   },
   {
     path: '/admin/payments',
-    element: <FeaturePage title="Đối soát QR" module="payment" />,
-    handle: { title: 'Đối soát QR', icon: QrCode },
+    element: <AdminPaymentsPage />,
   },
 ]
