@@ -1,16 +1,9 @@
-import { LogIn, UserPlus } from 'lucide-react'
-import { FeaturePage, type FeatureRoute } from '../../shared/components/FeaturePage'
+import type { RouteObject } from 'react-router-dom'
+import { LoginPage } from './pages/LoginPage'
+import { RegisterPage } from './pages/RegisterPage'
 
-// TV1 · Giao diện / TV1 · Xác thực và đăng ký
-export const authRoutes: FeatureRoute[] = [
-  {
-    path: '/login',
-    element: <FeaturePage title="Đăng nhập" module="auth" />,
-    handle: { title: 'Đăng nhập', icon: LogIn },
-  },
-  {
-    path: '/register',
-    element: <FeaturePage title="Đăng ký" module="auth" />,
-    handle: { title: 'Đăng ký', icon: UserPlus },
-  },
+// TV1 · Giao diện & Xác thực / Đăng ký
+export const authRoutes: RouteObject[] = [
+  { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
 ]
