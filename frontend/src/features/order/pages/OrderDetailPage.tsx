@@ -1,0 +1,226 @@
+import { ArrowLeft, QrCode, Star } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { normalizeApiError } from '../../../shared/api/httpClient'
+import { useAuth } from '../../../shared/auth/AuthContext'
+import { mockStore } from '../../../shared/mock/mockStore'
+import { useStoreVersion } from '../../../shared/mock/useMockStore'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Modal,
+  MoneyText,
+  OrderStatusPill,
+  PaymentStatusPill,
+  SkuTag,
+  useToast,
+} from '../../../shared/ui'
+import { formatDateTimeVN } from '../../../shared/utils/format'
+import { getVnNow } from '../../../shared/utils/vnClock'
+import { cancelOrderAction } from '../api'
+import { OrderTimeline } from '../components/OrderTimeline'
+import { WarrantyCard } from '../components/WarrantyCard'
+
+export function OrderDetailPage() {
+  useStoreVersion()
+  const { id } = useParams()
+  const { user } = useAuth()
+  const { toast } = useToast()
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [error, setError] = useState('')
+
+  if (!user) return null
+  const orderId = Number(id)
+
+  let order
+  try {
+    order = mockStore.getOrderById(orderId, user.id)
+  } catch (err) {
+    return (
+      <div className="container-app py-12">
+        <EmptyState
+          title="Không thể xem đơn hàng"
+          description={normalizeApiError(err).message}
+          action={
+            <Link to="/orders">
+              <Button>Về danh sách đơn hàng</Button>
+            </Link>
+          }
+        />
+      </div>
+    )
+  }
+
+  const now = getVnNow()
+  const canCustomerCancel =
+    order.status === 'PENDING' &&
+    (order.paymentMethod === 'COD' ||
+      (!order.reportedAt && Boolean(order.payBy && now.getTime() < new Date(order.payBy).getTime())))
+
+  const handleCancel = async () => {
+    setError('')
+    try {
+      await cancelOrderAction(order.id, user.id, cancelReason || 'Khách hàng tự hủy trước xác nhận')
+      setCancelOpen(false)
+      toast(`Đã hủy đơn ${order.orderCode}.`, 'info')
+    } catch (err) {
+      setError(normalizeApiError(err).message)
+    }
+  }
+
+  return (
+    <div className="container-app space-y-6 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <Link to="/orders" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline">
+            <ArrowLeft size={14} /> Danh sách đơn hàng
+          </Link>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <h1 className="font-code text-2xl font-extrabold text-slate-900">{order.orderCode}</h1>
+            <Badge tone="blue">{order.paymentMethod}</Badge>
+            <OrderStatusPill status={order.status} />
+            <PaymentStatusPill status={order.paymentStatus} />
+          </div>
+          <p className="mt-1 text-xs text-slate-500">Đặt lúc {formatDateTimeVN(order.createdAt)}</p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {order.paymentMethod === 'QR' && (
+            <Link to={`/orders/${order.id}/payment`}>
+              <Button variant={order.status === 'PENDING' ? 'primary' : 'outline'}>
+                <QrCode size={15} /> Thông tin thanh toán QR
+              </Button>
+            </Link>
+          )}
+          {order.status === 'DELIVERED' && (
+            <Link to={`/orders/${order.id}/review`}>
+              <Button variant="primary">
+                <Star size={15} /> Đánh giá đơn hàng
+              </Button>
+            </Link>
+          )}
+          {canCustomerCancel && (
+            <Button variant="danger" onClick={() => setCancelOpen(true)}>
+              Hủy đơn
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
+
+      {order.cancelReason && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+          <strong>Lý do hủy đơn:</strong> {order.cancelReason}
+        </div>
+      )}
+      {order.failureReason && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <strong>Lý do giao thất bại:</strong> {order.failureReason}
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
+          <Card className="p-5 space-y-3">
+            <h2 className="text-base font-bold text-slate-900">Sản phẩm đã chốt lúc đặt (bản sao cố định)</h2>
+            <div className="divide-y divide-slate-100">
+              {order.items.map(item => (
+                <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-xs">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900">{item.productName}</span>
+                      <SkuTag sku={item.sku} />
+                    </div>
+                    <p className="text-slate-600">{item.configuration}</p>
+                    <p className="text-slate-500">
+                      Đơn giá chốt: <MoneyText amount={item.unitPrice} className="text-slate-800" /> × {item.quantity} ·
+                      Bảo hành {item.warrantyMonths} tháng
+                    </p>
+                  </div>
+                  <MoneyText amount={item.lineTotal} className="text-sm text-blue-700" />
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-1.5 border-t border-slate-200 pt-3 text-xs">
+              <div className="flex justify-between text-slate-600">
+                <span>Tạm tính</span>
+                <MoneyText amount={order.subtotal} className="text-slate-900" />
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Giảm giá {order.voucherCode ? `(${order.voucherCode})` : ''}</span>
+                <span className="tabular-nums font-bold text-emerald-700">
+                  {order.discountAmount > 0 ? `−${order.discountAmount.toLocaleString('vi-VN')} đ` : '0 đ'}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Phí vận chuyển</span>
+                <span>{order.shippingFee === 0 ? 'Miễn phí' : `${order.shippingFee.toLocaleString('vi-VN')} đ`}</span>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-2 text-sm">
+                <span className="font-bold text-slate-900">
+                  {order.paymentMethod === 'QR' && order.paymentStatus === 'PAID'
+                    ? 'Tổng đơn (thu hộ khi giao: 0 đ)'
+                    : 'Tổng cần thanh toán'}
+                </span>
+                <MoneyText amount={order.totalDue} className="text-lg text-blue-700" />
+              </div>
+            </div>
+          </Card>
+
+          <WarrantyCard order={order} />
+
+          <Card className="p-5 space-y-4">
+            <h2 className="text-base font-bold text-slate-900">Lịch sử trạng thái đơn</h2>
+            <OrderTimeline history={order.history} />
+          </Card>
+        </div>
+
+        <div className="space-y-4 lg:col-span-4">
+          <Card className="p-5 space-y-2.5 text-xs">
+            <h2 className="text-sm font-bold text-slate-900">Thông tin giao nhận</h2>
+            <p><span className="text-slate-500">Người nhận:</span> <strong>{order.recipientName}</strong></p>
+            <p><span className="text-slate-500">Điện thoại:</span> <strong className="font-code">{order.recipientPhone}</strong></p>
+            <p><span className="text-slate-500">Địa chỉ:</span> {order.shippingAddress}</p>
+            {order.shippingTrackingCode && (
+              <p>
+                <span className="text-slate-500">Mã vận đơn:</span>{' '}
+                <code className="font-code font-bold text-blue-700">{order.shippingTrackingCode}</code>
+              </p>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title={`Hủy đơn hàng ${order.orderCode}`}>
+        <div className="space-y-4 text-sm">
+          <p className="text-xs text-slate-600">
+            {order.paymentMethod === 'COD'
+              ? 'Đơn COD đang chờ xác nhận chưa giữ máy nên hủy đơn không làm thay đổi kho.'
+              : 'Hủy đơn QR trước khi báo chuyển khoản sẽ giải phóng ngay phần máy đang giữ tạm.'}
+          </p>
+          <textarea
+            rows={3}
+            value={cancelReason}
+            onChange={e => setCancelReason(e.target.value)}
+            placeholder="Nhập lý do hủy (tùy chọn)..."
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setCancelOpen(false)}>
+              Giữ lại đơn
+            </Button>
+            <Button variant="danger" onClick={() => void handleCancel()}>
+              Xác nhận hủy đơn
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  )
+}

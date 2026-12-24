@@ -8,6 +8,7 @@ import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import { Badge, Button, Card, EmptyState, ErrorBanner, MoneyText, SkuTag, useToast } from '../../../shared/ui'
 import { formatSsd } from '../../../shared/utils/format'
 import { isQrWindowOpen } from '../../../shared/utils/vnClock'
+import { ProductReviewsSection } from '../../review/components/ProductReviewsSection'
 import { VariantSelector } from '../components/VariantSelector'
 
 export function ProductDetailPage() {
@@ -254,8 +255,7 @@ export function ProductDetailPage() {
             </div>
           </Card>
 
-          {/* Slot cho khối đánh giá TV3 (sẽ được nối component ProductReviewsSection ở Task 6) */}
-          <div id="product-reviews-slot" data-product-id={product.id} />
+          <ProductReviewsSection productId={product.id} />
         </div>
       </div>
     </div>

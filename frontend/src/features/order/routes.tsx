@@ -1,21 +1,29 @@
-import { Package, Receipt, PackageCheck } from 'lucide-react'
-import { FeaturePage, type FeatureRoute } from '../../shared/components/FeaturePage'
+import type { RouteObject } from 'react-router-dom'
+import { RequireAuth } from '../../shared/auth/RouteGuards'
+import { AdminOrdersPage } from './pages/AdminOrdersPage'
+import { OrderDetailPage } from './pages/OrderDetailPage'
+import { OrdersPage } from './pages/OrdersPage'
 
 // TV1 · Giao diện / TV3 · Vòng đời đơn, giao nhận và bảo hành
-export const orderRoutes: FeatureRoute[] = [
+export const orderRoutes: RouteObject[] = [
   {
     path: '/orders',
-    element: <FeaturePage title="Đơn hàng" module="order" />,
-    handle: { title: 'Đơn hàng', icon: Package },
+    element: (
+      <RequireAuth>
+        <OrdersPage />
+      </RequireAuth>
+    ),
   },
   {
     path: '/orders/:id',
-    element: <FeaturePage title="Chi tiết đơn" module="order" />,
-    handle: { title: 'Chi tiết đơn', icon: Receipt },
+    element: (
+      <RequireAuth>
+        <OrderDetailPage />
+      </RequireAuth>
+    ),
   },
   {
     path: '/admin/orders',
-    element: <FeaturePage title="Xử lý đơn hàng" module="order" />,
-    handle: { title: 'Xử lý đơn hàng', icon: PackageCheck },
+    element: <AdminOrdersPage />,
   },
 ]
