@@ -2,7 +2,6 @@ import { Link, type RouteObject } from 'react-router-dom'
 import { AdminLayout } from '../layouts/AdminLayout'
 import { StoreLayout } from '../layouts/StoreLayout'
 import { RequireAdmin } from '../shared/auth/RouteGuards'
-import { FeaturePage } from '../shared/components/FeaturePage'
 import { HomePage } from '../features/catalog/pages/HomePage'
 import { authRoutes } from '../features/auth/routes'
 import { userRoutes } from '../features/user/routes'
@@ -14,6 +13,7 @@ import { reviewRoutes } from '../features/review/routes'
 import { paymentRoutes } from '../features/payment/routes'
 import { voucherRoutes } from '../features/voucher/routes'
 import { inventoryRoutes } from '../features/inventory/routes'
+import { AdminDashboardPage } from './AdminDashboardPage'
 
 const allFeatureRoutes: RouteObject[] = [
   ...authRoutes,
@@ -43,7 +43,10 @@ export const routes: RouteObject[] = [
           <div className="container-app py-16 text-center">
             <h1 className="text-2xl font-extrabold text-slate-900">Không tìm thấy trang</h1>
             <p className="mt-2 text-sm text-slate-600">Đường dẫn bạn truy cập không tồn tại.</p>
-            <Link to="/" className="mt-5 inline-block rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
+            <Link
+              to="/"
+              className="mt-5 inline-block rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            >
               Về cửa hàng →
             </Link>
           </div>
@@ -58,7 +61,7 @@ export const routes: RouteObject[] = [
       </RequireAdmin>
     ),
     children: [
-      { path: '/admin', element: <FeaturePage title="Tổng quan quản trị" module="order" /> },
+      { path: '/admin', element: <AdminDashboardPage /> },
       ...adminFeatureRoutes,
     ],
   },
