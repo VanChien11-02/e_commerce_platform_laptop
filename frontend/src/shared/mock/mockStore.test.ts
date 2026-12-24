@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { mockStore } from './mockStore'
+import { isQrWindowOpen, setSimulatedClock, setSimulatedIso } from '../utils/vnClock'
+
+describe('VN Clock & QR window rules', () => {
+  beforeEach(() => {
+    setSimulatedClock('10:00')
+  })
+
+  it('allows QR strictly between 08:00:00 and 20:29:59 Asia/Ho_Chi_Minh', () => {
+    expect(isQrWindowOpen(new Date('2026-04-15T07:59:59+07:00'))).toBe(false)
+    expect(isQrWindowOpen(new Date('2026-04-15T08:00:00+07:00'))).toBe(true)
+    expect(isQrWindowOpen(new Date('2026-04-15T20:29:59+07:00'))).toBe(true)
+    expect(isQrWindowOpen(new Date('2026-04-15T20:30:00+07:00'))).toBe(false)
+    expect(isQrWindowOpen(new Date('2026-04-15T23:00:00+07:00'))).toBe(false)
+  })
+})
+
+describe('mockStore business rules', () => {
+  beforeEach(() => {
+    setSimulatedClock('10:00')
+    mockStore.reset()
+  })
+
+  it('filters strictly on a single in-stock SKU and never shows mismatched A16/A8 prices', () => {
+    const ram32 = mockStore.filterCatalogProducts({ ramGb: 32 })
+    const a15Match = ram32.find(item => item.product.slug === 'laptop-a15')
+    expect(a15Match?.selectedVariant.sku).toBe('A32')
+    expect(a15Match?.selectedVariant.price).toBe(17_900_000)
+
+    const impossibleA15 = mockStore.filterCatalogProducts({ ramGb: 32, maxPrice: 17_000_000 })
+    expect(impossibleA15).toHaveLength(0)
+
+    const ram32Ssd1t = mockStore.filterCatalogProducts({ ramGb: 32, ssdGb: 1024 })
+    expect(ram32Ssd1t.some(item => item.product.slug === 'laptop-a15')).toBe(false)
+    expect(ram32Ssd1t.some(item => item.product.slug === 'laptop-b14' && item.selectedVariant.sku === 'B32')).toBe(true)
+  })
+
+  it('validates FIXED, PERCENTAGE with cap, and rejected voucher conditions', () => {
+    const userA = mockStore.getState().users.find(u => u.email === 'nguyenvana@demo.vn')!
+    expect(mockStore.previewVoucher('LAP300', userA.id, 17_900_000)).toMatchObject({
+      valid: true,
+      discountAmount: 300_000,
+    })
+    expect(mockStore.previewVoucher('LAP300', userA.id, 14_000_000).valid).toBe(false)
+    expect(mockStore.previewVoucher('SV10', userA.id, 17_900_000)).toMatchObject({
+      valid: true,
+      discountAmount: 500_000,
+    })
+    expect(mockStore.previewVoucher('HETLUOT', userA.id, 17_900_000).valid).toBe(false)
+  })
+
+  it('holds last A32 immediately for QR, blocks pending COD DH1041, and releases once on cancel', () => {
+    const userA = mockStore.getState().users.find(u => u.email === 'nguyenvana@demo.vn')!
+    const admin = mockStore.getState().users.find(u => u.role === 'ADMIN')!
+    const a32 = mockStore.getState().variants.find(v => v.sku === 'A32')!
+    const dh1041 = mockStore.getState().orders.find(o => o.orderCode === 'DH1041')!
+
+    expect(mockStore.getSkuInventory(a32.id)).toMatchObject({ onHand: 1, temporaryQty: 0, confirmedQty: 0, availableQty: 1 })
+
+    mockStore.addToCart(userA.id, a32.id, 1)
+    const qrOrder = mockStore.placeOrder({
+      userId: userA.id,
+      requestKey: 'req-qr-a32-01',
+      paymentMethod: 'QR',
+      recipientName: userA.fullName,
+      recipientPhone: userA.phone,
+      shippingAddress: userA.address,
+      voucherCode: 'LAP300',
+    })
+
+    expect(qrOrder.totalDue).toBe(17_600_000)
+    expect(mockStore.getSkuInventory(a32.id)).toMatchObject({ onHand: 1, temporaryQty: 1, confirmedQty: 0, availableQty: 0 })
+
+    expect(() => mockStore.confirmCodOrder(dh1041.id, admin.id)).toThrow(/A32|STOCK_UNAVAILABLE/)
+
+    mockStore.cancelOrder(qrOrder.id, userA.id, 'Đổi ý trước khi chuyển')
+    expect(mockStore.getSkuInventory(a32.id).availableQty).toBe(1)
+    // Calling cancel a second time must not increase stock
+    expect(() => mockStore.cancelOrder(qrOrder.id, userA.id, 'Hủy lặp')).toThrow()
+    expect(mockStore.getSkuInventory(a32.id).availableQty).toBe(1)
+  })
+
+  it('returns existing order on repeated requestKey even after 20:30 QR cutoff', () => {
+    setSimulatedIso('2026-04-15T20:29:00+07:00')
+    const userA = mockStore.getState().users.find(u => u.email === 'nguyenvana@demo.vn')!
+    const a32 = mockStore.getState().variants.find(v => v.sku === 'A32')!
+    mockStore.addToCart(userA.id, a32.id, 1)
+
+    const first = mockStore.placeOrder({
+      userId: userA.id,
+      requestKey: 'req-idem-99',
+      paymentMethod: 'QR',
+      recipientName: userA.fullName,
+      recipientPhone: userA.phone,
+      shippingAddress: userA.address,
+    })
+
+    setSimulatedClock('20:31')
+    const repeated = mockStore.placeOrder({
+      userId: userA.id,
+      requestKey: 'req-idem-99',
+      paymentMethod: 'QR',
+      recipientName: userA.fullName,
+      recipientPhone: userA.phone,
+      shippingAddress: userA.address,
+    })
+
+    expect(repeated.id).toBe(first.id)
+    expect(mockStore.getState().orders.filter(o => o.requestKey === 'req-idem-99')).toHaveLength(1)
+    expect(mockStore.getSkuInventory(a32.id).temporaryQty).toBe(1)
+  })
+
+  it('rejects QR approval after hold_until while still recording bank transaction and blocking duplicate bank_reference', () => {
+    const userA = mockStore.getState().users.find(u => u.email === 'nguyenvana@demo.vn')!
+    const admin = mockStore.getState().users.find(u => u.role === 'ADMIN')!
+    const a32 = mockStore.getState().variants.find(v => v.sku === 'A32')!
+    mockStore.addToCart(userA.id, a32.id, 1)
+
+    const qrOrder = mockStore.placeOrder({
+      userId: userA.id,
+      requestKey: 'req-qr-late-1',
+      paymentMethod: 'QR',
+      recipientName: userA.fullName,
+      recipientPhone: userA.phone,
+      shippingAddress: userA.address,
+      voucherCode: 'LAP300',
+    })
+
+    const tx = mockStore.recordBankTransaction(admin.id, {
+      receivingAccount: 'VCB-1029384756',
+      bankReference: 'BANK01',
+      amount: 17_600_000,
+      creditedAt: '2026-04-15T10:14:00+07:00',
+      content: qrOrder.transferCode!,
+    })
+
+    expect(() =>
+      mockStore.recordBankTransaction(admin.id, {
+        receivingAccount: 'VCB-1029384756',
+        bankReference: 'BANK01',
+        amount: 17_600_000,
+        creditedAt: '2026-04-15T10:15:00+07:00',
+        content: qrOrder.transferCode!,
+      }),
+    ).toThrow(/trùng|BANK01/i)
+
+    // Jump past 30m hold (10:31 > 10:30)
+    setSimulatedClock('10:31')
+    expect(() => mockStore.verifyQrOrderWithTransactions(qrOrder.id, [tx.id], admin.id)).toThrow(/hết hạn/i)
+    const updatedOrder = mockStore.getOrderById(qrOrder.id, admin.id)
+    expect(updatedOrder.status).toBe('CANCELLED')
+    expect(mockStore.getState().bankTransactions.some(t => t.id === tx.id)).toBe(true)
+  })
+
+  it('preserves historical order snapshots after catalog price/warranty edits, enforces ownership, and blocks stock adjustment below held qty', () => {
+    const userA = mockStore.getState().users.find(u => u.email === 'nguyenvana@demo.vn')!
+    const userB = mockStore.getState().users.find(u => u.email === 'tranthib@demo.vn')!
+    const admin = mockStore.getState().users.find(u => u.role === 'ADMIN')!
+    const a16 = mockStore.getState().variants.find(v => v.sku === 'A16')!
+    const dh1040 = mockStore.getState().orders.find(o => o.orderCode === 'DH1040')!
+    const originalPrice = dh1040.items[0].unitPrice
+    const originalWarranty = dh1040.items[0].warrantyMonths
+
+    mockStore.upsertVariant({ ...a16, listPrice: 19_500_000, salePrice: null, warrantyMonths: 24 })
+    const afterEdit = mockStore.getOrderById(dh1040.id, userA.id)
+    expect(afterEdit.items[0].unitPrice).toBe(originalPrice)
+    expect(afterEdit.items[0].warrantyMonths).toBe(originalWarranty)
+
+    expect(() => mockStore.getOrderById(dh1040.id, userB.id)).toThrow(/quyền|FORBIDDEN/i)
+
+    // Confirm DH1041 (holds A32) then attempt negative adjustment below held qty
+    const a32 = mockStore.getState().variants.find(v => v.sku === 'A32')!
+    const dh1041 = mockStore.getState().orders.find(o => o.orderCode === 'DH1041')!
+    mockStore.confirmCodOrder(dh1041.id, admin.id)
+    expect(() => mockStore.adjustStock(admin.id, a32.id, -1, 'Kiểm kê thiếu')).toThrow(/đang giữ/i)
+  })
+})
