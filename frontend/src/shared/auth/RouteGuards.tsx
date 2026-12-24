@@ -1,12 +1,14 @@
 import { ShieldAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
+import { isModuleMockEnabled } from '../api/featureFlags'
 import { useAuth } from './AuthContext'
 import { resolveRouteAccess } from './routeAccess'
 import { Button, Card } from '../ui'
 
 export function AccessDeniedPage() {
   const { switchDemoAccount } = useAuth()
+  const mockAuth = isModuleMockEnabled('auth')
   return (
     <div className="container-app py-14">
       <Card className="mx-auto max-w-lg p-8 text-center">
@@ -22,9 +24,11 @@ export function AccessDeniedPage() {
           <Link to="/">
             <Button variant="primary">Về Cửa hàng</Button>
           </Link>
-          <Button variant="outline" onClick={() => switchDemoAccount(3)}>
-            Chuyển sang tài khoản Admin (Demo)
-          </Button>
+          {mockAuth && (
+            <Button variant="outline" onClick={() => switchDemoAccount(3)}>
+              Chuyển sang tài khoản Admin (Demo)
+            </Button>
+          )}
         </div>
       </Card>
     </div>

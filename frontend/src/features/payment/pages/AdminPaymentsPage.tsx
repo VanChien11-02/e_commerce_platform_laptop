@@ -270,23 +270,30 @@ export function AdminPaymentsPage() {
         />
       )}
 
-      <BankMatchModal
-        order={matchingOrder}
-        unmatchedTxs={unmatchedTxs}
-        adminId={admin.id}
-        onClose={() => setMatchingOrder(null)}
-        onSuccess={msg => toast(msg, 'success')}
-      />
+      {matchingOrder && (
+        <BankMatchModal
+          key={matchingOrder.id}
+          order={matchingOrder}
+          unmatchedTxs={unmatchedTxs}
+          adminId={admin.id}
+          onClose={() => setMatchingOrder(null)}
+          onSuccess={msg => toast(msg, 'success')}
+        />
+      )}
 
-      <RefundModal
-        tx={refundTx}
-        adminId={admin.id}
-        onClose={() => setRefundTx(null)}
-        onSuccess={msg => toast(msg, 'success')}
-      />
+      {refundTx && (
+        <RefundModal
+          key={refundTx.id}
+          tx={refundTx}
+          adminId={admin.id}
+          onClose={() => setRefundTx(null)}
+          onSuccess={msg => toast(msg, 'success')}
+        />
+      )}
 
-      <Modal open={newTxOpen} onClose={() => setNewTxOpen(false)} title="Ghi nhận giao dịch từ bảng kê mẫu">
+      <Modal open={newTxOpen} onClose={() => { setNewTxOpen(false); setError('') }} title="Ghi nhận giao dịch từ bảng kê mẫu">
         <div className="space-y-3 text-xs">
+          {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Mã giao dịch ngân hàng *</label>
             <input

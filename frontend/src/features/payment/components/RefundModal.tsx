@@ -16,7 +16,7 @@ export function RefundModal({
   onSuccess: (msg: string) => void
 }) {
   const [status, setStatus] = useState<'PENDING' | 'REFUNDED'>('REFUNDED')
-  const [refundAmount, setRefundAmount] = useState(tx ? tx.refundAmount || tx.amount : 0)
+  const [refundAmount, setRefundAmount] = useState<string>(tx ? String(tx.refundAmount || tx.amount) : '0')
   const [refundRef, setRefundRef] = useState('')
   const [note, setNote] = useState(tx?.note ?? '')
   const [error, setError] = useState('')
@@ -28,7 +28,7 @@ export function RefundModal({
     try {
       await updateBankRefundAction(tx.id, adminId, {
         status,
-        refundAmount: Number(refundAmount || tx.amount),
+        refundAmount: Number(refundAmount),
         refundReference: refundRef,
         note,
       })
@@ -65,8 +65,8 @@ export function RefundModal({
             <input
               type="number"
               max={tx.amount}
-              value={refundAmount || tx.amount}
-              onChange={e => setRefundAmount(Number(e.target.value))}
+              value={refundAmount}
+              onChange={e => setRefundAmount(e.target.value)}
               className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>

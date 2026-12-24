@@ -21,15 +21,12 @@ export function BankMatchModal({
 }) {
   const [mode, setMode] = useState<'new' | 'existing'>('new')
   const [bankRef, setBankRef] = useState('BANK01')
-  const [amount, setAmount] = useState(order?.totalDue ?? 0)
+  const [amount, setAmount] = useState<string>(order ? String(order.totalDue) : '0')
   const [content, setContent] = useState(order?.transferCode ?? '')
   const [selectedTxIds, setSelectedTxIds] = useState<number[]>([])
   const [error, setError] = useState('')
 
   if (!order) return null
-
-  const effectiveAmount = amount || order.totalDue
-  const effectiveContent = content || order.transferCode || ''
 
   const handleSubmit = async () => {
     setError('')
@@ -38,9 +35,9 @@ export function BankMatchModal({
         const tx = await recordBankTransactionAction(adminId, {
           receivingAccount: STORE_BANK_INFO.receivingAccount,
           bankReference: bankRef,
-          amount: Number(effectiveAmount),
+          amount: Number(amount),
           creditedAt: getVnNow().toISOString(),
-          content: effectiveContent,
+          content,
         })
         await verifyQrOrderAction(order.id, [tx.id], adminId)
         onSuccess(`Đã ghi nhận ${tx.bankReference} và duyệt thanh toán cho đơn ${order.orderCode}.`)
@@ -93,15 +90,15 @@ export function BankMatchModal({
                 <label className="mb-1 block font-semibold text-slate-700">Số tiền thực nhận (VND) *</label>
                 <input
                   type="number"
-                  value={effectiveAmount}
-                  onChange={e => setAmount(Number(e.target.value))}
+                  value={amount}
+                  onChange={e => setAmount(e.target.value)}
                   className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">Nội dung ghi có</label>
                 <input
-                  value={effectiveContent}
+                  value={content}
                   onChange={e => setContent(e.target.value)}
                   className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />

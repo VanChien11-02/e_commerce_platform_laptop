@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mockStore } from './mockStore'
+import { computeWarrantyStatus } from '../utils/format'
 import { isQrWindowOpen, setSimulatedClock, setSimulatedIso } from '../utils/vnClock'
 
 describe('VN Clock & QR window rules', () => {
@@ -174,5 +175,96 @@ describe('mockStore business rules', () => {
     const dh1041 = mockStore.getState().orders.find(o => o.orderCode === 'DH1041')!
     mockStore.confirmCodOrder(dh1041.id, admin.id)
     expect(() => mockStore.adjustStock(admin.id, a32.id, -1, 'Kiểm kê thiếu')).toThrow(/đang giữ/i)
+  })
+
+  it('rejects re-matching an already-verified or REFUNDED bank transaction without breaking refund lock', () => {
+    const userA = mockStore.getState().users.find(u => u.email === 'nguyenvana@demo.vn')!
+    const admin = mockStore.getState().users.find(u => u.role === 'ADMIN')!
+    const a32 = mockStore.getState().variants.find(v => v.sku === 'A32')!
+    mockStore.addToCart(userA.id, a32.id, 1)
+
+    const qrOrder = mockStore.placeOrder({
+      userId: userA.id,
+      requestKey: 'req-rematch-lock',
+      paymentMethod: 'QR',
+      recipientName: userA.fullName,
+      recipientPhone: userA.phone,
+      shippingAddress: userA.address,
+      voucherCode: 'LAP300',
+    })
+
+    const tx = mockStore.recordBankTransaction(admin.id, {
+      receivingAccount: 'VCB-1029384756',
+      bankReference: 'BANK-LOCK-1',
+      amount: 17_600_000,
+      creditedAt: '2026-04-15T10:10:00+07:00',
+      content: qrOrder.transferCode!,
+    })
+
+    mockStore.verifyQrOrderWithTransactions(qrOrder.id, [tx.id], admin.id)
+    mockStore.cancelOrder(qrOrder.id, admin.id, 'Hủy trước bàn giao')
+    mockStore.markBankTransactionRefund(tx.id, admin.id, {
+      status: 'REFUNDED',
+      refundAmount: 17_600_000,
+      refundReference: 'REF-LOCK-1',
+    })
+
+    expect(() => mockStore.verifyQrOrderWithTransactions(qrOrder.id, [tx.id], admin.id)).toThrow(/đã|khóa|hoàn/i)
+    const after = mockStore.getState().bankTransactions.find(t => t.id === tx.id)!
+    expect(after.refundStatus).toBe('REFUNDED')
+    expect(after.refundReference).toBe('REF-LOCK-1')
+  })
+
+  it('flags prior partial QR payment as PENDING refund when order expires or is cancelled', () => {
+    const userA = mockStore.getState().users.find(u => u.email === 'nguyenvana@demo.vn')!
+    const admin = mockStore.getState().users.find(u => u.role === 'ADMIN')!
+    const a32 = mockStore.getState().variants.find(v => v.sku === 'A32')!
+    mockStore.addToCart(userA.id, a32.id, 1)
+
+    const qrOrder = mockStore.placeOrder({
+      userId: userA.id,
+      requestKey: 'req-partial-expire',
+      paymentMethod: 'QR',
+      recipientName: userA.fullName,
+      recipientPhone: userA.phone,
+      shippingAddress: userA.address,
+      voucherCode: 'LAP300',
+    })
+
+    const partialTx = mockStore.recordBankTransaction(admin.id, {
+      receivingAccount: 'VCB-1029384756',
+      bankReference: 'BANK-PARTIAL-1',
+      amount: 10_000_000,
+      creditedAt: '2026-04-15T10:08:00+07:00',
+      content: qrOrder.transferCode!,
+    })
+
+    expect(() => mockStore.verifyQrOrderWithTransactions(qrOrder.id, [partialTx.id], admin.id)).toThrow(/thiếu/i)
+    expect(mockStore.getOrderById(qrOrder.id, admin.id).paymentStatus).toBe('REVIEW_REQUIRED')
+
+    setSimulatedClock('10:31')
+    mockStore.expireOverdueQrOrders()
+
+    const txAfterExpire = mockStore.getState().bankTransactions.find(t => t.id === partialTx.id)!
+    expect(txAfterExpire.refundStatus).toBe('PENDING')
+    expect(txAfterExpire.refundAmount).toBe(10_000_000)
+  })
+
+  it('computes warranty expiry accurately in Asia/Ho_Chi_Minh including early-morning UTC boundary and month-end clamping', () => {
+    const earlyMorning = computeWarrantyStatus(
+      '2026-03-15T03:00:00+07:00',
+      12,
+      new Date('2027-03-15T20:00:00+07:00'),
+    )
+    expect(earlyMorning.active).toBe(true)
+    expect(earlyMorning.expiresAt).toBe(new Date('2027-03-15T23:59:59+07:00').toISOString())
+
+    const monthEnd = computeWarrantyStatus(
+      '2026-01-31T10:00:00+07:00',
+      1,
+      new Date('2026-02-28T23:00:00+07:00'),
+    )
+    expect(monthEnd.active).toBe(true)
+    expect(monthEnd.expiresAt).toBe(new Date('2026-02-28T23:59:59+07:00').toISOString())
   })
 })

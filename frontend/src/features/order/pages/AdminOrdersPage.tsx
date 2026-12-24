@@ -43,6 +43,7 @@ export function AdminOrdersPage() {
   // Modals for cancel / returning / return inspection
   const [reasonModal, setReasonModal] = useState<{ mode: 'cancel' | 'returning'; order: Order } | null>(null)
   const [reasonText, setReasonText] = useState('')
+  const [modalError, setModalError] = useState('')
   const [returnModalOrder, setReturnModalOrder] = useState<Order | null>(null)
   const [returnCounts, setReturnCounts] = useState<Record<number, { good: number; damaged: number; note: string }>>({})
 
@@ -90,23 +91,27 @@ export function AdminOrdersPage() {
     for (const item of order.items) {
       initial[item.variantId] = { good: item.quantity, damaged: 0, note: '' }
     }
+    setModalError('')
     setReturnCounts(initial)
     setReturnModalOrder(order)
   }
 
   const submitReturnInspection = async () => {
     if (!returnModalOrder) return
+    setModalError('')
     const payload = returnModalOrder.items.map(i => ({
       variantId: i.variantId,
       goodQty: Number(returnCounts[i.variantId]?.good ?? 0),
       damagedQty: Number(returnCounts[i.variantId]?.damaged ?? 0),
       note: returnCounts[i.variantId]?.note ?? '',
     }))
-    await runAction(
-      () => completeReturnOrderAction(returnModalOrder.id, admin.id, payload),
-      `Đã ghi nhận nhận lại hàng cho đơn ${returnModalOrder.orderCode}.`,
-    )
-    setReturnModalOrder(null)
+    try {
+      await completeReturnOrderAction(returnModalOrder.id, admin.id, payload)
+      toast(`Đã ghi nhận nhận lại hàng cho đơn ${returnModalOrder.orderCode}.`, 'success')
+      setReturnModalOrder(null)
+    } catch (err) {
+      setModalError(normalizeApiError(err).message)
+    }
   }
 
   return (
@@ -301,7 +306,7 @@ export function AdminOrdersPage() {
       {/* Cancel / Returning reason modal */}
       <Modal
         open={Boolean(reasonModal)}
-        onClose={() => setReasonModal(null)}
+        onClose={() => { setReasonModal(null); setModalError('') }}
         title={
           reasonModal?.mode === 'cancel'
             ? `Hủy đơn ${reasonModal.order.orderCode}`
@@ -309,6 +314,7 @@ export function AdminOrdersPage() {
         }
       >
         <div className="space-y-3 text-sm">
+          {modalError && <ErrorBanner message={modalError} onDismiss={() => setModalError('')} />}
           <textarea
             rows={3}
             value={reasonText}
@@ -321,25 +327,26 @@ export function AdminOrdersPage() {
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
           />
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setReasonModal(null)}>
+            <Button variant="outline" onClick={() => { setReasonModal(null); setModalError('') }}>
               Đóng
             </Button>
             <Button
               variant={reasonModal?.mode === 'cancel' ? 'danger' : 'primary'}
-              onClick={() => {
+              onClick={async () => {
                 if (!reasonModal) return
+                setModalError('')
                 const { mode, order } = reasonModal
-                setReasonModal(null)
-                if (mode === 'cancel') {
-                  void runAction(
-                    () => cancelOrderAction(order.id, admin.id, reasonText || 'Quản trị viên hủy đơn'),
-                    `Đã hủy đơn ${order.orderCode}.`,
-                  )
-                } else {
-                  void runAction(
-                    () => markReturningOrderAction(order.id, admin.id, reasonText || 'Khách từ chối nhận'),
-                    `Đã chuyển đơn ${order.orderCode} sang Chờ hàng về.`,
-                  )
+                try {
+                  if (mode === 'cancel') {
+                    await cancelOrderAction(order.id, admin.id, reasonText || 'Quản trị viên hủy đơn')
+                    toast(`Đã hủy đơn ${order.orderCode}.`, 'success')
+                  } else {
+                    await markReturningOrderAction(order.id, admin.id, reasonText || 'Khách từ chối nhận')
+                    toast(`Đã chuyển đơn ${order.orderCode} sang Chờ hàng về.`, 'success')
+                  }
+                  setReasonModal(null)
+                } catch (err) {
+                  setModalError(normalizeApiError(err).message)
                 }
               }}
             >
@@ -352,11 +359,12 @@ export function AdminOrdersPage() {
       {/* Return inspection modal */}
       <Modal
         open={Boolean(returnModalOrder)}
-        onClose={() => setReturnModalOrder(null)}
+        onClose={() => { setReturnModalOrder(null); setModalError('') }}
         title={returnModalOrder ? `Kiểm tra hàng hoàn — ${returnModalOrder.orderCode}` : ''}
       >
         {returnModalOrder && (
           <div className="space-y-4 text-xs">
+            {modalError && <ErrorBanner message={modalError} onDismiss={() => setModalError('')} />}
             <p className="text-slate-600">
               Chỉ cộng vào tồn bán được những chiếc <strong>đạt kiểm tra</strong>. Máy bị móp/lỗi ghi vào cột{' '}
               <strong>Máy lỗi (cách ly)</strong> và không cộng lại tồn bán.

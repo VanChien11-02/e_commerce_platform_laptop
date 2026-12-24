@@ -1,6 +1,6 @@
 import { Laptop, LogOut, Package, Search, Shield, ShoppingBag, User as UserIcon } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../shared/auth/AuthContext'
 import { mockStore } from '../shared/mock/mockStore'
 import { STORE_BANK_INFO } from '../shared/mock/seedData'
@@ -13,7 +13,12 @@ export function StoreLayout() {
   const { user, logout } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [searchQuery, setSearchQuery] = useState('')
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   const cartCount = user
     ? mockStore.getCart(user.id).reduce((sum, item) => sum + item.quantity, 0)

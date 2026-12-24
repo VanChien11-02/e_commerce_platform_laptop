@@ -197,8 +197,9 @@ export function OrderDetailPage() {
         </div>
       </div>
 
-      <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title={`Hủy đơn hàng ${order.orderCode}`}>
+      <Modal open={cancelOpen} onClose={() => { setCancelOpen(false); setError('') }} title={`Hủy đơn hàng ${order.orderCode}`}>
         <div className="space-y-4 text-sm">
+          {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
           <p className="text-xs text-slate-600">
             {order.paymentMethod === 'COD'
               ? 'Đơn COD đang chờ xác nhận chưa giữ máy nên hủy đơn không làm thay đổi kho.'

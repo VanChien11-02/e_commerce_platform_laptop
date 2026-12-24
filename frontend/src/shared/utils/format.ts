@@ -51,12 +51,26 @@ export function computeWarrantyStatus(
   now: Date,
 ): { expiresAt: string; active: boolean } {
   const delivered = new Date(deliveredAt)
-  const exp = new Date(delivered.getTime())
-  exp.setMonth(exp.getMonth() + months)
-  // Valid through the end of the expiration day in Asia/Ho_Chi_Minh
-  const endOfExpDay = new Date(
-    `${exp.getUTCFullYear()}-${String(exp.getUTCMonth() + 1).padStart(2, '0')}-${String(exp.getUTCDate()).padStart(2, '0')}T23:59:59+07:00`,
-  )
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(delivered)
+  const year = Number(parts.find(p => p.type === 'year')?.value ?? delivered.getUTCFullYear())
+  const month = Number(parts.find(p => p.type === 'month')?.value ?? delivered.getUTCMonth() + 1)
+  const day = Number(parts.find(p => p.type === 'day')?.value ?? delivered.getUTCDate())
+
+  const totalMonths = year * 12 + (month - 1) + months
+  const targetYear = Math.floor(totalMonths / 12)
+  const targetMonthIndex = totalMonths % 12 // 0..11
+  const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, targetMonthIndex + 1, 0)).getUTCDate()
+  const clampedDay = Math.min(day, lastDayOfTargetMonth)
+
+  const mm = String(targetMonthIndex + 1).padStart(2, '0')
+  const dd = String(clampedDay).padStart(2, '0')
+  const endOfExpDay = new Date(`${targetYear}-${mm}-${dd}T23:59:59+07:00`)
+
   return {
     expiresAt: endOfExpDay.toISOString(),
     active: now.getTime() <= endOfExpDay.getTime(),

@@ -12,8 +12,8 @@ import {
   Warehouse,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../shared/auth/AuthContext'
 import { mockStore } from '../shared/mock/mockStore'
 import { useStoreVersion } from '../shared/mock/useMockStore'
@@ -34,7 +34,12 @@ const ADMIN_NAV = [
 export function AdminLayout() {
   useStoreVersion()
   const { user } = useAuth()
+  const { pathname } = useLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   const pendingQrCount = mockStore
     .getState()

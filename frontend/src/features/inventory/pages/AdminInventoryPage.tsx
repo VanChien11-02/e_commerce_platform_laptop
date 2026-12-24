@@ -207,19 +207,24 @@ export function AdminInventoryPage() {
         />
       )}
 
-      <StockImportModal
-        open={importOpen}
-        adminId={admin.id}
-        onClose={() => setImportOpen(false)}
-        onSuccess={msg => toast(msg, 'success')}
-      />
+      {importOpen && (
+        <StockImportModal
+          open={importOpen}
+          adminId={admin.id}
+          onClose={() => setImportOpen(false)}
+          onSuccess={msg => toast(msg, 'success')}
+        />
+      )}
 
-      <StockAdjustModal
-        inv={adjustInv}
-        adminId={admin.id}
-        onClose={() => setAdjustInv(null)}
-        onSuccess={msg => toast(msg, 'success')}
-      />
+      {adjustInv && (
+        <StockAdjustModal
+          key={adjustInv.variantId}
+          inv={adjustInv}
+          adminId={admin.id}
+          onClose={() => setAdjustInv(null)}
+          onSuccess={msg => toast(msg, 'success')}
+        />
+      )}
 
       <Modal
         open={holdingModalVariantId !== null}

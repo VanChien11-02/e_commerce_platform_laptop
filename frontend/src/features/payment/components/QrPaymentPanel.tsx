@@ -66,8 +66,9 @@ export function QrPaymentPanel({
 
   const isConfirmedPaid = order.paymentStatus === 'PAID' && order.status !== 'CANCELLED'
   const isExpired = order.paymentStatus === 'EXPIRED' || (order.status === 'CANCELLED' && !isConfirmedPaid) || (order.status === 'PENDING' && holdPassed)
-  const isWaitingVerification = !isConfirmedPaid && !isExpired && (Boolean(order.reportedAt) || payByPassed)
-  const isWaitingTransfer = !isConfirmedPaid && !isExpired && !isWaitingVerification
+  const isReviewRequired = !isConfirmedPaid && !isExpired && order.paymentStatus === 'REVIEW_REQUIRED'
+  const isWaitingVerification = !isConfirmedPaid && !isExpired && !isReviewRequired && (Boolean(order.reportedAt) || payByPassed)
+  const isWaitingTransfer = !isConfirmedPaid && !isExpired && !isReviewRequired && !isWaitingVerification
 
   const copy = (text: string, label: string) => {
     void navigator.clipboard?.writeText(text)
@@ -97,6 +98,22 @@ export function QrPaymentPanel({
             Cửa hàng không còn giữ máy cho đơn này. Nếu bạn đã chuyển tiền, vui lòng liên hệ{' '}
             <strong>{STORE_BANK_INFO.supportPhone}</strong> kèm mã đơn <code className="font-code font-bold">{order.orderCode}</code> và mã giao dịch ngân hàng.{' '}
             <strong>Không chuyển thêm.</strong>
+          </p>
+        </Card>
+      )}
+
+      {isReviewRequired && (
+        <Card className="border-amber-300 bg-amber-50 p-6 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-amber-900 font-extrabold text-lg">
+              <ShieldAlert size={22} /> Giao dịch cần đối chiếu thêm
+            </div>
+            <Badge tone="amber">Còn giữ máy: {formatRemaining(order.holdUntil, now)}</Badge>
+          </div>
+          <p className="text-sm text-amber-950">
+            Cửa hàng đã ghi nhận khoản chuyển khoản nhưng số tiền chưa khớp đủ tổng đơn. <strong>Vui lòng không chuyển lại toàn bộ đơn</strong> — hãy liên hệ{' '}
+            <strong>{STORE_BANK_INFO.supportPhone}</strong> kèm mã đơn <code className="font-code font-bold">{order.orderCode}</code> để được hướng dẫn xử lý trước mốc{' '}
+            <strong>{order.holdUntil ? formatDateTimeVN(order.holdUntil) : '—'}</strong>.
           </p>
         </Card>
       )}

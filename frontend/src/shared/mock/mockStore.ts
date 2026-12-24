@@ -658,6 +658,16 @@ class MockStore {
 
   // ---------- Orders & Payment QR ----------
 
+  private flagOrderTransactionsForRefund(orderId: number, noteSuffix: string): void {
+    for (const tx of this.state.bankTransactions) {
+      if (tx.orderId === orderId && tx.status === 'VERIFIED' && tx.refundStatus === 'NONE') {
+        tx.refundStatus = 'PENDING'
+        tx.refundAmount = tx.amount
+        tx.note = `${tx.note ? tx.note + ' · ' : ''}${noteSuffix}`
+      }
+    }
+  }
+
   expireOverdueQrOrders(now: Date = getVnNow()): number {
     let count = 0
     for (const order of this.state.orders) {
@@ -670,6 +680,7 @@ class MockStore {
         order.status = 'CANCELLED'
         order.paymentStatus = 'EXPIRED'
         order.cancelReason = 'Hết thời hạn giữ hàng 30 phút chưa hoàn tất đối chiếu QR'
+        this.flagOrderTransactionsForRefund(order.id, `Chờ hoàn do đơn ${order.orderCode} hết hạn giữ QR`)
         order.history.push({
           id: this.nextId('history'),
           orderId: order.id,
@@ -935,15 +946,8 @@ class MockStore {
     const prev = order.status
     order.status = 'CANCELLED'
     order.cancelReason = reason.trim() || 'Hủy theo yêu cầu'
-    if (order.paymentMethod === 'QR' && order.paymentStatus === 'PAID') {
-      // Flag matched bank transactions as PENDING refund
-      for (const tx of this.state.bankTransactions) {
-        if (tx.orderId === order.id && tx.refundStatus === 'NONE') {
-          tx.refundStatus = 'PENDING'
-          tx.refundAmount = tx.amount
-          tx.note = `${tx.note ? tx.note + ' · ' : ''}Chờ hoàn tiền do hủy đơn ${order.orderCode} trước giao`
-        }
-      }
+    if (order.paymentMethod === 'QR') {
+      this.flagOrderTransactionsForRefund(order.id, `Chờ hoàn tiền do hủy đơn ${order.orderCode} trước giao`)
     }
 
     this.pushHistory(
@@ -1168,8 +1172,11 @@ class MockStore {
     const txs = txIds.map(id => {
       const tx = this.state.bankTransactions.find(t => t.id === id)
       if (!tx) throw new AppApiError({ status: 404, code: 'TX_NOT_FOUND', message: `Không tìm thấy giao dịch #${id}.` })
-      if (tx.orderId !== null && tx.orderId !== order.id) {
-        throw new AppApiError({ status: 409, code: 'TX_ALREADY_USED', message: `Giao dịch ${tx.bankReference} đã gắn cho đơn khác.` })
+      if (tx.refundStatus === 'REFUNDED') {
+        throw new AppApiError({ status: 409, code: 'ALREADY_REFUNDED', message: `Giao dịch ${tx.bankReference} đã hoàn tiền và bị khóa.` })
+      }
+      if (tx.orderId !== null || tx.status === 'VERIFIED') {
+        throw new AppApiError({ status: 409, code: 'TX_ALREADY_USED', message: `Giao dịch ${tx.bankReference} đã được đối chiếu trước đó.` })
       }
       return tx
     })

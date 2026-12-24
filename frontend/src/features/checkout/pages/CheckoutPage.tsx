@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
@@ -14,6 +14,13 @@ import { PaymentMethodSelector } from '../components/PaymentMethodSelector'
 import { PriceChangeAlert } from '../components/PriceChangeAlert'
 import type { PaymentMethod } from '../types'
 
+function generateRequestKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
 export function CheckoutPage() {
   useStoreVersion()
   const { user } = useAuth()
@@ -21,6 +28,7 @@ export function CheckoutPage() {
   const navigate = useNavigate()
 
   const lines = user ? mockStore.getCart(user.id) : []
+  const qrOpen = isQrWindowOpen()
   const [recipientName, setRecipientName] = useState(user?.fullName ?? '')
   const [recipientPhone, setRecipientPhone] = useState(user?.phone ?? '')
   const [shippingAddress, setShippingAddress] = useState(user?.address ?? '')
@@ -31,17 +39,25 @@ export function CheckoutPage() {
     for (const l of lines) map[l.variantId] = l.unitPrice
     return map
   })
+  const [requestKey, setRequestKey] = useState<string>(() => generateRequestKey())
   const [priceWarning, setPriceWarning] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  // Stable requestKey per checkout session to guard against duplicate submissions
-  const requestKey = useMemo(() => {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      return crypto.randomUUID()
-    }
-    return `req-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  }, [])
+  useEffect(() => {
+    if (!user) return
+    const freshLines = mockStore.getCart(user.id)
+    const snap: Record<number, number> = {}
+    for (const l of freshLines) snap[l.variantId] = l.unitPrice
+    setRecipientName(user.fullName)
+    setRecipientPhone(user.phone)
+    setShippingAddress(user.address)
+    setAppliedVoucher(null)
+    setPriceSnapshot(snap)
+    setRequestKey(generateRequestKey())
+    setPriceWarning('')
+    setError('')
+  }, [user?.id])
 
   if (!user) return null
 
@@ -216,11 +232,24 @@ export function CheckoutPage() {
               </div>
             </div>
 
-            <Button size="lg" className="w-full" disabled={submitting || !paymentMethod} onClick={() => void handlePlaceOrder()}>
+            {paymentMethod === 'QR' && !qrOpen && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                Hiện ngoài giờ nhận QR (08:00–20:30). Vui lòng chủ động chọn phương thức <strong>COD</strong> để đặt hàng ngay.
+              </p>
+            )}
+
+            <Button
+              size="lg"
+              className="w-full"
+              disabled={submitting || !paymentMethod || (paymentMethod === 'QR' && !qrOpen)}
+              onClick={() => void handlePlaceOrder()}
+            >
               {submitting
                 ? 'Đang xử lý đơn hàng...'
                 : paymentMethod === 'QR'
-                  ? 'Tạo đơn & Lấy mã QR (giữ máy 30 phút)'
+                  ? qrOpen
+                    ? 'Tạo đơn & Lấy mã QR (giữ máy 30 phút)'
+                    : 'QR ngoài giờ — Hãy chọn COD'
                   : 'Đặt đơn COD'}
             </Button>
 
