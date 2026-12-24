@@ -19,7 +19,14 @@ export function ProductListPage() {
 
   useEffect(() => {
     const qParam = searchParams.get('q') ?? undefined
-    setFilter(prev => (prev.q === qParam ? prev : { ...prev, q: qParam }))
+    const ramParam = searchParams.get('ram') ? Number(searchParams.get('ram')) : undefined
+    const ssdParam = searchParams.get('ssd') ? Number(searchParams.get('ssd')) : undefined
+    setFilter(prev => ({
+      ...prev,
+      q: qParam,
+      ramGb: ramParam,
+      ssdGb: ssdParam,
+    }))
   }, [searchParams])
 
   const matches = mockStore.filterCatalogProducts(filter)

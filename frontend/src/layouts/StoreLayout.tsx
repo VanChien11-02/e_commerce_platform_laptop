@@ -1,4 +1,4 @@
-import { Laptop, LogOut, Package, Search, Shield, ShoppingBag, User as UserIcon } from 'lucide-react'
+import { Laptop, LogOut, Mail, Package, Phone, Search, Shield, ShoppingBag, User as UserIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../shared/auth/AuthContext'
@@ -6,6 +6,7 @@ import { mockStore } from '../shared/mock/mockStore'
 import { STORE_BANK_INFO } from '../shared/mock/seedData'
 import { useStoreVersion } from '../shared/mock/useMockStore'
 import { useToast } from '../shared/ui'
+import { isQrWindowOpen } from '../shared/utils/vnClock'
 import { DemoControlBar } from './DemoControlBar'
 
 export function StoreLayout() {
@@ -15,10 +16,23 @@ export function StoreLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [searchQuery, setSearchQuery] = useState('')
+  const [newsletterEmail, setNewsletterEmail] = useState('')
+  const qrOpen = isQrWindowOpen()
 
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
+
+  const handleNewsletter = (e: FormEvent) => {
+    e.preventDefault()
+    const email = newsletterEmail.trim()
+    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+      toast('Vui lòng nhập địa chỉ email hợp lệ để đăng ký nhận ưu đãi.', 'error')
+      return
+    }
+    setNewsletterEmail('')
+    toast(`Đã ghi nhận email ${email} nhận thông báo ưu đãi cuối tuần (mô phỏng).`, 'success')
+  }
 
   const cartCount = user
     ? mockStore.getCart(user.id).reduce((sum, item) => sum + item.quantity, 0)
@@ -166,27 +180,141 @@ export function StoreLayout() {
         <Outlet />
       </main>
 
-      <footer className="mt-14 border-t border-slate-200 bg-white">
-        <div className="container-app grid gap-6 py-8 text-xs text-slate-600 md:grid-cols-3">
-          <div>
-            <p className="text-sm font-extrabold text-slate-900">LAPTOP STORE · B2C</p>
-            <p className="mt-2 leading-relaxed">
-              Cửa hàng bán laptop theo cấu hình nguyên bộ (SKU). Minh bạch giá bán, tồn khả dụng theo từng SKU và thời hạn bảo hành từ ngày giao hàng.
-            </p>
+      <footer className="mt-16 border-t border-slate-800/80 bg-[#060B17] text-slate-300">
+        <div className="container-app pt-14 pb-10">
+          {/* 4-column editorial layout with individual top hairlines */}
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Column 1 */}
+            <div className="border-t border-slate-700/70 pt-6">
+              <h3 className="text-base font-semibold text-sky-300">Sản phẩm</h3>
+              <ul className="font-code mt-5 space-y-2.5 text-xs text-slate-400">
+                <li><Link to="/products" className="transition hover:text-white">Tất cả laptop</Link></li>
+                <li><Link to="/products/laptop-a15?sku=A32" className="transition hover:text-white">Laptop A15 · SKU A32</Link></li>
+                <li><Link to="/products/laptop-b14?sku=B32" className="transition hover:text-white">Ultrabook B14 · SKU B32</Link></li>
+                <li><Link to="/products/studio-c16-rtx?sku=C16G" className="transition hover:text-white">Studio C16 · RTX 4060</Link></li>
+                <li><Link to="/products?ram=32" className="transition hover:text-white">Lọc RAM 32 GB</Link></li>
+                <li><Link to="/products?ram=32&ssd=1024" className="transition hover:text-white">RAM 32 GB + SSD 1 TB</Link></li>
+              </ul>
+            </div>
+
+            {/* Column 2 */}
+            <div className="border-t border-slate-700/70 pt-6">
+              <h3 className="text-base font-semibold text-sky-300">Mua sắm &amp; Hỗ trợ</h3>
+              <ul className="font-code mt-5 space-y-2.5 text-xs text-slate-400">
+                <li><Link to="/cart" className="transition hover:text-white">Giỏ hàng theo SKU</Link></li>
+                <li><Link to="/checkout" className="transition hover:text-white">Đặt hàng &amp; Mã LAP300</Link></li>
+                <li><Link to="/orders" className="transition hover:text-white">Theo dõi đơn &amp; Bảo hành</Link></li>
+                <li><Link to="/profile" className="transition hover:text-white">Hồ sơ &amp; Địa chỉ giao</Link></li>
+                <li className="text-slate-500">COD nhận đơn cả ngày</li>
+                <li className="text-slate-500">QR đối chiếu 08:00–20:30 VN</li>
+                <li className="text-slate-500">Bảo hành tính từ ngày giao</li>
+              </ul>
+            </div>
+
+            {/* Column 3 */}
+            <div className="border-t border-slate-700/70 pt-6">
+              <h3 className="text-base font-semibold text-sky-300">Cửa hàng &amp; Quản trị</h3>
+              <ul className="font-code mt-5 space-y-2.5 text-xs text-slate-400">
+                <li><Link to="/admin" className="transition hover:text-white">Tổng quan quản trị</Link></li>
+                <li><Link to="/admin/orders" className="transition hover:text-white">Xử lý đơn hàng</Link></li>
+                <li><Link to="/admin/payments" className="transition hover:text-white">Đối soát QR &amp; Hoàn tiền</Link></li>
+                <li><Link to="/admin/inventory" className="transition hover:text-white">Tồn kho sku_inventory</Link></li>
+                <li className="text-slate-500">Hotline: {STORE_BANK_INFO.supportPhone}</li>
+                <li className="text-slate-500">{STORE_BANK_INFO.storeAddress}</li>
+              </ul>
+            </div>
+
+            {/* Column 4: Newsletter signup */}
+            <div className="border-t border-slate-700/70 pt-6">
+              <h3 className="text-base font-semibold leading-snug text-sky-300">
+                Đăng ký nhận ưu đãi laptop cuối tuần
+              </h3>
+              <form onSubmit={handleNewsletter} className="mt-5 space-y-3">
+                <input
+                  type="email"
+                  value={newsletterEmail}
+                  onChange={e => setNewsletterEmail(e.target.value)}
+                  placeholder="Email của bạn"
+                  className="font-code w-full rounded-md border border-slate-700/90 bg-slate-950/60 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    className="rounded-md bg-white px-5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-100 cursor-pointer"
+                  >
+                    Đăng ký
+                  </button>
+                </div>
+              </form>
+              <div className="mt-4 flex items-center justify-end gap-3 text-slate-500">
+                <a
+                  href={`tel:${STORE_BANK_INFO.supportPhone.replace(/\D/g, '')}`}
+                  title={STORE_BANK_INFO.supportPhone}
+                  className="transition hover:text-sky-300"
+                  aria-label="Hotline hỗ trợ"
+                >
+                  <Phone size={15} />
+                </a>
+                <Link to="/orders" title="Tra cứu đơn & bảo hành" className="transition hover:text-sky-300" aria-label="Đơn hàng">
+                  <Package size={15} />
+                </Link>
+                <a
+                  href="mailto:support@laptopstore.demo.vn"
+                  title="support@laptopstore.demo.vn"
+                  className="transition hover:text-sky-300"
+                  aria-label="Email hỗ trợ"
+                >
+                  <Mail size={15} />
+                </a>
+              </div>
+            </div>
           </div>
-          <div>
-            <p className="font-bold text-slate-900">Chính sách demo</p>
-            <ul className="mt-2 space-y-1">
-              <li>• COD nhận cả ngày, giữ máy khi cửa hàng xác nhận.</li>
-              <li>• QR nhận 08:00–20:30 giờ VN, giữ tạm 30 phút (hạn chuyển 15 phút).</li>
-              <li>• Bảo hành tính từ ngày giao thành công theo từng dòng đơn.</li>
-            </ul>
+
+          {/* Giant Full-Width Outlined Wordmark */}
+          <div className="mt-12 mb-8 select-none overflow-hidden" aria-hidden="true">
+            <svg viewBox="0 0 1200 175" className="w-full h-auto">
+              {/* Geometric Laptop Emblem Outline */}
+              <g fill="none" stroke="rgba(148,163,184,0.24)" strokeWidth="1.5">
+                <rect x="18" y="34" width="128" height="84" rx="10" />
+                <rect x="28" y="44" width="108" height="64" rx="4" />
+                <path d="M6 126 L158 126 L146 140 L18 140 Z" />
+              </g>
+              <text
+                x="184"
+                y="138"
+                fill="none"
+                stroke="rgba(148,163,184,0.24)"
+                strokeWidth="1.4"
+                fontSize="144"
+                fontWeight="700"
+                letterSpacing="-3"
+                fontFamily='"Segoe UI", system-ui, -apple-system, sans-serif'
+              >
+                LaptopStore
+              </text>
+            </svg>
           </div>
-          <div>
-            <p className="font-bold text-slate-900">Liên hệ hỗ trợ &amp; bảo hành (Mô phỏng)</p>
-            <p className="mt-2">Hotline: <strong>{STORE_BANK_INFO.supportPhone}</strong></p>
-            <p className="mt-1">Địa chỉ: {STORE_BANK_INFO.storeAddress}</p>
-            <p className="mt-1 text-slate-500">Khi cần hỗ trợ bảo hành, vui lòng cung cấp mã đơn hàng và mã SKU.</p>
+
+          {/* Bottom Status & Legal Bar */}
+          <div className="font-code flex flex-wrap items-center justify-between gap-4 border-t border-slate-800/70 pt-5 text-[11px] text-slate-400">
+            <div className="flex items-center gap-2">
+              <span
+                className={`h-2 w-2 rounded-full ${qrOpen ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]' : 'bg-amber-400'}`}
+              />
+              <span>
+                {qrOpen
+                  ? 'Hệ thống sẵn sàng · QR mở 08:00–20:30 VN · COD 24/7'
+                  : 'Ngoài giờ nhận QR · Hệ thống vẫn nhận đơn COD 24/7'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-6">
+              <Link to="/orders" className="transition hover:text-white">
+                Chính sách bảo hành (12–24T)
+              </Link>
+              <Link to="/products" className="transition hover:text-white">
+                Quy tắc mua theo SKU
+              </Link>
+            </div>
           </div>
         </div>
       </footer>
