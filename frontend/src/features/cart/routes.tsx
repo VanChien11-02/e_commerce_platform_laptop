@@ -1,11 +1,15 @@
-import { ShoppingBag } from 'lucide-react'
-import { FeaturePage, type FeatureRoute } from '../../shared/components/FeaturePage'
+import type { RouteObject } from 'react-router-dom'
+import { RequireAuth } from '../../shared/auth/RouteGuards'
+import { CartPage } from './pages/CartPage'
 
 // TV1 · Giao diện / TV2 · Các SKU trong giỏ hiện tại
-export const cartRoutes: FeatureRoute[] = [
+export const cartRoutes: RouteObject[] = [
   {
     path: '/cart',
-    element: <FeaturePage title="Giỏ hàng" module="cart" />,
-    handle: { title: 'Giỏ hàng', icon: ShoppingBag },
+    element: (
+      <RequireAuth>
+        <CartPage />
+      </RequireAuth>
+    ),
   },
 ]

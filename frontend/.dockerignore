@@ -6,3 +6,7 @@
 !vite.config.ts
 !src/
 !src/**
+!scripts/
+!scripts/**
+!public/
+!public/**

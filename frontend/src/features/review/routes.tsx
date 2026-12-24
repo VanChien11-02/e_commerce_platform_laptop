@@ -1,11 +1,15 @@
-import { Star } from 'lucide-react'
-import { FeaturePage, type FeatureRoute } from '../../shared/components/FeaturePage'
+import type { RouteObject } from 'react-router-dom'
+import { RequireAuth } from '../../shared/auth/RouteGuards'
+import { ReviewPage } from './pages/ReviewPage'
 
 // TV1 · Giao diện / TV3 · Đánh giá theo dòng đơn đã giao
-export const reviewRoutes: FeatureRoute[] = [
+export const reviewRoutes: RouteObject[] = [
   {
     path: '/orders/:id/review',
-    element: <FeaturePage title="Đánh giá" module="review" />,
-    handle: { title: 'Đánh giá', icon: Star },
+    element: (
+      <RequireAuth>
+        <ReviewPage />
+      </RequireAuth>
+    ),
   },
 ]

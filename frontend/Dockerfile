@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-fund --no-audit
 COPY index.html tsconfig.json vite.config.ts ./
+COPY scripts/ scripts/
+COPY public/ public/
 COPY src/ src/
 EXPOSE 5173
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
