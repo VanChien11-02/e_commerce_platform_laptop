@@ -3,6 +3,7 @@ import { AdminLayout } from '../layouts/AdminLayout'
 import { StoreLayout } from '../layouts/StoreLayout'
 import { RequireAdmin } from '../shared/auth/RouteGuards'
 import { FeaturePage } from '../shared/components/FeaturePage'
+import { HomePage } from '../features/catalog/pages/HomePage'
 import { authRoutes } from '../features/auth/routes'
 import { userRoutes } from '../features/user/routes'
 import { catalogRoutes } from '../features/catalog/routes'
@@ -34,7 +35,7 @@ export const routes: RouteObject[] = [
   {
     element: <StoreLayout />,
     children: [
-      { path: '/', element: <FeaturePage title="Cửa hàng laptop" module="catalog" /> },
+      { path: '/', element: <HomePage /> },
       ...storeFeatureRoutes,
       {
         path: '*',
