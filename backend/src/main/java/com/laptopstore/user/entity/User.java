@@ -70,6 +70,16 @@ public class User {
         return deletedAt == null;
     }
 
+    public void updateProfile(String fullName, String phone, String address) {
+        this.fullName = fullName;
+        this.phone = phone;
+        this.address = address;
+    }
+
+    public void changePasswordHash(String hash) {
+        this.passwordHash = Objects.requireNonNull(hash);
+    }
+
     public void softDelete(Instant at) {
         if (deletedAt == null) {
             deletedAt = Objects.requireNonNull(at);

@@ -15,7 +15,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
-import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,14 +28,11 @@ public class AuthController {
     private final AuthService auth;
     private final SessionService sessions;
     private final RefreshCookieService cookies;
-    private final CsrfTokenRepository csrf;
 
-    public AuthController(AuthService auth, SessionService sessions, RefreshCookieService cookies,
-                          CsrfTokenRepository csrf) {
+    public AuthController(AuthService auth, SessionService sessions, RefreshCookieService cookies) {
         this.auth = auth;
         this.sessions = sessions;
         this.cookies = cookies;
-        this.csrf = csrf;
     }
 
     @PostMapping("/register")
@@ -52,7 +48,7 @@ public class AuthController {
 
     private AuthResponse signedIn(IssuedSession issued, HttpServletRequest request, HttpServletResponse response) {
         cookies.write(issued, request, response);
-        csrf.saveToken(csrf.generateToken(request), request, response);
+        cookies.rotateCsrf(request, response);
         return issued.response();
     }
 
@@ -71,8 +67,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(HttpServletRequest request, HttpServletResponse response) {
         sessions.logout(cookies.read(request));
-        cookies.clear(request, response);
-        csrf.saveToken(csrf.generateToken(request), request, response);
+        cookies.clearAndRotateCsrf(request, response);
     }
 
     @ExceptionHandler({BadCredentialsException.class, DisabledException.class})

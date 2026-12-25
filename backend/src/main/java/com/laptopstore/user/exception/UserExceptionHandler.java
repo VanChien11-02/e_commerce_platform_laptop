@@ -9,6 +9,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class UserExceptionHandler {
+    @ExceptionHandler(WrongPasswordException.class)
+    public ResponseEntity<ApiError> wrongPassword() {
+        return ResponseEntity.badRequest().body(new ApiError(
+                400, "WRONG_PASSWORD", "Mật khẩu hiện tại không đúng.", Map.of()));
+    }
+
     @ExceptionHandler(EmailAlreadyExistsException.class)
     public ResponseEntity<ApiError> emailExists(EmailAlreadyExistsException error) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(

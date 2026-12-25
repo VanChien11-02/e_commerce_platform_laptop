@@ -82,9 +82,9 @@ Chỉnh lại đường dẫn REST và kiểu request/response ở nhánh `httpC
 
 ---
 
-## 4. Thử xác thực thật qua Vite sau Task 05
+## 4. Thử xác thực và hồ sơ thật qua Vite sau Task 06
 
-Có thể thử `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (200), `POST /api/v1/auth/refresh` (200), `POST /api/v1/auth/logout` (204) và `GET /api/v1/users/me` (200) từ một trang cùng origin qua proxy Vite. Giao diện và các module chưa tích hợp vẫn dùng mock. React chưa tự refresh cho đến Task 08.
+Có thể thử `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (200), `POST /api/v1/auth/refresh` (200), `POST /api/v1/auth/logout` (204), `GET /api/v1/users/me` (200) và hai PUT bên dưới từ một trang cùng origin qua proxy Vite. Giao diện và các module chưa tích hợp vẫn dùng mock. React chưa tự refresh cho đến Task 08.
 
 ### Chạy cục bộ và tạo dữ liệu thử
 
@@ -102,7 +102,7 @@ Initializer chỉ thêm email chưa tồn tại. Chạy lại không đổi mậ
 
 ### Đăng nhập và lấy hồ sơ
 
-Ví dụ TypeScript dưới đây chỉ giữ token trong bộ nhớ hàm. Gọi `GET /api/v1/health` để trình duyệt nhận cookie `XSRF-TOKEN`. Mọi yêu cầu ghi, kể cả khi đã có Bearer, đều cần header `X-XSRF-TOKEN` lấy từ cookie mới nhất. Đăng nhập, đăng ký và đăng xuất thành công sẽ thay cookie này. Refresh giữ nguyên CSRF. Bỏ header `Authorization` trên cả bốn POST auth để JWT cũ không chặn yêu cầu.
+Ví dụ TypeScript dưới đây chỉ giữ token trong bộ nhớ hàm. Gọi `GET /api/v1/health` để trình duyệt nhận cookie `XSRF-TOKEN`. Mọi yêu cầu ghi, kể cả khi đã có Bearer, đều cần header `X-XSRF-TOKEN` lấy từ cookie mới nhất. Đăng nhập, đăng ký, đổi mật khẩu và đăng xuất thành công sẽ thay cookie này. Refresh giữ nguyên CSRF. Bỏ header `Authorization` trên cả bốn POST auth để JWT cũ không chặn yêu cầu.
 
 ```ts
 async function loginAndReadProfile(email: string, password: string) {
@@ -127,6 +127,17 @@ async function loginAndReadProfile(email: string, password: string) {
 ```
 
 Đăng ký gửi thêm `fullName`, `phone` (9–20 chữ số) và `address` tùy chọn. Không gửi `role`, `id`, `deletedAt` hay `confirmPassword`. Đăng ký, đăng nhập và refresh trả `{ accessToken, tokenType, expiresIn, user }` với `Cache-Control: no-store`. `expiresIn` tính bằng giây, tối đa 900 và giới hạn bởi hạn phiên. Hồ sơ `user` có cùng cấu trúc như `GET /users/me`. Chỉ giữ access token trong bộ nhớ. Không lưu token thật trong Web Storage.
+
+### Cập nhật hồ sơ và đổi mật khẩu
+
+CUSTOMER và ADMIN đều có thể cập nhật tài khoản của mình. Gửi JSON với `Content-Type: application/json`, `Authorization: Bearer <accessToken>` và `X-XSRF-TOKEN` mới nhất. Server xác định người dùng từ Bearer và từ chối trường JSON ngoài danh sách, kể cả `id`, `userId`, `email`, `role` và `confirmPassword`.
+
+| PUT | Nội dung JSON | Khi thành công |
+|---|---|---|
+| `/api/v1/users/me` | `fullName` là chuỗi còn ký tự sau khi bỏ khoảng trắng ở hai đầu. `phone` là chuỗi 9–20 chữ số. Gửi `address` dạng chuỗi để lưu, gửi `null` hoặc bỏ trường để xóa địa chỉ mặc định. | 200 với hồ sơ như `GET /api/v1/users/me`. Dùng kết quả để cập nhật giao diện. Địa chỉ giao hàng của đơn đã tạo giữ nguyên. |
+| `/api/v1/users/me/password` | `currentPassword` và `newPassword` là chuỗi. Mật khẩu mới theo quy tắc đăng ký, tối thiểu 12 ký tự và tối đa 72 byte UTF-8. Giữ nguyên khoảng trắng của cả hai mật khẩu. | 204 không có body. Bỏ qua `response.json()`. Server thu hồi mọi phiên của tài khoản, xóa cookie refresh và cấp cookie CSRF mới. |
+
+Sau 204 đổi mật khẩu, xóa access token và dữ liệu riêng tư trong bộ nhớ, bỏ qua kết quả refresh cũ về trễ và chuyển đến trang đăng nhập. Không tự refresh. Khi thử bằng hai hồ sơ trình duyệt của cùng tài khoản, cả hai JWT cũ phải nhận 401 `SESSION_REVOKED` trên `GET /api/v1/users/me` và cả hai phiên đều không refresh được. Phiên của người khác vẫn dùng được.
 
 ### Đổi token và đăng xuất phiên hiện tại
 
@@ -156,6 +167,7 @@ Các tab cùng origin dùng chung cookie. Hai lần refresh song song có thể 
 | HTTP | Mã ví dụ | Xử lý |
 |---|---|---|
 | 400, 409 | `VALIDATION_ERROR`, `EMAIL_EXISTS` | Hiển thị lỗi trường hoặc báo email đã dùng. |
+| 400 | `WRONG_PASSWORD` | Báo mật khẩu hiện tại không đúng, giữ nguyên phiên đăng nhập. |
 | 401 | `INVALID_CREDENTIALS` | Báo đăng nhập thất bại, không phân biệt email chưa tồn tại với tài khoản đã ngừng. |
 | 401 | `TOKEN_EXPIRED` | Refresh một lần nếu còn phiên. |
 | 401 | `UNAUTHENTICATED`, `INVALID_TOKEN`, `SESSION_REVOKED`, `INVALID_REFRESH_TOKEN` | Xóa danh tính trong bộ nhớ, yêu cầu đăng nhập lại. |
@@ -174,7 +186,7 @@ Các đường dẫn dưới đây là bản nháp thống nhất ban đầu (nh
 
 | Module | Endpoint đề xuất |
 |---|---|
-| **TV1 (`auth`, `user`)** | Sau Task 05 còn `PUT /users/me`, `PUT /users/me/password`, `GET /admin/users`, `GET/DELETE /admin/users/:id`, `POST /admin/users/:id/restore` |
+| **TV1 (`auth`, `user`)** | Sau Task 06 còn `GET /admin/users`, `GET/DELETE /admin/users/:id`, `POST /admin/users/:id/restore` |
 | **TV5 (`catalog`, `inventory`)** | `GET /products`, `GET /products/:slug`, `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
 | **TV2 (`cart`, `voucher`, `checkout`)** | `GET /cart`, `PATCH/DELETE /cart/items/:id`, `POST /vouchers/preview`, `POST/PUT /admin/vouchers`, `POST /checkout/orders` |
 | **TV3 (`order`, `review`)** | `POST /orders/:id/cancel`, `POST /admin/orders/:id/{confirm,ship,deliver,returning,returned}`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |

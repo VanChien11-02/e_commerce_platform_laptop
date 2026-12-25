@@ -29,29 +29,39 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @ActiveProfiles("it")
-abstract class SessionHttpTestSupport extends IntegrationDatabase {
+public abstract class SessionHttpTestSupport extends IntegrationDatabase {
     static final String REFRESH = "/api/v1/auth/refresh";
     static final String LOGOUT = "/api/v1/auth/logout";
-    static final String COOKIE = "REFRESH_TOKEN";
-    static final String CSRF = "XSRF-TOKEN";
-    static final String HEADER = "X-XSRF-TOKEN";
+    protected static final String COOKIE = "REFRESH_TOKEN";
+    protected static final String CSRF = "XSRF-TOKEN";
+    protected static final String HEADER = "X-XSRF-TOKEN";
+    protected static final String ME = "/api/v1/users/me";
+    protected static final String PASSWORD = ME + "/password";
     static final Instant START = Instant.parse("2026-12-25T00:00:00Z");
     static final Instant END = Instant.parse("2027-01-01T00:00:00Z");
 
-    @Autowired MockMvc mvc;
-    @Autowired ObjectMapper json;
-    @Autowired JdbcTemplate db;
+    @Autowired protected MockMvc mvc;
+    @Autowired protected ObjectMapper json;
+    @Autowired protected JdbcTemplate db;
     @MockitoBean Clock clock;
 
-    private final String email = UUID.randomUUID() + "@example.org";
-    private final String password = UUID.randomUUID().toString();
+    final String email = UUID.randomUUID() + "@example.org";
+    final String password = UUID.randomUUID().toString();
 
     @BeforeEach
     void startClock() {
         when(clock.instant()).thenReturn(START);
     }
 
-    MockHttpServletResponse signIn(boolean register) throws Exception {
+    protected MockHttpServletResponse signIn(boolean register) throws Exception {
+        return signIn(register, email, password);
+    }
+
+    protected MockHttpServletResponse registerOtherUser() throws Exception {
+        return signIn(true, UUID.randomUUID() + "@example.org", UUID.randomUUID().toString());
+    }
+
+    MockHttpServletResponse signIn(boolean register, String email, String password) throws Exception {
         var initial = mvc.perform(get("/api/v1/health")).andReturn().getResponse().getCookie(CSRF);
         String body = "\"email\":\"" + email + "\",\"password\":\"" + password + "\"";
         if (register) body += ",\"fullName\":\"An\",\"phone\":\"012345678\"";
@@ -82,11 +92,11 @@ abstract class SessionHttpTestSupport extends IntegrationDatabase {
         return mvc.perform(write(REFRESH, login.getCookie(CSRF)).cookie(login.getCookie(COOKIE)));
     }
 
-    JsonNode body(MockHttpServletResponse response) throws Exception {
+    protected JsonNode body(MockHttpServletResponse response) throws Exception {
         return json.readTree(response.getContentAsByteArray());
     }
 
-    String access(MockHttpServletResponse response) throws Exception {
+    protected String access(MockHttpServletResponse response) throws Exception {
         return body(response).get("accessToken").asText();
     }
 
@@ -94,7 +104,15 @@ abstract class SessionHttpTestSupport extends IntegrationDatabase {
         return UUID.fromString(SignedJWT.parse(access(response)).getJWTClaimsSet().getStringClaim("sid"));
     }
 
-    ResultActions me(MockHttpServletResponse response) throws Exception {
-        return mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access(response)));
+    protected ResultActions me(MockHttpServletResponse response) throws Exception {
+        return mvc.perform(get(ME).header("Authorization", "Bearer " + access(response)));
+    }
+
+    protected MockHttpServletRequestBuilder update(String path, MockHttpServletResponse login, Object data)
+            throws Exception {
+        var csrf = login.getCookie(CSRF);
+        return put(path).secure(true).cookie(csrf).header(HEADER, csrf.getValue())
+                .header("Authorization", "Bearer " + access(login))
+                .contentType("application/json").content(json.writeValueAsBytes(data));
     }
 }
