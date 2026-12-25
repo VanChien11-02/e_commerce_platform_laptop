@@ -4,7 +4,13 @@ import java.util.UUID;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 
+// Fail repository tests if external connection settings bypass the guarded test database.
+@TestPropertySource(properties = {
+        "spring.flyway.url=jdbc:postgresql://127.0.0.1:1/unreachable",
+        "spring.datasource.hikari.jdbc-url=jdbc:postgresql://127.0.0.1:1/unreachable"
+})
 public abstract class IntegrationDatabase {
     private static final String URL = required("TEST_DB_URL");
     private static final String USER = required("TEST_DB_USERNAME");
@@ -35,9 +41,18 @@ public abstract class IntegrationDatabase {
     @DynamicPropertySource
     static void repositoryDatabase(DynamicPropertyRegistry registry) {
         String schema = schema("repository");
-        registry.add("spring.datasource.url", () -> URL + "?currentSchema=" + schema);
+        String url = URL + "?currentSchema=" + schema;
+        registry.add("spring.datasource.url", () -> url);
         registry.add("spring.datasource.username", () -> USER);
         registry.add("spring.datasource.password", () -> PASSWORD);
+        registry.add("spring.datasource.hikari.jdbc-url", () -> url);
+        registry.add("spring.datasource.hikari.username", () -> USER);
+        registry.add("spring.datasource.hikari.password", () -> PASSWORD);
+        registry.add("spring.datasource.hikari.schema", () -> schema);
+        registry.add("spring.flyway.url", () -> url);
+        registry.add("spring.flyway.user", () -> USER);
+        registry.add("spring.flyway.password", () -> PASSWORD);
+        registry.add("spring.flyway.default-schema", () -> schema);
         registry.add("spring.flyway.schemas", () -> schema);
     }
 }
