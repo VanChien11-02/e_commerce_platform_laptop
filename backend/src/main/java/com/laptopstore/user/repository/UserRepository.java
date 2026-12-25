@@ -11,6 +11,8 @@ import org.springframework.data.repository.Repository;
 public interface UserRepository extends Repository<User, Long> {
     User save(User user);
 
+    User saveAndFlush(User user);
+
     Optional<User> findById(Long id);
 
     @Query("select u from User u where lower(trim(u.email)) = lower(trim(:email))")

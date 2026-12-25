@@ -47,11 +47,23 @@ public class User {
     }
 
     public User(String email, String passwordHash, String fullName, Instant createdAt) {
-        this.email = email.trim().toLowerCase(Locale.ROOT);
+        this.email = normalizeEmail(email);
         this.passwordHash = passwordHash;
         this.fullName = fullName;
         this.role = UserRole.CUSTOMER;
         this.createdAt = createdAt;
+    }
+
+    public static String normalizeEmail(String email) {
+        return email.strip().toLowerCase(Locale.ROOT);
+    }
+
+    public static User customer(String email, String passwordHash, String fullName,
+                                String phone, String address, Instant createdAt) {
+        User customer = new User(email, passwordHash, fullName, createdAt);
+        customer.phone = phone;
+        customer.address = address;
+        return customer;
     }
 
     public boolean canLogin() {
