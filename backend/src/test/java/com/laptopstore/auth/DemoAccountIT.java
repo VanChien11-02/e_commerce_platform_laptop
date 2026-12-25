@@ -14,7 +14,11 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
+// Neither the demo profile nor exported JWT settings may select a deployment key during tests.
+@SpringBootTest(properties = {
+        "JWT_PRIVATE_KEY_PATH=missing-deployment-private.pem",
+        "JWT_PUBLIC_KEY_PATH=missing-deployment-public.pem"
+})
 @ActiveProfiles({"dev", "demo"})
 class DemoAccountIT extends IntegrationDatabase {
     private static final String ADMIN_PASSWORD = UUID.randomUUID().toString();

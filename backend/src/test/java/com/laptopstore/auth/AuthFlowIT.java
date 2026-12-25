@@ -87,6 +87,31 @@ class AuthFlowIT extends IntegrationDatabase {
     }
 
     @Test
+    void bearerMePreservesRotatedCookieForNextLogin() throws Exception {
+        String email = "spa@example.org";
+        users.createCustomer(email, PASSWORD, "An", "012345678", null);
+        var initial = mvc.perform(get("/api/v1/health")).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        var login = mvc.perform(post(LOGIN).cookie(initial).header("X-XSRF-TOKEN", initial.getValue())
+                        .contentType("application/json").content(login(email, PASSWORD)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var rotated = login.getCookie("XSRF-TOKEN");
+        assertThat(rotated.getValue()).isNotBlank().isNotEqualTo(initial.getValue());
+        var token = json.readTree(login.getContentAsByteArray()).get("accessToken").asText();
+        mvc.perform(get("/api/v1/users/me").cookie(rotated).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(cookie().doesNotExist("XSRF-TOKEN"));
+        mvc.perform(post(LOGIN).cookie(rotated).header("X-XSRF-TOKEN", rotated.getValue())
+                        .contentType("application/json").content(login(email, PASSWORD)))
+                .andExpect(status().isOk()).andExpect(cookie().exists("XSRF-TOKEN"));
+    }
+
+    @Test
+    void anonymousSpringLogoutIsNotAPublicRedirect() throws Exception {
+        send("/logout", "{}").andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(header().doesNotExist("Location"));
+    }
+
+    @Test
     void invalidCredentialsAreIndistinguishableAndNeverStartASession() throws Exception {
         var email = "disabled@example.org";
         var profile = users.createCustomer(email, PASSWORD, "An", "012345678", null);

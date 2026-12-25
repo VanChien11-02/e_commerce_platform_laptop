@@ -14,6 +14,7 @@ import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
@@ -32,11 +33,14 @@ public class SecurityConfig {
         var entry = new ApiAuthenticationEntryPoint(json);
         var denied = new ApiAccessDeniedHandler(json);
         return http
+            .logout(logout -> logout.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(e -> e.authenticationEntryPoint(entry).accessDeniedHandler(denied))
             .oauth2ResourceServer(server -> server.authenticationEntryPoint(entry).accessDeniedHandler(denied)
                     .jwt(jwt -> jwt.jwtAuthenticationConverter(new SessionAuthenticationConverter(sessions))))
             .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(new SpaCsrfHandler())
+                    // Stateless bearer checks keep the SPA cookie. AuthController rotates it on login/register.
+                    .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
                     .withObjectPostProcessor(new ObjectPostProcessor<CsrfFilter>() {
                         @Override
                         public <O extends CsrfFilter> O postProcess(O filter) {

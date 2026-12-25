@@ -40,6 +40,12 @@ public abstract class IntegrationDatabase {
 
     @DynamicPropertySource
     static void repositoryDatabase(DynamicPropertyRegistry registry) {
+        // Keep every integration profile on an ephemeral test key, including dev,demo.
+        registry.add("app.jwt.private-key-path", () -> "");
+        registry.add("app.jwt.public-key-path", () -> "");
+        registry.add("app.jwt.issuer", () -> "laptop-store");
+        registry.add("app.jwt.audience", () -> "laptop-store-api");
+
         String schema = schema("repository");
         String url = URL + "?currentSchema=" + schema;
         registry.add("spring.datasource.url", () -> url);
