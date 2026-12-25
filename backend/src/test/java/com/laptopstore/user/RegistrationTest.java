@@ -38,7 +38,7 @@ class RegistrationTest {
 
     private final UserRepository users = mock(UserRepository.class);
     private final UserAccountService accounts = new UserAccountService(
-            users, new PasswordConfig().passwordEncoder(), VALIDATORS.getValidator());
+            users, new PasswordConfig().passwordEncoder(), VALIDATORS.getValidator(), java.time.Clock.systemUTC());
 
     @AfterAll
     static void closeValidators() {

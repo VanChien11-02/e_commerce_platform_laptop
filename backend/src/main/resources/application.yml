@@ -1,4 +1,7 @@
 spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   application:
     name: laptop-store
   datasource:
@@ -14,6 +17,12 @@ spring:
     clean-disabled: true
 server:
   port: ${SERVER_PORT:8080}
+app:
+  jwt:
+    issuer: ${JWT_ISSUER:laptop-store}
+    audience: ${JWT_AUDIENCE:laptop-store-api}
+    private-key-path: ${JWT_PRIVATE_KEY_PATH:}
+    public-key-path: ${JWT_PUBLIC_KEY_PATH:}
 springdoc:
   api-docs:
     enabled: ${API_DOCS_ENABLED:false}

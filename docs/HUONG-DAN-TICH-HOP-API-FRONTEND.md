@@ -82,13 +82,73 @@ Chỉnh lại đường dẫn REST và kiểu request/response ở nhánh `httpC
 
 ---
 
-## 4. Danh sách endpoint `/api/v1/*` đề xuất đang chờ trong `api.ts`
+## 4. Thử xác thực thật qua Vite sau Task 04
+
+Ba API đã sẵn sàng là `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (200) và `GET /api/v1/users/me` (200). Có thể thử từ một trang cùng origin qua proxy Vite. Giao diện và các module chưa tích hợp vẫn dùng mock. Chưa bật cờ API thật cho cả ứng dụng.
+
+### Chạy cục bộ và tạo dữ liệu thử
+
+Compose mặc định dùng profile `dev`, tự sinh cặp khóa RS256 trong bộ nhớ và không tạo tài khoản. Khi chạy backend trực tiếp, đặt các biến trong [backend/.env.example](../backend/.env.example) vào môi trường tiến trình. Spring Boot không tự nạp tệp `.env`. Sau mỗi lần khởi động với khóa tạm, cần đăng nhập lại.
+
+Để dùng bộ dữ liệu thử, đặt `SPRING_PROFILES_ACTIVE=dev,demo` cùng ba biến mật khẩu sau trong môi trường của terminal trước khi chạy `docker compose up -d --build`. Chọn ba giá trị ngẫu nhiên khác nhau, mỗi giá trị từ 12 ký tự đến 72 byte UTF-8. Không ghi mật khẩu, khóa hay token vào Git, log hoặc ảnh chụp.
+
+| Email | Vai trò | Biến môi trường |
+|---|---|---|
+| customer-a@example.test | CUSTOMER | `DEMO_CUSTOMER_A_PASSWORD` |
+| customer-b@example.test | CUSTOMER | `DEMO_CUSTOMER_B_PASSWORD` |
+| admin@example.test | ADMIN | `DEMO_ADMIN_PASSWORD` |
+
+Initializer chỉ thêm email chưa tồn tại. Chạy lại không đổi mật khẩu, quyền hoặc trạng thái của tài khoản cũ. Tắt profile không xóa dữ liệu đã tạo. Dùng database cục bộ riêng. Triển khai thực tế phải dùng profile triển khai riêng, tuyệt đối không bật `dev`, `demo`, `it` hoặc `test`. Cấu hình `JWT_PRIVATE_KEY_PATH` (PKCS#8 PEM), `JWT_PUBLIC_KEY_PATH` (X.509 PEM) trỏ tới cùng cặp RSA từ 2048 bit trên máy chạy backend. Đặt `JWT_ISSUER` và `JWT_AUDIENCE` riêng theo môi trường.
+
+### Đăng nhập và lấy hồ sơ
+
+Ví dụ TypeScript dưới đây chỉ giữ token trong bộ nhớ hàm. Gọi `GET /api/v1/health` để trình duyệt nhận cookie `XSRF-TOKEN`. Mọi yêu cầu ghi, kể cả khi đã có Bearer, đều cần header `X-XSRF-TOKEN` lấy từ cookie mới nhất. Đăng nhập và đăng ký thành công sẽ thay cookie này. Không đính kèm Bearer cũ khi đăng nhập hoặc đăng ký.
+
+```ts
+async function loginAndReadProfile(email: string, password: string) {
+  const health = await fetch('/api/v1/health', { credentials: 'same-origin' })
+  if (!health.ok) throw new Error('Không khởi tạo được CSRF')
+  const csrf = document.cookie.split('; ').find(c => c.startsWith('XSRF-TOKEN='))?.split('=')[1]
+  if (!csrf) throw new Error('Thiếu cookie CSRF')
+  const login = await fetch('/api/v1/auth/login', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(csrf) },
+    body: JSON.stringify({ email, password })
+  })
+  if (!login.ok) throw await login.json()
+  const { accessToken } = await login.json()
+  const me = await fetch('/api/v1/users/me', {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  })
+  if (!me.ok) throw await me.json()
+  return me.json()
+}
+```
+
+Đăng ký gửi thêm `fullName`, `phone` (9–20 chữ số) và `address` tùy chọn. Không gửi `role`, `id`, `deletedAt` hay `confirmPassword`. Cả hai cách đều trả `{ accessToken, tokenType, expiresIn, user }`. `expiresIn` tính bằng giây, tối đa 900. Hồ sơ `user` có cùng cấu trúc như `GET /users/me`. Chưa có cookie refresh, API refresh hoặc logout trong Task 04. Khi tải lại trang hoặc token hết hạn, đăng nhập lại. Không lưu token thật trong Web Storage.
+
+| HTTP | Mã ví dụ | Xử lý |
+|---|---|---|
+| 400, 409 | `VALIDATION_ERROR`, `EMAIL_EXISTS` | Hiển thị lỗi trường hoặc báo email đã dùng. |
+| 401 | `INVALID_CREDENTIALS` | Báo đăng nhập thất bại, không phân biệt email chưa tồn tại với tài khoản đã ngừng. |
+| 401 | `UNAUTHENTICATED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `SESSION_REVOKED` | Xóa danh tính trong bộ nhớ, yêu cầu đăng nhập lại. |
+| 403 | `CSRF_INVALID` | Kiểm tra cookie và header, khởi tạo lại qua health trước thao tác tiếp theo. |
+| 403 | `ACCESS_DENIED` | Kiểm tra vai trò. CUSTOMER không vào admin, ADMIN không checkout. Không tự thử lại. |
+
+### Dùng danh tính đã xác thực ở backend
+
+Tiêm `com.laptopstore.common.identity.CurrentUserProvider` qua constructor. Trong request đã bảo vệ, gọi `var current = currentUserProvider.require()`. `current.userId()` trả `Long`, `current.role()` là chuỗi `CUSTOMER` hoặc `ADMIN`, `current.sessionId()` là `UUID`. Role lấy từ PostgreSQL khi xác thực từng yêu cầu.
+
+TV2–TV5 tự kiểm tra quyền sở hữu của từng tài nguyên. Ví dụ khi đọc đơn của tôi, lọc theo cả ID đơn và `current.userId()`. Không dùng ID người mua trong body hoặc query để quyết định quyền. Thử lại bằng khách B trên dữ liệu khách A sau khi có API nghiệp vụ. Các route phân quyền thử trong test không có trên server thật.
+
+## 5. Danh sách endpoint `/api/v1/*` đề xuất đang chờ trong `api.ts`
 
 Các đường dẫn dưới đây là bản nháp thống nhất ban đầu (nhóm có thể điều chỉnh khi chốt hợp đồng REST):
 
 | Module | Endpoint đề xuất |
 |---|---|
-| **TV1 (`auth`, `user`)** | `POST /auth/login`, `POST /auth/register`, `GET/PUT /users/me`, `PUT /users/me/password`, `GET /admin/users`, `PATCH /admin/users/:id/active` |
+| **TV1 (`auth`, `user`)** | Sau Task 04 còn `POST /auth/refresh`, `POST /auth/logout`, `PUT /users/me`, `PUT /users/me/password`, `GET /admin/users`, `GET/DELETE /admin/users/:id`, `POST /admin/users/:id/restore` |
 | **TV5 (`catalog`, `inventory`)** | `GET /products`, `GET /products/:slug`, `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
 | **TV2 (`cart`, `voucher`, `checkout`)** | `GET /cart`, `PATCH/DELETE /cart/items/:id`, `POST /vouchers/preview`, `POST/PUT /admin/vouchers`, `POST /checkout/orders` |
 | **TV3 (`order`, `review`)** | `POST /orders/:id/cancel`, `POST /admin/orders/:id/{confirm,ship,deliver,returning,returned}`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |
@@ -96,7 +156,7 @@ Các đường dẫn dưới đây là bản nháp thống nhất ban đầu (nh
 
 ---
 
-## 5. Checklist trước khi gửi Pull Request sửa frontend
+## 6. Checklist trước khi gửi Pull Request sửa frontend
 
 1. Kéo mới nhất từ nhánh nền (`git pull`) và chỉ sửa các file thuộc phạm vi module của mình.
 2. Chạy kiểm thử và build TypeScript sạch:

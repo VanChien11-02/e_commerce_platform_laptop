@@ -19,4 +19,11 @@ public interface AuthSessionRepository extends Repository<AuthSession, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from AuthSession s where s.id = :id")
     Optional<AuthSession> findByIdForUpdate(UUID id);
+
+    @Query(value = """
+            select u.role from auth_sessions s join users u on u.id = s.user_id
+            where s.id = :sid and s.user_id = :userId and s.revoked_at is null
+                and s.expires_at > :now and u.deleted_at is null
+            """, nativeQuery = true)
+    Optional<String> findActiveRole(UUID sid, Long userId, java.time.Instant now);
 }

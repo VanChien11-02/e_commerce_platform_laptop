@@ -2,6 +2,7 @@ package com.laptopstore.user.service;
 
 import com.laptopstore.common.exception.ValidationException;
 import com.laptopstore.user.api.UserAccountApi;
+import com.laptopstore.user.api.LoginAccount;
 import com.laptopstore.user.dto.response.UserProfile;
 import com.laptopstore.user.entity.User;
 import com.laptopstore.user.exception.EmailAlreadyExistsException;
@@ -13,7 +14,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import java.util.HashMap;
 import java.util.Map;
 import org.hibernate.exception.ConstraintViolationException;
@@ -28,11 +31,30 @@ public class UserAccountService implements UserAccountApi {
     private final UserRepository users;
     private final PasswordEncoder passwords;
     private final Validator validator;
+    private final Clock clock;
 
-    public UserAccountService(UserRepository users, PasswordEncoder passwords, Validator validator) {
+    public UserAccountService(UserRepository users, PasswordEncoder passwords, Validator validator, Clock clock) {
         this.users = users;
         this.passwords = passwords;
         this.validator = validator;
+        this.clock = clock;
+    }
+
+    @Override
+    public Optional<LoginAccount> findLogin(String email) {
+        return users.findLoginSnapshot(User.normalizeEmail(email));
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Optional<UserProfile> lockForLogin(Long id, String verifiedHash) {
+        return users.findByIdForUpdate(id).filter(User::canLogin)
+                .filter(user -> user.getPasswordHash().equals(verifiedHash)).map(UserMapper::toProfile);
+    }
+
+    @Override
+    public Optional<UserProfile> activeProfile(Long id) {
+        return users.findById(id).filter(User::canLogin).map(UserMapper::toProfile);
     }
 
     @Override
@@ -44,7 +66,7 @@ public class UserAccountService implements UserAccountApi {
         validate(details, password);
 
         var customer = User.customer(details.email(), passwords.encode(password), details.fullName(),
-                details.phone(), details.address(), Instant.now());
+                details.phone(), details.address(), clock.instant().truncatedTo(ChronoUnit.MICROS));
         try {
             return UserMapper.toProfile(users.saveAndFlush(customer));
         } catch (DataIntegrityViolationException failure) {

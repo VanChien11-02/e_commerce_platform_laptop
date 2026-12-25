@@ -1,27 +1,61 @@
 package com.laptopstore.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.laptopstore.auth.api.SessionValidationApi;
+import com.laptopstore.security.config.SpaCsrfHandler;
+import com.laptopstore.security.handler.ApiAccessDeniedHandler;
+import com.laptopstore.security.handler.ApiAuthenticationEntryPoint;
+import com.laptopstore.security.jwt.SessionAuthenticationConverter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 @Configuration
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
-        // TV1 bổ sung xác thực JWT và quyền đọc công khai cùng từng API.
+    CsrfTokenRepository csrfTokens() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    }
+
+    @Bean
+    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper json, SessionValidationApi sessions,
+                                    CsrfTokenRepository csrfTokens,
+                                    @Value("${springdoc.api-docs.enabled:false}") boolean docs) throws Exception {
+        var entry = new ApiAuthenticationEntryPoint(json);
+        var denied = new ApiAccessDeniedHandler(json);
         return http
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/api/v1/health", "/swagger-ui.html",
-                    "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
-                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().authenticated())
+            .exceptionHandling(e -> e.authenticationEntryPoint(entry).accessDeniedHandler(denied))
+            .oauth2ResourceServer(server -> server.authenticationEntryPoint(entry).accessDeniedHandler(denied)
+                    .jwt(jwt -> jwt.jwtAuthenticationConverter(new SessionAuthenticationConverter(sessions))))
+            .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(new SpaCsrfHandler())
+                    .withObjectPostProcessor(new ObjectPostProcessor<CsrfFilter>() {
+                        @Override
+                        public <O extends CsrfFilter> O postProcess(O filter) {
+                            // Resource Server normally exempts bearer requests. SPA writes always require CSRF.
+                            filter.setRequireCsrfProtectionMatcher(CsrfFilter.DEFAULT_CSRF_MATCHER);
+                            return filter;
+                        }
+                    }))
+            .authorizeHttpRequests(auth -> {
+                if (docs) auth.requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**",
+                        "/v3/api-docs", "/v3/api-docs/**").permitAll();
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
+                    .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                    .requestMatchers("/api/v1/cart/**", "/api/v1/vouchers/**", "/api/v1/checkout/**",
+                            "/api/v1/orders/**", "/api/v1/payments/**", "/api/v1/warranties/**",
+                            "/api/v1/reviews/**").hasRole("CUSTOMER")
+                    .anyRequest().authenticated();
+            })
             .build();
     }
 }

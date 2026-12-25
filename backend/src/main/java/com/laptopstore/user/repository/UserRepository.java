@@ -1,5 +1,6 @@
 package com.laptopstore.user.repository;
 
+import com.laptopstore.user.api.LoginAccount;
 import com.laptopstore.user.entity.User;
 import jakarta.persistence.LockModeType;
 import java.util.List;
@@ -17,6 +18,13 @@ public interface UserRepository extends Repository<User, Long> {
 
     @Query("select u from User u where lower(trim(u.email)) = lower(trim(:email))")
     Optional<User> findByEmail(String email);
+
+    // A projection keeps the initial read out of the persistence context before SELECT FOR UPDATE.
+    @Query("""
+            select new com.laptopstore.user.api.LoginAccount(u.id, u.passwordHash, u.deletedAt is null)
+            from User u where lower(trim(u.email)) = lower(trim(:email))
+            """)
+    Optional<LoginAccount> findLoginSnapshot(String email);
 
     @Query("""
             select u from User u

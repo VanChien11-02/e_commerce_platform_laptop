@@ -24,6 +24,10 @@ services:
       DB_USERNAME: laptop_store
       DB_PASSWORD: ${LAPTOP_DB_PASSWORD:-laptop_dev_only}
       API_DOCS_ENABLED: "true"
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DEMO_CUSTOMER_A_PASSWORD: ${DEMO_CUSTOMER_A_PASSWORD:-}
+      DEMO_CUSTOMER_B_PASSWORD: ${DEMO_CUSTOMER_B_PASSWORD:-}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy
