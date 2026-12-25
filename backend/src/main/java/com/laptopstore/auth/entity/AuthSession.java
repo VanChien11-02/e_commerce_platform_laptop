@@ -1,5 +1,6 @@
 package com.laptopstore.auth.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -50,8 +51,17 @@ public class AuthSession {
         return userId;
     }
 
+    @JsonIgnore
     public String getRefreshTokenHash() {
         return refreshTokenHash;
+    }
+
+    public void rotate(String nextHash) {
+        refreshTokenHash = nextHash;
+    }
+
+    public void revoke(Instant now) {
+        if (revokedAt == null) revokedAt = now;
     }
 
     public Instant getCreatedAt() {

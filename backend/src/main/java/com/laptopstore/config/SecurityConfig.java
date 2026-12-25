@@ -53,7 +53,8 @@ public class SecurityConfig {
                 if (docs) auth.requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**",
                         "/v3/api-docs", "/v3/api-docs/**").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll()
-                    .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register",
+                            "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                     .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                     .requestMatchers("/api/v1/cart/**", "/api/v1/vouchers/**", "/api/v1/checkout/**",
                             "/api/v1/orders/**", "/api/v1/payments/**", "/api/v1/warranties/**",

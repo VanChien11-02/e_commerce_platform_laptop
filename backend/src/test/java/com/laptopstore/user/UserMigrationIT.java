@@ -67,11 +67,12 @@ class UserMigrationIT extends IntegrationDatabase {
                 "full_name", "phone", "address", "role", "created_at", "deleted_at");
         assertThat(columns("auth_sessions")).containsExactlyInAnyOrder("id", "user_id",
                 "refresh_token_hash", "created_at", "expires_at", "revoked_at");
+        assertThat(columns("auth_refresh_history")).containsExactlyInAnyOrder("token_hash", "session_id");
         assertThat(db.queryForList("""
             select table_name from information_schema.columns
             where table_schema = current_schema() and column_name = 'active'
             """, String.class)).contains("products", "product_variants", "vouchers", "suppliers");
         assertThat(db.queryForList("select indexname from pg_indexes where schemaname = current_schema()",
-                String.class)).contains("users_email_ci", "auth_sessions_by_user");
+                String.class)).contains("users_email_ci", "auth_sessions_by_user", "auth_refresh_history_by_session");
     }
 }

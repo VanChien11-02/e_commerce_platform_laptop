@@ -82,13 +82,13 @@ Chỉnh lại đường dẫn REST và kiểu request/response ở nhánh `httpC
 
 ---
 
-## 4. Thử xác thực thật qua Vite sau Task 04
+## 4. Thử xác thực thật qua Vite sau Task 05
 
-Ba API đã sẵn sàng là `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (200) và `GET /api/v1/users/me` (200). Có thể thử từ một trang cùng origin qua proxy Vite. Giao diện và các module chưa tích hợp vẫn dùng mock. Chưa bật cờ API thật cho cả ứng dụng.
+Có thể thử `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (200), `POST /api/v1/auth/refresh` (200), `POST /api/v1/auth/logout` (204) và `GET /api/v1/users/me` (200) từ một trang cùng origin qua proxy Vite. Giao diện và các module chưa tích hợp vẫn dùng mock. React chưa tự refresh cho đến Task 08.
 
 ### Chạy cục bộ và tạo dữ liệu thử
 
-Compose mặc định dùng profile `dev`, tự sinh cặp khóa RS256 trong bộ nhớ và không tạo tài khoản. Khi chạy backend trực tiếp, đặt các biến trong [backend/.env.example](../backend/.env.example) vào môi trường tiến trình. Spring Boot không tự nạp tệp `.env`. Sau mỗi lần khởi động với khóa tạm, cần đăng nhập lại.
+Compose mặc định dùng profile `dev`, tự sinh cặp khóa RS256 trong bộ nhớ và không tạo tài khoản. Khi chạy backend trực tiếp, đặt các biến trong [backend/.env.example](../backend/.env.example) vào môi trường tiến trình. Spring Boot không tự nạp tệp `.env`. Sau khi khởi động lại với khóa tạm, JWT cũ mất hiệu lực. Nếu cookie và phiên còn hạn, có thể gọi refresh để nhận JWT mới.
 
 Để dùng bộ dữ liệu thử, đặt `SPRING_PROFILES_ACTIVE=dev,demo` cùng ba biến mật khẩu sau trong môi trường của terminal trước khi chạy `docker compose up -d --build`. Chọn ba giá trị ngẫu nhiên khác nhau, mỗi giá trị từ 12 ký tự đến 72 byte UTF-8. Không ghi mật khẩu, khóa hay token vào Git, log hoặc ảnh chụp.
 
@@ -102,7 +102,7 @@ Initializer chỉ thêm email chưa tồn tại. Chạy lại không đổi mậ
 
 ### Đăng nhập và lấy hồ sơ
 
-Ví dụ TypeScript dưới đây chỉ giữ token trong bộ nhớ hàm. Gọi `GET /api/v1/health` để trình duyệt nhận cookie `XSRF-TOKEN`. Mọi yêu cầu ghi, kể cả khi đã có Bearer, đều cần header `X-XSRF-TOKEN` lấy từ cookie mới nhất. Đăng nhập và đăng ký thành công sẽ thay cookie này. Không đính kèm Bearer cũ khi đăng nhập hoặc đăng ký.
+Ví dụ TypeScript dưới đây chỉ giữ token trong bộ nhớ hàm. Gọi `GET /api/v1/health` để trình duyệt nhận cookie `XSRF-TOKEN`. Mọi yêu cầu ghi, kể cả khi đã có Bearer, đều cần header `X-XSRF-TOKEN` lấy từ cookie mới nhất. Đăng nhập, đăng ký và đăng xuất thành công sẽ thay cookie này. Refresh giữ nguyên CSRF. Bỏ header `Authorization` trên cả bốn POST auth để JWT cũ không chặn yêu cầu.
 
 ```ts
 async function loginAndReadProfile(email: string, password: string) {
@@ -126,13 +126,39 @@ async function loginAndReadProfile(email: string, password: string) {
 }
 ```
 
-Đăng ký gửi thêm `fullName`, `phone` (9–20 chữ số) và `address` tùy chọn. Không gửi `role`, `id`, `deletedAt` hay `confirmPassword`. Cả hai cách đều trả `{ accessToken, tokenType, expiresIn, user }`. `expiresIn` tính bằng giây, tối đa 900. Hồ sơ `user` có cùng cấu trúc như `GET /users/me`. Chưa có cookie refresh, API refresh hoặc logout trong Task 04. Khi tải lại trang hoặc token hết hạn, đăng nhập lại. Không lưu token thật trong Web Storage.
+Đăng ký gửi thêm `fullName`, `phone` (9–20 chữ số) và `address` tùy chọn. Không gửi `role`, `id`, `deletedAt` hay `confirmPassword`. Đăng ký, đăng nhập và refresh trả `{ accessToken, tokenType, expiresIn, user }` với `Cache-Control: no-store`. `expiresIn` tính bằng giây, tối đa 900 và giới hạn bởi hạn phiên. Hồ sơ `user` có cùng cấu trúc như `GET /users/me`. Chỉ giữ access token trong bộ nhớ. Không lưu token thật trong Web Storage.
+
+### Đổi token và đăng xuất phiên hiện tại
+
+Trình duyệt tự quản lý cookie `REFRESH_TOKEN` với `HttpOnly`, `Path=/api/v1/auth`, `SameSite=Strict` cho triển khai cùng site. `Max-Age` là số giây còn lại của phiên 7 ngày tính từ lúc đăng ký hoặc đăng nhập. Backend bật `Secure` khi nhận diện HTTPS qua `request.isSecure()`. HTTP chỉ dùng để thử cục bộ. Với TLS kết thúc tại proxy, cần cấu hình backend nhận đúng giao thức từ proxy tin cậy, loại bỏ header chuyển tiếp do client tự đặt và kiểm tra `Secure` trên trình duyệt.
+
+Sau khi đã lấy CSRF, gửi POST không body ngay cả khi access token hết hạn. Không in phản hồi chứa token ra console.
+
+```ts
+async function updateSession(action: 'refresh' | 'logout') {
+  const csrf = document.cookie.split('; ').find(c => c.startsWith('XSRF-TOKEN='))?.split('=')[1]
+  if (!csrf) throw new Error('Thiếu cookie CSRF')
+  const response = await fetch('/api/v1/auth/' + action, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrf) }
+  })
+  if (!response.ok) throw await response.json()
+  if (response.status === 204) return
+  return response.json()
+}
+```
+
+Refresh thay cookie và JWT, giữ nguyên `sid` và hạn phiên. Dùng lại token đã đổi khiến server thu hồi phiên đó. Logout thu hồi phiên của cookie hiện tại và xóa cookie cùng tên, cùng path. Gọi lại vẫn nhận 204. Để kiểm thử hai phiên của cùng tài khoản, dùng hai hồ sơ trình duyệt riêng. Đăng xuất ở hồ sơ thứ nhất rồi thử gọi `me` bằng JWT còn hạn ở cả hai. Hồ sơ thứ nhất phải nhận 401, hồ sơ thứ hai vẫn nhận 200.
+
+Các tab cùng origin dùng chung cookie. Hai lần refresh song song có thể buộc đăng nhập lại dù một lần nhận 200. Task 08 cần dùng chung một promise trong tab và điều phối giữa các tab. Chỉ tự refresh khi khởi tạo phiên hoặc gặp `TOKEN_EXPIRED`. Thử lại yêu cầu tối đa một lần sau lỗi xác thực trước controller. Không tự gửi lại thao tác ghi sau timeout hoặc lỗi mạng, không refresh khi gặp 403. Khi đăng xuất hoặc đổi tài khoản, xóa cache riêng tư và bỏ qua kết quả refresh cũ về trễ.
 
 | HTTP | Mã ví dụ | Xử lý |
 |---|---|---|
 | 400, 409 | `VALIDATION_ERROR`, `EMAIL_EXISTS` | Hiển thị lỗi trường hoặc báo email đã dùng. |
 | 401 | `INVALID_CREDENTIALS` | Báo đăng nhập thất bại, không phân biệt email chưa tồn tại với tài khoản đã ngừng. |
-| 401 | `UNAUTHENTICATED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `SESSION_REVOKED` | Xóa danh tính trong bộ nhớ, yêu cầu đăng nhập lại. |
+| 401 | `TOKEN_EXPIRED` | Refresh một lần nếu còn phiên. |
+| 401 | `UNAUTHENTICATED`, `INVALID_TOKEN`, `SESSION_REVOKED`, `INVALID_REFRESH_TOKEN` | Xóa danh tính trong bộ nhớ, yêu cầu đăng nhập lại. |
 | 403 | `CSRF_INVALID` | Kiểm tra cookie và header, khởi tạo lại qua health trước thao tác tiếp theo. |
 | 403 | `ACCESS_DENIED` | Kiểm tra vai trò. CUSTOMER không vào admin, ADMIN không checkout. Không tự thử lại. |
 
@@ -148,7 +174,7 @@ Các đường dẫn dưới đây là bản nháp thống nhất ban đầu (nh
 
 | Module | Endpoint đề xuất |
 |---|---|
-| **TV1 (`auth`, `user`)** | Sau Task 04 còn `POST /auth/refresh`, `POST /auth/logout`, `PUT /users/me`, `PUT /users/me/password`, `GET /admin/users`, `GET/DELETE /admin/users/:id`, `POST /admin/users/:id/restore` |
+| **TV1 (`auth`, `user`)** | Sau Task 05 còn `PUT /users/me`, `PUT /users/me/password`, `GET /admin/users`, `GET/DELETE /admin/users/:id`, `POST /admin/users/:id/restore` |
 | **TV5 (`catalog`, `inventory`)** | `GET /products`, `GET /products/:slug`, `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
 | **TV2 (`cart`, `voucher`, `checkout`)** | `GET /cart`, `PATCH/DELETE /cart/items/:id`, `POST /vouchers/preview`, `POST/PUT /admin/vouchers`, `POST /checkout/orders` |
 | **TV3 (`order`, `review`)** | `POST /orders/:id/cancel`, `POST /admin/orders/:id/{confirm,ship,deliver,returning,returned}`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |

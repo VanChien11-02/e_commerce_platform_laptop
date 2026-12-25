@@ -53,6 +53,12 @@ public class UserAccountService implements UserAccountApi {
     }
 
     @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Optional<UserProfile> lockForSession(Long id) {
+        return users.findByIdForUpdate(id).filter(User::canLogin).map(UserMapper::toProfile);
+    }
+
+    @Override
     public Optional<UserProfile> activeProfile(Long id) {
         return users.findById(id).filter(User::canLogin).map(UserMapper::toProfile);
     }

@@ -10,5 +10,7 @@ public interface UserAccountApi {
 
     Optional<UserProfile> lockForLogin(Long id, String verifiedHash);
 
+    Optional<UserProfile> lockForSession(Long id);
+
     Optional<UserProfile> activeProfile(Long id);
 }
