@@ -2,12 +2,12 @@ package com.laptopstore.user;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.laptopstore.IntegrationDatabase;
-import com.laptopstore.common.exception.GlobalExceptionHandler;
 import com.laptopstore.config.PasswordConfig;
 import com.laptopstore.user.api.UserAccountApi;
 import com.laptopstore.user.dto.response.UserProfile;
 import com.laptopstore.user.entity.UserRole;
 import com.laptopstore.user.exception.EmailAlreadyExistsException;
+import com.laptopstore.user.exception.UserExceptionHandler;
 import com.laptopstore.user.repository.UserRepository;
 import com.laptopstore.user.service.UserAccountService;
 import java.util.concurrent.CyclicBarrier;
@@ -100,7 +100,7 @@ class RegistrationIT extends IntegrationDatabase {
                 return "CREATED";
             });
         } catch (EmailAlreadyExistsException failure) {
-            var response = new GlobalExceptionHandler().emailExists(failure);
+            var response = new UserExceptionHandler().emailExists(failure);
             assertThat(response.getStatusCode().value()).isEqualTo(409);
             assertThat(response.getBody().status()).isEqualTo(409);
             return response.getBody().code();

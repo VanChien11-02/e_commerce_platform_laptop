@@ -7,6 +7,8 @@ import com.laptopstore.common.exception.ValidationException;
 import com.laptopstore.config.PasswordConfig;
 import com.laptopstore.user.entity.User;
 import com.laptopstore.user.entity.UserRole;
+import com.laptopstore.user.exception.EmailAlreadyExistsException;
+import com.laptopstore.user.exception.UserExceptionHandler;
 import com.laptopstore.user.repository.UserRepository;
 import com.laptopstore.user.service.UserAccountService;
 import jakarta.validation.Validation;
@@ -19,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -68,6 +71,26 @@ class RegistrationTest {
         assertThat(body.message()).isNotBlank();
         assertThat(body.fieldErrors()).containsOnlyKeys("email", "password", "fullName", "phone");
         assertThat(body.toString()).doesNotContain("short", "bad-email");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   "})
+    void blankEmailAndPhoneHaveOnlyRequiredFieldMessages(String blank) {
+        var error = catchThrowableOfType(ValidationException.class,
+                () -> accounts.createCustomer(blank, PASSWORD, "An", blank, null));
+        assertThat(error.fieldErrors()).containsOnlyKeys("email", "phone")
+                .containsEntry("email", "Cần nhập email.")
+                .containsEntry("phone", "Cần nhập số điện thoại.");
+    }
+
+    @Test
+    void commonAdviceLeavesEmailConflictsToUserModule() {
+        var common = new ExceptionHandlerMethodResolver(GlobalExceptionHandler.class);
+        var user = new ExceptionHandlerMethodResolver(UserExceptionHandler.class);
+        var conflict = new EmailAlreadyExistsException();
+        assertThat(common.resolveMethod(conflict)).isNull();
+        assertThat(user.resolveMethod(conflict)).isNotNull();
     }
 
     @ParameterizedTest

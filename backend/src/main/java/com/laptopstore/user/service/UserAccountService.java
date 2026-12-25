@@ -10,6 +10,7 @@ import com.laptopstore.user.repository.UserRepository;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -20,6 +21,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Service
 public class UserAccountService implements UserAccountApi {
@@ -36,8 +38,9 @@ public class UserAccountService implements UserAccountApi {
     @Override
     @Transactional
     public UserProfile createCustomer(String email, String password, String fullName, String phone, String address) {
-        var details = new CustomerDetails(email == null ? null : User.normalizeEmail(email),
-                fullName == null ? null : fullName.strip(), phone, address == null ? null : address.strip());
+        var details = new CustomerDetails(StringUtils.hasText(email) ? User.normalizeEmail(email) : null,
+                fullName == null ? null : fullName.strip(), StringUtils.hasText(phone) ? phone : null,
+                address == null ? null : address.strip());
         validate(details, password);
 
         var customer = User.customer(details.email(), passwords.encode(password), details.fullName(),
@@ -69,9 +72,9 @@ public class UserAccountService implements UserAccountApi {
     }
 
     private record CustomerDetails(
-            @NotBlank(message = "Cần nhập email.") @Email(message = "Email không hợp lệ.") String email,
+            @NotNull(message = "Cần nhập email.") @Email(message = "Email không hợp lệ.") String email,
             @NotBlank(message = "Cần nhập họ tên.") String fullName,
-            @NotBlank(message = "Cần nhập số điện thoại.")
+            @NotNull(message = "Cần nhập số điện thoại.")
             @Pattern(regexp = "[0-9]{9,20}", message = "Số điện thoại cần có 9–20 chữ số.") String phone,
             String address) {
     }
