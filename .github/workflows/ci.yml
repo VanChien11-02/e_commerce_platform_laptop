@@ -35,6 +35,22 @@ jobs:
       - name: Build images, test Spring Boot and start services
         run: docker compose up -d --build --wait --wait-timeout 300
 
+      - name: Verify integration database guard and run PostgreSQL tests
+        run: |
+          docker compose exec -T db createdb -U laptop_store laptop_store_test
+          docker compose exec -T backend sh -ec '
+            unset TEST_DB_URL TEST_DB_USERNAME TEST_DB_PASSWORD
+            if mvn -B -ntp -Pintegration -Dit.test=UserMigrationIT verify > /tmp/missing-db.log 2>&1; then
+              echo "Integration tests must reject missing TEST_DB_URL"
+              exit 1
+            fi
+            grep -q "TEST_DB_URL is required" /tmp/missing-db.log
+            export TEST_DB_URL=jdbc:postgresql://db:5432/laptop_store_test
+            export TEST_DB_USERNAME=laptop_store
+            export TEST_DB_PASSWORD="$DB_PASSWORD"
+            mvn -B -ntp -Pintegration verify
+          '
+
       - name: Test React
         run: docker compose exec -T frontend npm test
 
