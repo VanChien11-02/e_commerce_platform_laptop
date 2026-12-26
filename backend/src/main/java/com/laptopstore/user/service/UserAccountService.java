@@ -12,6 +12,7 @@ import com.laptopstore.user.repository.UserRepository;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -55,6 +56,7 @@ public class UserAccountService implements UserAccountApi {
 
     @Override
     public Optional<LoginAccount> findLogin(String email) {
+        if (email.indexOf('\0') >= 0) return Optional.empty();
         return users.findLoginSnapshot(User.normalizeEmail(email));
     }
 
@@ -102,6 +104,7 @@ public class UserAccountService implements UserAccountApi {
     }
 
     private record CustomerEmail(
+            @Pattern(regexp = "[^\\x00]*", message = "Email không hợp lệ.")
             @NotNull(message = "Cần nhập email.") @Email(message = "Email không hợp lệ.") String email) {
     }
 }

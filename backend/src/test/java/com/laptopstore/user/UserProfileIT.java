@@ -5,15 +5,51 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class UserProfileIT extends SessionHttpTestSupport {
+    @ParameterizedTest
+    @ValueSource(strings = {"email", "fullName", "phone", "address"})
+    void rejectsNulWithoutCreatingAnAccountOrPartiallyEditingTheProfile(String field) throws Exception {
+        var login = signIn(true);
+        var csrf = login.getCookie(CSRF);
+        var input = new HashMap<>(Map.of("email", UUID.randomUUID() + "@example.org", "fullName", "An",
+                "phone", "098765432", "address", "Huế", "password", password));
+        input.put(field, "a\0" + input.get(field));
+        var before = db.queryForObject("select count(*) from users", Long.class);
+        mvc.perform(post("/api/v1/auth/register")
+                        .cookie(csrf).header(HEADER, csrf.getValue()).contentType("application/json")
+                        .content(json.writeValueAsBytes(input)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors." + field).exists());
+        assertThat(db.queryForObject("select count(*) from users", Long.class)).isEqualTo(before);
+        if (!field.equals("email")) {
+            input.remove("password");
+            input.remove("email");
+            mvc.perform(update(ME, login, input)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors." + field).exists());
+            assertThat(body(me(login).andReturn().getResponse())).isEqualTo(body(login).get("user"));
+        }
+    }
+
+    @Test
+    void databaseErrorRetainsConstraintNameButOmitsEmailFromLoggedMessage() throws Exception {
+        signIn(true);
+        var failure = catchThrowableOfType(DuplicateKeyException.class, () -> db.update(
+                "insert into users(email, password_hash, full_name) values (?, 'fixture', 'An')", email));
+        var message = failure.getMostSpecificCause().getMessage();
+        assertThat(message).contains("users_email_ci");
+        assertThat(message.contains(email)).isFalse();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"CUSTOMER", "ADMIN"})
     void editsOnlyTheCurrentProfileAndCanClearTheAddress(String role) throws Exception {

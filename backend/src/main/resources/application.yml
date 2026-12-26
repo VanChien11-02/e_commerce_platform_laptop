@@ -5,6 +5,10 @@ spring:
   application:
     name: laptop-store
   datasource:
+    hikari:
+      data-source-properties:
+        # Giữ mã lỗi và tên ràng buộc, không kèm dữ liệu hàng trong thông báo JDBC.
+        logServerErrorDetail: false
     url: ${DB_URL:jdbc:postgresql://localhost:5432/laptop_store}
     username: ${DB_USERNAME:laptop_store}
     password: ${DB_PASSWORD:}

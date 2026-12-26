@@ -72,6 +72,25 @@ class PasswordResetIT extends SessionHttpTestSupport {
     }
 
     @Test
+    void rejectsNulEmailBeforeLoginAndPublicRecoveryQueries() throws Exception {
+        var malformed = "name\0@example.org";
+        mvc.perform(write("/api/v1/auth/login", login.getCookie(CSRF)).contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("email", malformed, "password", password))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        send(malformed).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        assertThat(count()).isZero();
+        me(login).andExpect(status().isOk());
+    }
+
+    @Test
+    void invalidVerificationEmailDoesNotSpendAnAttemptOrThrowDatabaseError() throws Exception {
+        var code = issue();
+        mvc.perform(request(VERIFY, Map.of("email", "name\0@example.org", "otp", code)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_OR_EXPIRED_OTP"));
+        verifyOtp(code).andExpect(status().isNoContent());
+    }
+
+    @Test
     void publicPostsRequireCsrfAndIgnoreStaleBearer() throws Exception {
         for (var path : List.of(SEND, VERIFY, RESET)) {
             mvc.perform(post(path).contentType("application/json").content("{}"))

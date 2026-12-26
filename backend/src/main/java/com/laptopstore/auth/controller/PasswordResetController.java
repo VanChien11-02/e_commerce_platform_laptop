@@ -22,6 +22,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import java.time.Clock;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -53,7 +54,8 @@ public class PasswordResetController {
         this.clock = clock;
     }
 
-    public record ForgotPasswordRequest(@NotBlank @Email @JsonDeserialize(using = StrictStringDeserializer.class)
+    public record ForgotPasswordRequest(@NotBlank @Email @Pattern(regexp = "[^\\x00]*")
+                                        @JsonDeserialize(using = StrictStringDeserializer.class)
                                         String email) {
         public ForgotPasswordRequest {
             if (email != null) email = email.strip();
