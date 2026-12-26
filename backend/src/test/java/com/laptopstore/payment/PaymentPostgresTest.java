@@ -1,5 +1,9 @@
 package com.laptopstore.payment;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.laptopstore.common.ApiError;
@@ -37,6 +41,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -411,6 +416,13 @@ class PaymentPostgresTest {
         long txId = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "RACE08" + shortSuffix(), SUBTOTAL, holdUntil, f.transferCode());
         paymentClock.set(holdUntil);
 
+        Logger paymentServiceLogger = (Logger) LoggerFactory.getLogger(PaymentService.class);
+        ListAppender<ILoggingEvent> logAppender = new ListAppender<>();
+        logAppender.start();
+        paymentServiceLogger.addAppender(logAppender);
+
+        VerifyQrOrderResponse verifyResponse;
+        ExpireOverdueResponse expireResponse;
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -429,8 +441,8 @@ class PaymentPostgresTest {
             assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
             start.countDown();
 
-            VerifyQrOrderResponse verifyResponse = verifyFuture.get(15, TimeUnit.SECONDS);
-            ExpireOverdueResponse expireResponse = expireFuture.get(15, TimeUnit.SECONDS);
+            verifyResponse = verifyFuture.get(15, TimeUnit.SECONDS);
+            expireResponse = expireFuture.get(15, TimeUnit.SECONDS);
 
             assertThat(verifyResponse.outcome())
                 .isIn(VerifyQrOutcome.EXPIRED_LATE_PAYMENT, VerifyQrOutcome.CANCELLED_LATE_PAYMENT);
@@ -438,7 +450,14 @@ class PaymentPostgresTest {
         } finally {
             executor.shutdownNow();
             executor.awaitTermination(5, TimeUnit.SECONDS);
+            paymentServiceLogger.detachAppender(logAppender);
+            logAppender.stop();
         }
+
+        List<ILoggingEvent> warnOrErrorLogs = logAppender.list.stream()
+            .filter(event -> event.getLevel().isGreaterOrEqual(Level.WARN))
+            .toList();
+        assertThat(warnOrErrorLogs).isEmpty();
 
         Map<String, Object> orderRow = jdbcTemplate.queryForMap(
             "SELECT status, payment_status FROM orders WHERE id = ?",
@@ -461,14 +480,32 @@ class PaymentPostgresTest {
             f.orderId()
         );
         assertThat(cancelledHistoryCount).isEqualTo(1);
+
+        Map<String, Object> cancelledHistory = jdbcTemplate.queryForMap(
+            "SELECT actor_id FROM order_status_history WHERE order_id = ? AND status = 'CANCELLED'",
+            f.orderId()
+        );
+        Long historyActorId = cancelledHistory.get("actor_id") == null
+            ? null
+            : ((Number) cancelledHistory.get("actor_id")).longValue();
+
+        if (verifyResponse.outcome() == VerifyQrOutcome.EXPIRED_LATE_PAYMENT) {
+            assertThat(historyActorId).isEqualTo(f.adminId());
+            assertThat(expireResponse.expiredOrderIds()).doesNotContain(f.orderId());
+        } else {
+            assertThat(verifyResponse.outcome()).isEqualTo(VerifyQrOutcome.CANCELLED_LATE_PAYMENT);
+            assertThat(historyActorId).isNull();
+            assertThat(expireResponse.expiredOrderIds()).contains(f.orderId());
+        }
     }
 
     @Test
     void ca09_concurrentVerifyTwoOrdersWithSameBankTx_allowsOnlyOneWinner_andBlocksDuplicateBankRef() throws Exception {
         Fixture f = createFixture(tomorrowAtVn(8, 0), SUBTOTAL);
+        long order2VariantId = createVariantWithStock(f.adminId(), SUBTOTAL);
         long order2Id = insertQrOrder(
             f.buyer2Id(),
-            f.variantId(),
+            order2VariantId,
             SUBTOTAL,
             tomorrowAtVn(8, 5),
             "DH09B" + shortSuffix(),
@@ -531,15 +568,27 @@ class PaymentPostgresTest {
 
         Map<String, Object> txRow = readBankTransaction(txId);
         assertThat(txRow.get("status")).isEqualTo("VERIFIED");
-        assertThat(((Number) txRow.get("order_id")).longValue()).isIn(f.orderId(), order2Id);
+        long txOrderId = ((Number) txRow.get("order_id")).longValue();
+        assertThat(txOrderId).isIn(f.orderId(), order2Id);
 
-        Integer confirmedOrders = jdbcTemplate.queryForObject(
-            "SELECT count(*) FROM orders WHERE id IN (?, ?) AND status = 'CONFIRMED' AND payment_status = 'PAID'",
-            Integer.class,
+        List<Long> confirmedOrderIds = jdbcTemplate.queryForList(
+            "SELECT id FROM orders WHERE id IN (?, ?) AND status = 'CONFIRMED' AND payment_status = 'PAID'",
+            Long.class,
             f.orderId(),
             order2Id
         );
-        assertThat(confirmedOrders).isEqualTo(1);
+        assertThat(confirmedOrderIds).containsExactly(txOrderId);
+
+        long winnerVariantId = txOrderId == f.orderId() ? f.variantId() : order2VariantId;
+        long loserVariantId = txOrderId == f.orderId() ? order2VariantId : f.variantId();
+        Map<String, Object> winnerInv = readSkuInventory(winnerVariantId);
+        assertThat(((Number) winnerInv.get("confirmed_qty")).longValue()).isEqualTo(1L);
+        assertThat(((Number) winnerInv.get("temporary_qty")).longValue()).isZero();
+        assertThat(((Number) winnerInv.get("available_qty")).longValue()).isZero();
+        Map<String, Object> loserInv = readSkuInventory(loserVariantId);
+        assertThat(((Number) loserInv.get("confirmed_qty")).longValue()).isZero();
+        assertThat(((Number) loserInv.get("temporary_qty")).longValue()).isEqualTo(1L);
+        assertThat(((Number) loserInv.get("available_qty")).longValue()).isZero();
     }
 
     @Test
@@ -1005,6 +1054,29 @@ class PaymentPostgresTest {
         long buyer1Id = insertUser(buyer1Email, "CUSTOMER");
         long buyer2Id = insertUser(buyer2Email, "CUSTOMER");
 
+        long variantId = createVariantWithStock(adminId, subtotal);
+
+        String orderCode = "DH" + s;
+        String transferCode = "LT" + s;
+        long orderId = insertQrOrder(
+            buyer1Id,
+            variantId,
+            subtotal,
+            createdAt,
+            orderCode,
+            transferCode,
+            "PENDING",
+            "UNPAID",
+            null,
+            null,
+            null
+        );
+
+        return new Fixture(adminId, adminEmail, buyer1Id, buyer1Email, buyer2Id, buyer2Email, variantId, orderId, orderCode, transferCode, createdAt);
+    }
+
+    private long createVariantWithStock(long adminId, long subtotal) {
+        String s = shortSuffix();
         long brandId = jdbcTemplate.queryForObject("INSERT INTO brands(name) VALUES (?) RETURNING id", Long.class, "Brand-" + s);
         createdBrandIds.add(brandId);
         long categoryId = jdbcTemplate.queryForObject("INSERT INTO categories(name) VALUES (?) RETURNING id", Long.class, "Cat-" + s);
@@ -1065,24 +1137,7 @@ class PaymentPostgresTest {
             "PN" + s,
             adminId
         );
-
-        String orderCode = "DH" + s;
-        String transferCode = "LT" + s;
-        long orderId = insertQrOrder(
-            buyer1Id,
-            variantId,
-            subtotal,
-            createdAt,
-            orderCode,
-            transferCode,
-            "PENDING",
-            "UNPAID",
-            null,
-            null,
-            null
-        );
-
-        return new Fixture(adminId, adminEmail, buyer1Id, buyer1Email, buyer2Id, buyer2Email, variantId, orderId, orderCode, transferCode, createdAt);
+        return variantId;
     }
 
     private long insertUser(String email, String role) {
