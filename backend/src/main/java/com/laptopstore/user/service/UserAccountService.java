@@ -1,12 +1,11 @@
 package com.laptopstore.user.service;
 
-import com.laptopstore.user.api.AccountAccessRevoked;
 import com.laptopstore.user.api.LoginAccount;
 import com.laptopstore.user.api.UserAccountApi;
 import com.laptopstore.user.dto.request.UpdateProfileRequest;
 import com.laptopstore.user.dto.response.UserProfile;
 import com.laptopstore.user.entity.User;
-import com.laptopstore.user.exception.EmailAlreadyExistsException;
+import com.laptopstore.user.exception.UserErrorCode;
 import com.laptopstore.user.mapper.UserMapper;
 import com.laptopstore.user.repository.UserRepository;
 import jakarta.validation.Validator;
@@ -43,15 +42,12 @@ public class UserAccountService implements UserAccountApi {
 
     @Override
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public boolean resetPassword(Long id, String newPassword) {
+    public void resetPassword(Long id, String newPassword) {
         var validation = new UserValidation();
         validation.checkNewPassword("newPassword", newPassword);
         validation.throwIfInvalid();
         var user = users.findByIdForUpdate(id).filter(User::canLogin).orElseThrow();
-        if (passwords.matches(newPassword, user.getPasswordHash())) return false;
-        user.changePasswordHash(passwords.encode(newPassword));
-        events.publishEvent(new AccountAccessRevoked(id));
-        return true;
+        PasswordChange.apply(user, newPassword, passwords, events);
     }
 
     @Override
@@ -97,7 +93,7 @@ public class UserAccountService implements UserAccountApi {
             if (failure.getCause() instanceof ConstraintViolationException violation
                     && "23505".equals(violation.getSQLState())
                     && "users_email_ci".equals(violation.getConstraintName())) {
-                throw new EmailAlreadyExistsException();
+                throw UserErrorCode.EMAIL_EXISTS.forField("email");
             }
             throw failure;
         }

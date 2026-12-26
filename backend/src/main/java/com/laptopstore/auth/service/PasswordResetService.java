@@ -28,7 +28,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 public class PasswordResetService {
-    public enum Result { INVALID, SAME_PASSWORD, SUCCESS }
+    public enum Result { INVALID, SUCCESS }
     public record Grant(UUID requestId, @JsonIgnore String token) {
         @Override
         public String toString() {
@@ -116,7 +116,7 @@ public class PasswordResetService {
         var row = requests.lock(owner);
         if (row == null || !hash.equals(row.tokenHash()) || !row.id().toString().equals(requestId)
                 || !row.hasGrant(clock.instant())) return Result.INVALID;
-        if (!users.resetPassword(owner, password)) return Result.SAME_PASSWORD;
+        users.resetPassword(owner, password);
         afterCommit(() -> {
             try {
                 mail.notifyChange(user.email());

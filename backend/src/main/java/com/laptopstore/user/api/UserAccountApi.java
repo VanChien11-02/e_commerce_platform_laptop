@@ -14,5 +14,5 @@ public interface UserAccountApi {
 
     Optional<UserProfile> activeProfile(Long id);
 
-    boolean resetPassword(Long id, String newPassword);
+    void resetPassword(Long id, String newPassword);
 }

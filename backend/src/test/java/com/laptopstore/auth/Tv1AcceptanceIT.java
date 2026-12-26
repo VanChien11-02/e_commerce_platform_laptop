@@ -82,9 +82,17 @@ class Tv1AcceptanceIT extends SessionHttpTestSupport {
     @Test
     void disabledMailReturnsServiceUnavailable() throws Exception {
         var csrf = mvc.perform(get("/api/v1/health")).andReturn().getResponse().getCookie(CSRF);
-        mvc.perform(write("/api/v1/auth/forgot-password", csrf).contentType("application/json")
-                        .content(json.writeValueAsBytes(Map.of("email", email))))
-                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("MAIL_SERVICE_UNAVAILABLE"));
+        var requests = Map.of("forgot-password", Map.of("email", email),
+                "verify-otp", Map.of("email", email, "otp", "123456"),
+                "reset-password", Map.of("newPassword", UUID.randomUUID().toString()));
+        for (var request : requests.entrySet()) {
+            mvc.perform(write("/api/v1/auth/" + request.getKey(), csrf).contentType("application/json")
+                            .content(json.writeValueAsBytes(request.getValue())))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.status").value(503))
+                    .andExpect(jsonPath("$.code").value("MAIL_SERVICE_UNAVAILABLE"))
+                    .andExpect(jsonPath("$.fieldErrors").isMap()).andExpect(jsonPath("$.fieldErrors").isEmpty());
+        }
     }
 
     @Test

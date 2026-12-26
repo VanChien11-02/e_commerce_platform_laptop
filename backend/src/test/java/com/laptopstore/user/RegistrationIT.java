@@ -2,12 +2,13 @@ package com.laptopstore.user;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.laptopstore.IntegrationDatabase;
+import com.laptopstore.common.exception.AppException;
+import com.laptopstore.common.exception.GlobalExceptionHandler;
 import com.laptopstore.config.PasswordConfig;
 import com.laptopstore.user.api.UserAccountApi;
 import com.laptopstore.user.dto.response.UserProfile;
 import com.laptopstore.user.entity.UserRole;
-import com.laptopstore.user.exception.EmailAlreadyExistsException;
-import com.laptopstore.user.exception.UserExceptionHandler;
+import com.laptopstore.user.exception.UserErrorCode;
 import com.laptopstore.user.repository.UserRepository;
 import com.laptopstore.user.service.UserAccountService;
 import java.util.concurrent.CyclicBarrier;
@@ -71,7 +72,8 @@ class RegistrationIT extends IntegrationDatabase {
                 values (' Disabled@example.org ', 'fixture', 'An', now())
                 """);
         assertThatThrownBy(() -> register("disabled@EXAMPLE.org"))
-                .isInstanceOf(EmailAlreadyExistsException.class);
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.errorCode()).isEqualTo(UserErrorCode.EMAIL_EXISTS));
     }
 
     @Test
@@ -98,10 +100,11 @@ class RegistrationIT extends IntegrationDatabase {
                 register(email);
                 return "CREATED";
             });
-        } catch (EmailAlreadyExistsException failure) {
-            var response = new UserExceptionHandler().emailExists(failure);
+        } catch (AppException failure) {
+            var response = new GlobalExceptionHandler().application(failure);
             assertThat(response.getStatusCode().value()).isEqualTo(409);
             assertThat(response.getBody().status()).isEqualTo(409);
+            assertThat(response.getBody().fieldErrors()).containsOnlyKeys("email");
             return response.getBody().code();
         }
     }

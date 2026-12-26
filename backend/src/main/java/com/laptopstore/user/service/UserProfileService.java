@@ -1,12 +1,11 @@
 package com.laptopstore.user.service;
 
 import com.laptopstore.common.identity.CurrentUser;
-import com.laptopstore.user.api.AccountAccessRevoked;
 import com.laptopstore.user.dto.request.ChangePasswordRequest;
 import com.laptopstore.user.dto.request.UpdateProfileRequest;
 import com.laptopstore.user.dto.response.UserProfile;
 import com.laptopstore.user.entity.User;
-import com.laptopstore.user.exception.WrongPasswordException;
+import com.laptopstore.user.exception.UserErrorCode;
 import com.laptopstore.user.mapper.UserMapper;
 import com.laptopstore.user.repository.UserRepository;
 import jakarta.validation.Validator;
@@ -51,10 +50,9 @@ public class UserProfileService {
 
         var user = lockActive(current);
         if (!passwords.matches(request.currentPassword(), user.getPasswordHash())) {
-            throw new WrongPasswordException();
+            throw UserErrorCode.WRONG_PASSWORD.forField("currentPassword");
         }
-        user.changePasswordHash(passwords.encode(request.newPassword()));
-        events.publishEvent(new AccountAccessRevoked(user.getId()));
+        PasswordChange.apply(user, request.newPassword(), passwords, events);
     }
 
     private User lockActive(CurrentUser current) {

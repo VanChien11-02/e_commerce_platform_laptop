@@ -2,10 +2,12 @@ package com.laptopstore.auth.controller;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.laptopstore.auth.exception.AuthErrorCode;
 import com.laptopstore.auth.service.PasswordResetService;
 import com.laptopstore.auth.service.RefreshCookieService;
 import com.laptopstore.auth.service.ResetIpLimiter;
 import com.laptopstore.common.exception.ApiError;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.common.exception.ValidationException;
 import com.laptopstore.common.mail.MailSettings;
 import com.laptopstore.user.dto.request.StrictStringDeserializer;
@@ -90,11 +92,11 @@ public class PasswordResetController {
     @ApiResponse(responseCode = "403", description = "CSRF không hợp lệ", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "429", description = "Quá nhiều yêu cầu", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "503", description = "Chưa bật gửi thư", content = @Content(schema = @Schema(implementation = ApiError.class)))
-    public ResponseEntity<?> forgot(@RequestBody ForgotPasswordRequest input, HttpServletRequest request) {
+    public ResponseEntity<ResetMessage> forgot(@RequestBody ForgotPasswordRequest input, HttpServletRequest request) {
         if (!validator.validate(input).isEmpty()) throw new ValidationException(Map.of("email", "Email không hợp lệ."));
-        if (!settings.enabled()) return unavailable();
+        requireMailEnabled();
         if (!limiter.allow(request.getRemoteAddr(), clock.instant())) {
-            return error(429, "TOO_MANY_REQUESTS", "Quá nhiều yêu cầu. Vui lòng thử lại sau.");
+            throw new AppException(AuthErrorCode.TOO_MANY_REQUESTS);
         }
         service.request(input.email());
         return ResponseEntity.accepted().body(new ResetMessage(
@@ -110,11 +112,11 @@ public class PasswordResetController {
     @ApiResponse(responseCode = "400", description = "Mã sai hoặc đã hết hạn", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "403", description = "CSRF không hợp lệ", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "503", description = "Chưa bật gửi thư", content = @Content(schema = @Schema(implementation = ApiError.class)))
-    public ResponseEntity<?> verify(@RequestBody VerifyOtpRequest input, HttpServletRequest request,
-                                    HttpServletResponse response) {
-        if (!settings.enabled()) return unavailable();
-        var grant = service.verify(input.email(), input.otp()).orElse(null);
-        if (grant == null) return error(400, "INVALID_OR_EXPIRED_OTP", "Mã OTP không đúng hoặc đã hết hạn.");
+    public ResponseEntity<Void> verify(@RequestBody VerifyOtpRequest input, HttpServletRequest request,
+                                       HttpServletResponse response) {
+        requireMailEnabled();
+        var grant = service.verify(input.email(), input.otp())
+                .orElseThrow(() -> new AppException(AuthErrorCode.INVALID_OR_EXPIRED_OTP));
         cookie(response, request.isSecure(), grant.token(), 300);
         return ResponseEntity.noContent().header(REQUEST, grant.requestId().toString()).build();
     }
@@ -128,20 +130,17 @@ public class PasswordResetController {
     @ApiResponse(responseCode = "400", description = "Mật khẩu hoặc yêu cầu không hợp lệ", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "403", description = "CSRF không hợp lệ", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "503", description = "Chưa bật gửi thư", content = @Content(schema = @Schema(implementation = ApiError.class)))
-    public ResponseEntity<?> reset(@RequestBody ResetPasswordRequest input, HttpServletRequest request,
-                                   HttpServletResponse response) {
-        if (!settings.enabled()) return unavailable();
+    public ResponseEntity<Void> reset(@RequestBody ResetPasswordRequest input, HttpServletRequest request,
+                                      HttpServletResponse response) {
+        requireMailEnabled();
         var token = WebUtils.getCookie(request, COOKIE);
         var result = service.reset(token == null ? null : token.getValue(), request.getHeader(REQUEST), input.newPassword());
-        return switch (result) {
-            case INVALID -> error(400, "INVALID_OR_EXPIRED_RESET_TOKEN", "Yêu cầu không hợp lệ hoặc đã hết hạn.");
-            case SAME_PASSWORD -> error(400, "PASSWORD_SAME_AS_CURRENT", "Mật khẩu mới phải khác mật khẩu hiện tại.");
-            case SUCCESS -> {
-                cookie(response, request.isSecure(), "", 0);
-                cookies.clearAndRotateCsrf(request, response);
-                yield ResponseEntity.noContent().build();
-            }
-        };
+        if (result != PasswordResetService.Result.SUCCESS) {
+            throw new AppException(AuthErrorCode.INVALID_OR_EXPIRED_RESET_TOKEN);
+        }
+        cookie(response, request.isSecure(), "", 0);
+        cookies.clearAndRotateCsrf(request, response);
+        return ResponseEntity.noContent().build();
     }
 
     private void cookie(HttpServletResponse response, boolean secure, String value, int age) {
@@ -154,11 +153,7 @@ public class PasswordResetController {
         response.addCookie(cookie);
     }
 
-    private ResponseEntity<ApiError> unavailable() {
-        return error(503, "MAIL_SERVICE_UNAVAILABLE", "Dịch vụ gửi email hiện chưa sẵn sàng.");
-    }
-
-    private ResponseEntity<ApiError> error(int status, String code, String message) {
-        return ResponseEntity.status(status).body(new ApiError(status, code, message, Map.of()));
+    private void requireMailEnabled() {
+        if (!settings.enabled()) throw new AppException(AuthErrorCode.MAIL_SERVICE_UNAVAILABLE);
     }
 }

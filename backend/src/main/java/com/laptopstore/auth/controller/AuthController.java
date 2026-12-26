@@ -3,11 +3,13 @@ package com.laptopstore.auth.controller;
 import com.laptopstore.auth.dto.request.LoginRequest;
 import com.laptopstore.auth.dto.request.RegisterRequest;
 import com.laptopstore.auth.dto.response.AuthResponse;
+import com.laptopstore.auth.exception.AuthErrorCode;
 import com.laptopstore.auth.service.AuthService;
 import com.laptopstore.auth.service.RefreshCookieService;
 import com.laptopstore.auth.service.SessionService;
 import com.laptopstore.auth.service.SessionService.IssuedSession;
 import com.laptopstore.common.exception.ApiError;
+import com.laptopstore.common.exception.AppException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -16,8 +18,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -89,14 +91,11 @@ public class AuthController {
             content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "403", description = "Thiếu quyền hoặc CSRF không hợp lệ",
             content = @Content(schema = @Schema(implementation = ApiError.class)))
-    public ResponseEntity<?> refresh(HttpServletRequest request, HttpServletResponse response) {
-        var issued = sessions.refresh(cookies.read(request));
-        if (issued.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
-                    new ApiError(401, "INVALID_REFRESH_TOKEN", "Phiên đăng nhập không hợp lệ.", Map.of()));
-        }
-        cookies.write(issued.get(), request, response);
-        return ResponseEntity.ok(issued.get().response());
+    public AuthResponse refresh(HttpServletRequest request, HttpServletResponse response) {
+        var issued = sessions.refresh(cookies.read(request))
+                .orElseThrow(() -> new AppException(AuthErrorCode.INVALID_REFRESH_TOKEN));
+        cookies.write(issued, request, response);
+        return issued.response();
     }
 
     @PostMapping("/logout")
@@ -114,8 +113,8 @@ public class AuthController {
     }
 
     @ExceptionHandler({BadCredentialsException.class, DisabledException.class})
-    @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    public ApiError invalidCredentials() {
-        return new ApiError(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng.", Map.of());
+    public ResponseEntity<ApiError> invalidCredentials() {
+        var code = AuthErrorCode.INVALID_CREDENTIALS;
+        return ResponseEntity.status(code.status()).contentType(MediaType.APPLICATION_JSON).body(ApiError.of(code));
     }
 }

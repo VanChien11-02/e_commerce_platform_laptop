@@ -17,7 +17,6 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import static com.laptopstore.user.ClosureFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -88,9 +87,10 @@ class AccountClosureConcurrencyIT extends AdminHttpTestSupport {
                     for each row when (new.user_id = %d and new.revoked_at is not null)
                     execute function block_closure()
                     """.formatted(customerId));
-            var error = catchThrowable(() -> closeAccount(customerId));
-            assertThat(error).isNotNull();
-            var cause = NestedExceptionUtils.getMostSpecificCause(error);
+            var result = closeAccount(customerId).andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.code").value("INTERNAL_ERROR")).andReturn();
+            assertThat(body(result.getResponse()).toString()).doesNotContain("rollback", "P0701");
+            var cause = NestedExceptionUtils.getMostSpecificCause(result.getResolvedException());
             assertThat(cause).isInstanceOf(SQLException.class);
             assertThat(((SQLException) cause).getSQLState()).isEqualTo("P0701");
         } finally {

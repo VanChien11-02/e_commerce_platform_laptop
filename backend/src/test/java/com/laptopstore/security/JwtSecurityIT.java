@@ -29,6 +29,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -110,17 +111,15 @@ class JwtSecurityIT extends IntegrationDatabase {
     void roleIsReadFromDatabaseOnEachRequestAndBearerCannotBypassCsrf() throws Exception {
         var token = sign(claims().claim("role", "ADMIN"));
         var cookie = mvc.perform(get("/api/v1/health")).andReturn().getResponse().getCookie("XSRF-TOKEN");
-        mvc.perform(get("/api/v1/admin/probe").header("Authorization", token))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
-        mvc.perform(post("/api/v1/checkout/probe").cookie(cookie).header("Authorization", token))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        forbidden(mvc.perform(get("/api/v1/admin/probe").header("Authorization", token)), "ACCESS_DENIED");
+        forbidden(mvc.perform(post("/api/v1/checkout/probe").cookie(cookie).header("Authorization", token)),
+                "CSRF_INVALID");
         mvc.perform(post("/api/v1/checkout/probe").cookie(cookie).header("X-XSRF-TOKEN", cookie.getValue())
                         .header("Authorization", token)).andExpect(status().isOk());
         db.update("update users set role = 'ADMIN' where id = ?", id);
         mvc.perform(get("/api/v1/admin/probe").header("Authorization", token)).andExpect(status().isOk());
-        mvc.perform(post("/api/v1/checkout/probe").cookie(cookie).header("X-XSRF-TOKEN", cookie.getValue())
-                        .header("Authorization", token))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        forbidden(mvc.perform(post("/api/v1/checkout/probe").cookie(cookie).header("X-XSRF-TOKEN", cookie.getValue())
+                        .header("Authorization", token)), "ACCESS_DENIED");
     }
 
     private JWTClaimsSet.Builder claims() {
@@ -140,15 +139,29 @@ class JwtSecurityIT extends IntegrationDatabase {
     }
 
     private void reject(String token, String code) throws Exception {
-        mvc.perform(get("/api/v1/users/me").header("Authorization", token))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(code));
+        unauthorized(mvc.perform(get("/api/v1/users/me").header("Authorization", token)), code);
+    }
+
+    private void unauthorized(ResultActions result, String code) throws Exception {
+        result.andExpect(status().isUnauthorized()).andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.status").value(401)).andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.message").value("Cần đăng nhập lại."))
+                .andExpect(jsonPath("$.fieldErrors").isMap()).andExpect(jsonPath("$.fieldErrors").isEmpty());
+    }
+
+    private void forbidden(ResultActions result, String code) throws Exception {
+        result.andExpect(status().isForbidden()).andExpect(header().doesNotExist("WWW-Authenticate"))
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.status").value(403)).andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.message").value("Yêu cầu bị từ chối."))
+                .andExpect(jsonPath("$.fieldErrors").isMap()).andExpect(jsonPath("$.fieldErrors").isEmpty());
     }
 
     @Test
     void missingTokenIsAnApiError() throws Exception {
         for (String path : new String[]{"/api/v1/users/me", "/api/v1/auth/login", "/api/v1/auth/register"}) {
-            mvc.perform(get(path)).andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+            unauthorized(mvc.perform(get(path)), "UNAUTHENTICATED");
         }
     }
 }

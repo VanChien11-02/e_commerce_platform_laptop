@@ -110,9 +110,13 @@ class PasswordResetIT extends SessionHttpTestSupport {
 
     @Test
     void ipQuotaIncludesUnknownAccountsAndIgnoresForwardedHeaders() throws Exception {
-        for (int i = 0; i <= 30; i++) {
-            send(UUID.randomUUID() + "@example.org").andExpect(status().is(i < 30 ? 202 : 429));
+        for (int i = 0; i < 30; i++) {
+            send(UUID.randomUUID() + "@example.org").andExpect(status().isAccepted());
         }
+        send(email).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"))
+                .andExpect(jsonPath("$.fieldErrors").isMap()).andExpect(jsonPath("$.fieldErrors").isEmpty());
         when(clock.instant()).thenReturn(START.plusSeconds(900));
         accepted(email);
     }
@@ -205,7 +209,9 @@ class PasswordResetIT extends SessionHttpTestSupport {
             reset(grant, bad).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         }
         reset(grant, password).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("PASSWORD_SAME_AS_CURRENT"));
+                .andExpect(jsonPath("$.code").value("PASSWORD_SAME_AS_CURRENT"))
+                .andExpect(jsonPath("$.fieldErrors.newPassword").isNotEmpty())
+                .andExpect(cookie().doesNotExist(TOKEN));
         reset(grant, next).andExpect(status().isNoContent());
     }
 
@@ -214,7 +220,12 @@ class PasswordResetIT extends SessionHttpTestSupport {
         var grant = verifyOtp(issue()).andExpect(status().isNoContent()).andReturn().getResponse();
         db.execute("alter table auth_sessions add constraint reject_revoke check (revoked_at is null) not valid");
         try {
-            assertThatThrownBy(() -> reset(grant, next)).hasRootCauseInstanceOf(java.sql.SQLException.class);
+            reset(grant, next).andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.status").value(500))
+                    .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                    .andExpect(jsonPath("$.message").value("Hệ thống đang gặp sự cố. Vui lòng thử lại sau."))
+                    .andExpect(jsonPath("$.fieldErrors").isMap()).andExpect(jsonPath("$.fieldErrors").isEmpty())
+                    .andExpect(cookie().doesNotExist(TOKEN));
         } finally {
             db.execute("alter table auth_sessions drop constraint reject_revoke");
         }

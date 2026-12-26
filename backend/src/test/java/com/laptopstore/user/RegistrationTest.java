@@ -2,13 +2,13 @@ package com.laptopstore.user;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.laptopstore.auth.dto.request.RegisterRequest;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.common.exception.GlobalExceptionHandler;
 import com.laptopstore.common.exception.ValidationException;
 import com.laptopstore.config.PasswordConfig;
 import com.laptopstore.user.entity.User;
 import com.laptopstore.user.entity.UserRole;
-import com.laptopstore.user.exception.EmailAlreadyExistsException;
-import com.laptopstore.user.exception.UserExceptionHandler;
+import com.laptopstore.user.exception.UserErrorCode;
 import com.laptopstore.user.repository.UserRepository;
 import com.laptopstore.user.service.UserAccountService;
 import jakarta.validation.Validation;
@@ -18,10 +18,10 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -63,7 +63,7 @@ class RegistrationTest {
     void reportsAllInvalidFieldsWithoutEchoingValues() {
         var error = catchThrowableOfType(ValidationException.class,
                 () -> accounts.createCustomer("bad-email", "short", "  ", null, null));
-        var response = new GlobalExceptionHandler().validation(error);
+        var response = new GlobalExceptionHandler().application(error);
 
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         var body = response.getBody();
@@ -86,12 +86,17 @@ class RegistrationTest {
     }
 
     @Test
-    void commonAdviceLeavesEmailConflictsToUserModule() {
-        var common = new ExceptionHandlerMethodResolver(GlobalExceptionHandler.class);
-        var user = new ExceptionHandlerMethodResolver(UserExceptionHandler.class);
-        var conflict = new EmailAlreadyExistsException();
-        assertThat(common.resolveMethod(conflict)).isNull();
-        assertThat(user.resolveMethod(conflict)).isNotNull();
+    void duplicateEmailMapsToConflictOnEmailFieldOnly() {
+        var cause = new ConstraintViolationException("duplicate", new SQLException("duplicate", "23505"),
+                "users_email_ci");
+        when(users.saveAndFlush(any(User.class))).thenThrow(new DataIntegrityViolationException("insert failed", cause));
+        var conflict = catchThrowableOfType(AppException.class,
+                () -> accounts.createCustomer(EMAIL, PASSWORD, "An", PHONE, null));
+        assertThat(conflict.errorCode()).isEqualTo(UserErrorCode.EMAIL_EXISTS);
+        var response = new GlobalExceptionHandler().application(conflict);
+        assertThat(response.getStatusCode().value()).isEqualTo(409);
+        assertThat(response.getBody().fieldErrors()).containsOnlyKeys("email")
+                .containsEntry("email", "Email đã được sử dụng.");
     }
 
     @ParameterizedTest
@@ -131,10 +136,10 @@ class RegistrationTest {
         assertThat(mapper.writeValueAsString(request)).doesNotContain("password", PASSWORD);
     }
 
-    @Test
-    void anotherUniqueConstraintIsNotAnEmailConflict() {
-        var cause = new ConstraintViolationException("duplicate", new SQLException("duplicate", "23505"),
-                "users_pkey");
+    @ParameterizedTest
+    @CsvSource({"23505, users_pkey", "23503, users_email_ci"})
+    void otherConstraintViolationsAreNotEmailConflicts(String state, String constraint) {
+        var cause = new ConstraintViolationException("duplicate", new SQLException("duplicate", state), constraint);
         var failure = new DataIntegrityViolationException("insert failed", cause);
         when(users.saveAndFlush(any(User.class))).thenThrow(failure);
         assertThatThrownBy(() -> accounts.createCustomer(EMAIL, PASSWORD, "An", PHONE, null))

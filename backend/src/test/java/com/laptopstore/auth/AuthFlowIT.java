@@ -23,7 +23,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -130,16 +129,18 @@ class AuthFlowIT extends IntegrationDatabase {
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         }
         send(REGISTER, "{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.phone").exists());
-        send(LOGIN, "{").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        send(LOGIN, "{").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
         assertThat(db.queryForObject("select count(*) from users where email = 'tamper@example.org'", Integer.class)).isZero();
     }
 
     @Test
-    void failedSessionInsertRollsBackCustomer() {
+    void failedSessionInsertRollsBackCustomer() throws Exception {
         db.execute("alter table auth_sessions add constraint reject_session check (false) not valid");
         try {
-            assertThatThrownBy(() -> send(REGISTER, registration("rollback@example.org")))
-                    .hasRootCauseInstanceOf(java.sql.SQLException.class);
+            send(REGISTER, registration("rollback@example.org"))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                    .andExpect(jsonPath("$.message").value("Hệ thống đang gặp sự cố. Vui lòng thử lại sau."));
             assertThat(db.queryForObject("select count(*) from users where email = 'rollback@example.org'", Integer.class)).isZero();
         } finally {
             db.execute("alter table auth_sessions drop constraint reject_session");

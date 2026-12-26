@@ -85,6 +85,9 @@ class SessionRotationIT extends SessionHttpTestSupport {
         me(third).andExpect(status().isOk());
 
         refresh(first).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Phiên đăng nhập không hợp lệ."))
+                .andExpect(jsonPath("$.fieldErrors").isMap()).andExpect(jsonPath("$.fieldErrors").isEmpty())
                 .andExpect(cookie().doesNotExist(COOKIE));
         me(third).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
         mvc.perform(write(REFRESH, first.getCookie(CSRF)).cookie(third.getCookie(COOKIE)))

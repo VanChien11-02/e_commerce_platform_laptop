@@ -16,7 +16,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -65,6 +64,30 @@ class PasswordChangeConcurrencyIT extends SessionHttpTestSupport {
         change(fresh, next + "x").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("WRONG_PASSWORD"));
         me(fresh).andExpect(status().isOk());
+    }
+
+    @Test
+    void repeatedPasswordKeepsHashCookiesAndAllSessionsAndWrongCurrentTakesPriority() throws Exception {
+        var caller = signIn(true);
+        var other = signIn(false);
+        var original = hash();
+        mvc.perform(update(PASSWORD, caller, Map.of("currentPassword", "wrong", "newPassword", password)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("WRONG_PASSWORD"))
+                .andExpect(jsonPath("$.fieldErrors.currentPassword").isNotEmpty())
+                .andExpect(jsonPath("$.fieldErrors.newPassword").doesNotExist());
+        for (String repeated : List.of(password, "\uFEFF " + password + "\u00a0")) {
+            var result = mvc.perform(update(PASSWORD, caller, Map.of("currentPassword", password, "newPassword", repeated)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PASSWORD_SAME_AS_CURRENT"))
+                    .andExpect(jsonPath("$.fieldErrors.newPassword").isNotEmpty())
+                    .andExpect(cookie().doesNotExist(COOKIE)).andExpect(cookie().doesNotExist(CSRF))
+                    .andReturn().getResponse();
+            assertThat(body(result).toString()).doesNotContain(password, original);
+        }
+        assertThat(hash().equals(original)).isTrue();
+        for (var device : List.of(caller, other)) {
+            me(device).andExpect(status().isOk());
+            refresh(device).andExpect(status().isOk());
+        }
     }
 
     @Test
@@ -138,9 +161,12 @@ class PasswordChangeConcurrencyIT extends SessionHttpTestSupport {
                     when (new.id = '%s' and new.revoked_at is not null)
                     execute function reject_revocation()
                     """.formatted(sid(first)));
-            var failure = catchThrowable(() -> change(first, password));
-            assertThat(failure).isNotNull();
-            var cause = NestedExceptionUtils.getMostSpecificCause(failure);
+            var result = change(first, password).andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                    .andExpect(cookie().doesNotExist(COOKIE)).andExpect(cookie().doesNotExist(CSRF))
+                    .andReturn();
+            assertThat(body(result.getResponse()).toString()).doesNotContain("forced rollback", "P0601", original);
+            var cause = NestedExceptionUtils.getMostSpecificCause(result.getResolvedException());
             assertThat(cause).isInstanceOf(SQLException.class);
             assertThat(((SQLException) cause).getSQLState()).isEqualTo("P0601");
         } finally {
