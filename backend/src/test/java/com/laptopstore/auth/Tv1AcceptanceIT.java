@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@TestPropertySource(properties = "springdoc.api-docs.enabled=true")
+@TestPropertySource(properties = {"springdoc.api-docs.enabled=true", "app.mail.enabled=false"})
 class Tv1AcceptanceIT extends SessionHttpTestSupport {
     private static final String USERS = "/api/v1/admin/users";
     private static final String LOGIN = "/api/v1/auth/login";
@@ -80,13 +80,26 @@ class Tv1AcceptanceIT extends SessionHttpTestSupport {
     }
 
     @Test
-    void openApiDescribesAllElevenOperationsIncludingCookieAndBearerRequirements() throws Exception {
+    void disabledMailReturnsServiceUnavailable() throws Exception {
+        var csrf = mvc.perform(get("/api/v1/health")).andReturn().getResponse().getCookie(CSRF);
+        mvc.perform(write("/api/v1/auth/forgot-password", csrf).contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("email", email))))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("MAIL_SERVICE_UNAVAILABLE"));
+    }
+
+    @Test
+    void openApiDescribesAllFourteenOperationsIncludingCookieAndBearerRequirements() throws Exception {
         var spec = body(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse());
         var paths = spec.path("paths");
         contract(paths, REGISTER, "post", "RegisterRequest", "201", "AuthResponse");
         contract(paths, LOGIN, "post", "LoginRequest", "200", "AuthResponse");
         contract(paths, REFRESH, "post", null, "200", "AuthResponse");
         contract(paths, LOGOUT, "post", null, "204", null);
+        contract(paths, "/api/v1/auth/forgot-password", "post", "ForgotPasswordRequest", "202", "ResetMessage");
+        contract(paths, "/api/v1/auth/verify-otp", "post", "VerifyOtpRequest", "204", null);
+        contract(paths, "/api/v1/auth/reset-password", "post", "ResetPasswordRequest", "204", null);
+        assertThat(paths.path("/api/v1/auth/reset-password").at("/post/parameters").findValuesAsText("name"))
+                .contains("PASSWORD_RESET_TOKEN", "X-Reset-Request");
         contract(paths, ME, "get", null, "200", "UserProfile");
         contract(paths, ME, "put", "UpdateProfileRequest", "200", "UserProfile");
         contract(paths, PASSWORD, "put", "ChangePasswordRequest", "204", null);

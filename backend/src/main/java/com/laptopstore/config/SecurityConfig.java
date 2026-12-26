@@ -15,6 +15,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -35,11 +38,18 @@ public class SecurityConfig {
                                     @Value("${springdoc.api-docs.enabled:false}") boolean docs) throws Exception {
         var entry = new ApiAuthenticationEntryPoint(json);
         var denied = new ApiAccessDeniedHandler(json);
+        var paths = PathPatternRequestMatcher.withDefaults();
+        var recovery = new OrRequestMatcher(
+                paths.matcher(HttpMethod.POST, "/api/v1/auth/forgot-password"),
+                paths.matcher(HttpMethod.POST, "/api/v1/auth/verify-otp"),
+                paths.matcher(HttpMethod.POST, "/api/v1/auth/reset-password"));
+        var bearer = new DefaultBearerTokenResolver();
         return http
             .logout(logout -> logout.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(e -> e.authenticationEntryPoint(entry).accessDeniedHandler(denied))
             .oauth2ResourceServer(server -> server.authenticationEntryPoint(entry).accessDeniedHandler(denied)
+                    .bearerTokenResolver(request -> recovery.matches(request) ? null : bearer.resolve(request))
                     .jwt(jwt -> jwt.jwtAuthenticationConverter(new SessionAuthenticationConverter(sessions))))
             .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(new SpaCsrfHandler())
                     // Stateless bearer checks keep the SPA cookie. AuthController rotates it on login/register.
@@ -56,6 +66,7 @@ public class SecurityConfig {
                 if (docs) auth.requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**",
                         "/v3/api-docs", "/v3/api-docs/**").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll()
+                    .requestMatchers(recovery).permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register",
                             "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                     .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

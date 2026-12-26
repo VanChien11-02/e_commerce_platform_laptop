@@ -8,6 +8,7 @@ import org.springframework.test.context.TestPropertySource;
 
 // Fail repository tests if external connection settings bypass the guarded test database.
 @TestPropertySource(properties = {
+        "app.mail.enabled=false",
         "spring.flyway.url=jdbc:postgresql://127.0.0.1:1/unreachable",
         "spring.datasource.hikari.jdbc-url=jdbc:postgresql://127.0.0.1:1/unreachable"
 })

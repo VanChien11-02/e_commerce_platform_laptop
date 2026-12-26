@@ -13,4 +13,6 @@ public interface UserAccountApi {
     Optional<UserProfile> lockForSession(Long id);
 
     Optional<UserProfile> activeProfile(Long id);
+
+    boolean resetPassword(Long id, String newPassword);
 }

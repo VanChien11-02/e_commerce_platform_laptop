@@ -1,5 +1,6 @@
 package com.laptopstore.user.service;
 
+import com.laptopstore.user.api.AccountAccessRevoked;
 import com.laptopstore.user.api.LoginAccount;
 import com.laptopstore.user.api.UserAccountApi;
 import com.laptopstore.user.dto.request.UpdateProfileRequest;
@@ -16,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,12 +29,28 @@ public class UserAccountService implements UserAccountApi {
     private final PasswordEncoder passwords;
     private final Validator validator;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public UserAccountService(UserRepository users, PasswordEncoder passwords, Validator validator, Clock clock) {
+    public UserAccountService(UserRepository users, PasswordEncoder passwords, Validator validator, Clock clock,
+                              ApplicationEventPublisher events) {
         this.users = users;
         this.passwords = passwords;
         this.validator = validator;
         this.clock = clock;
+        this.events = events;
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean resetPassword(Long id, String newPassword) {
+        var validation = new UserValidation();
+        validation.checkNewPassword("newPassword", newPassword);
+        validation.throwIfInvalid();
+        var user = users.findByIdForUpdate(id).filter(User::canLogin).orElseThrow();
+        if (passwords.matches(newPassword, user.getPasswordHash())) return false;
+        user.changePasswordHash(passwords.encode(newPassword));
+        events.publishEvent(new AccountAccessRevoked(id));
+        return true;
     }
 
     @Override

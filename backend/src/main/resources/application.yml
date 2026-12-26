@@ -18,6 +18,14 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 app:
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from-name: ${MAIL_FROM_NAME:LaptopStore}
+    otp-secret-key: ${OTP_SECRET_KEY:}
   jwt:
     issuer: ${JWT_ISSUER:laptop-store}
     audience: ${JWT_AUDIENCE:laptop-store-api}
