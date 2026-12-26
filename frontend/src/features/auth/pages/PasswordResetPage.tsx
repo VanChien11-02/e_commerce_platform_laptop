@@ -21,6 +21,7 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
   const { toast } = useToast()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [invalidGrant, setInvalidGrant] = useState(false)
   const [now, setNow] = useState(Date.now)
   const [otp, setOtp] = useState('')
   const { number, title, icon: Icon } = steps[step]
@@ -46,7 +47,9 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
     try {
       await action()
     } catch (failure) {
-      setError(normalizeApiError(failure).message)
+      const problem = normalizeApiError(failure)
+      if (problem.code === 'INVALID_OR_EXPIRED_RESET_TOKEN') setInvalidGrant(true)
+      setError(problem.message)
     } finally {
       setBusy(false)
     }
@@ -130,7 +133,7 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
               </div>
             </>}
             <Button type="submit" className="w-full" size="lg"
-              disabled={busy || (step === 'otp' && (otp.length !== 6 || !remaining))}>
+              disabled={busy || invalidGrant || (step === 'otp' && (otp.length !== 6 || !remaining))}>
               {busy ? 'Đang xử lý…' : step === 'email' ? 'Gửi mã OTP' : step === 'otp' ? 'Xác minh OTP' : 'Đặt lại mật khẩu'}
             </Button>
           </form>
@@ -142,7 +145,7 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
               {elapsed < 60 ? `Gửi lại sau ${60 - elapsed}s` : 'Gửi lại mã'}
             </button>
           </div>}
-          {step === 'password' && <Link className={link + ' block text-center text-sm'} to="/forgot-password" replace>
+          {step === 'password' && invalidGrant && <Link className={link + ' block text-center text-sm'} to="/forgot-password" replace>
             Yêu cầu mã mới
           </Link>}
           <Link className="flex items-center justify-center gap-2 text-sm font-medium text-slate-600 hover:text-blue-600"

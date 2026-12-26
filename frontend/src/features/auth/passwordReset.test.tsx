@@ -37,6 +37,7 @@ it('shows a single OTP field, countdown and masked password confirmation after r
   expect(otp).toContain('Đổi email')
   expect(render('/reset-password')).not.toContain('name="newPassword"')
   const reset = render('/reset-password', { requestId: crypto.randomUUID() })
+  expect(reset).not.toContain('Yêu cầu mã mới')
   expect(reset.match(/type="password"/g)).toHaveLength(2)
   expect(reset.match(/aria-label="Hiện mật khẩu/g)).toHaveLength(2)
 })
