@@ -236,7 +236,7 @@ Các đường dẫn dưới đây là bản nháp thống nhất ban đầu (nh
 | Module | Endpoint đề xuất |
 |---|---|
 | **TV1 (`auth`, `user`)** | React dùng 14 API ở mục 4. Chờ nghiệm thu điều kiện ngừng với TV2–TV4. |
-| **TV5 (`catalog`, `inventory`)** | `GET /products`, `GET /products/:slug`, `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
+| **TV5 (`catalog`, `inventory`)** | Khách chưa đăng nhập có thể gọi `GET /products`, `GET /products/:slug` và `GET /catalog/metadata` khi tích hợp controller TV5. ADMIN dùng `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
 | **TV2 (`cart`, `voucher`, `checkout`)** | `GET /cart`, `PATCH/DELETE /cart/items/:id`, `POST /vouchers/preview`, `POST/PUT /admin/vouchers`, `POST /checkout/orders` |
 | **TV3 (`order`, `review`)** | `POST /orders/:id/cancel`, `POST /admin/orders/:id/{confirm,ship,deliver,returning,returned}`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |
 | **TV4 (`payment`)** | `POST /orders/:id/payment/report`, `POST /admin/payments/transactions`, `POST /admin/payments/orders/:id/verify`, `PATCH /admin/payments/transactions/:id/refund`, `POST /admin/payments/expire-overdue` |

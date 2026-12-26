@@ -25,7 +25,7 @@ Tiêm [CurrentUserProvider](../../backend/src/main/java/com/laptopstore/common/i
 | TV2 · cart, voucher, checkout | Tách giỏ theo chủ, khóa và kiểm tra lại CUSTOMER đang hoạt động trong giao dịch đặt hàng trước khi ghi đơn. | A và B có giỏ riêng. B không đọc hay sửa được dòng của A. ADMIN gọi checkout nhận 403. Thử tranh chấp checkout và ngừng theo cả hai thứ tự lấy khóa. |
 | TV3 · order, review | Kiểm tra chủ đơn khi xem, hủy và đánh giá. Cung cấp `OrderReader`. Chốt GET đánh giá công khai cùng TV1. | A thao tác được khi đơn đủ điều kiện. B thử trên đơn A nhận 403 hoặc 404 theo hợp đồng, dữ liệu giữ nguyên và phản hồi không lộ thông tin A. |
 | TV4 · payment, database | Cung cấp `RefundReader`, chốt cách xử lý khoản chưa rõ chủ, xác nhận thứ tự migration tiếp theo và phạm vi bản SQL minh họa. | Đơn CANCELLED có khoản chờ hoàn vẫn chặn ngừng với 409. Sau khi hoàn, nếu không còn vướng mắc, ngừng trả 204. Đối chiếu tài khoản và lịch sử phiên. |
-| TV5 · catalog, inventory | Chốt GET công khai của sản phẩm, bộ lọc và quyền ghi kho. Ghi người thao tác từ danh tính đã xác thực. | Khách chưa đăng nhập xem được sản phẩm. CUSTOMER gọi nhập kho nhận 403, tồn không đổi. ADMIN nhập thành công và lịch sử ghi đúng ID admin. |
+| TV5 · catalog, inventory | TV1 đã mở `GET /api/v1/products`, `GET /api/v1/products/{slug}` và `GET /api/v1/catalog/metadata`. TV5 tích hợp controller và ghi người thao tác kho từ danh tính đã xác thực. | Khách chưa đăng nhập xem được danh sách, chi tiết và bộ lọc. CUSTOMER gọi nhập kho nhận 403, tồn không đổi. ADMIN nhập thành công và lịch sử ghi đúng ID admin. |
 
 ## Điều kiện ngừng khách hàng
 
