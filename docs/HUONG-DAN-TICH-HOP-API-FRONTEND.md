@@ -2,7 +2,7 @@
 
 Tài liệu dành cho **TV2, TV3, TV4, TV5** để tiếp nhận khung frontend từ TV1, điều chỉnh nghiệp vụ giao diện thuộc phần mình và chuyển dần từ dữ liệu mẫu (`mockStore`) sang API Spring Boot thật mà không gây xung đột code.
 
-[Triển khai Frontend TV1](./TRIEN-KHAI-FRONTEND-TV1.md) · [Phân công 5 thành viên](./PHAN-CONG-THANH-VIEN.md) · [Thiết kế dữ liệu và Flyway V4](./THIET-KE-DATABASE.md)
+[Triển khai Frontend TV1](./TRIEN-KHAI-FRONTEND-TV1.md) · [Phân công 5 thành viên](./PHAN-CONG-THANH-VIEN.md) · [Thiết kế dữ liệu và Flyway V5](./THIET-KE-DATABASE.md)
 
 Để chạy [11 request Postman](postman/TV1.postman_collection.json), chuẩn bị [database thử và tài khoản riêng](tv1-user-auth/README.md) trước. Xem [đầu việc TV2–TV5](tv1-user-auth/PHOI-HOP.md) và [ma trận nghiệm thu](tv1-user-auth/NGHIEM-THU.md).
 
@@ -108,9 +108,23 @@ Compose mặc định dùng profile `dev`, tự sinh cặp khóa RS256 trong b�
 
 Initializer chỉ thêm email chưa tồn tại. Chạy lại không đổi mật khẩu, quyền hoặc trạng thái của tài khoản cũ. Tắt profile không xóa dữ liệu đã tạo. Dùng database cục bộ riêng. Triển khai thực tế phải dùng profile triển khai riêng, tuyệt đối không bật `dev`, `demo`, `it` hoặc `test`. Cấu hình `JWT_PRIVATE_KEY_PATH` (PKCS#8 PEM), `JWT_PUBLIC_KEY_PATH` (X.509 PEM) trỏ tới cùng cặp RSA từ 2048 bit trên máy chạy backend. Đặt `JWT_ISSUER` và `JWT_AUDIENCE` riêng theo môi trường.
 
+### Quên mật khẩu qua email
+
+Ba POST công khai bổ sung vào 11 thao tác TV1 trước đó. Dùng tiền tố `/api/v1`, cùng origin, cookie CSRF và header `X-XSRF-TOKEN` như đăng nhập. Bỏ Bearer. Backend không dùng JWT cho ba đường dẫn này. Thiếu CSRF trả 403. Khi tắt email, yêu cầu hợp lệ trả 503 `MAIL_SERVICE_UNAVAILABLE`. Xem [cấu hình Gmail và hạn mức](tv1-user-auth/README.md#4-khôi-phục-mật-khẩu-qua-gmail).
+
+| Đường dẫn | Các trường JSON kiểu chuỗi | Thành công | Lỗi |
+|---|---|---|---|
+| `/auth/forgot-password` | `email` | 202 và `message` chung cho email hợp lệ, kể cả khi không gửi | 400 `VALIDATION_ERROR`, 429 `TOO_MANY_REQUESTS` theo IP |
+| `/auth/verify-otp` | `email`, `otp` gồm 6 chữ số | 204, cookie `PASSWORD_RESET_TOKEN` và header `X-Reset-Request` | 400 `INVALID_OR_EXPIRED_OTP` |
+| `/auth/reset-password` | Chỉ `newPassword` | 204, xóa cookie đặt lại và refresh, đổi CSRF, yêu cầu đăng nhập lại | 400 `INVALID_OR_EXPIRED_RESET_TOKEN`, `VALIDATION_ERROR` hoặc `PASSWORD_SAME_AS_CURRENT` |
+
+Cookie đặt lại là HttpOnly, SameSite Strict, Secure khi dùng HTTPS, đường dẫn `/api/v1/auth/reset-password`, thời hạn 300 giây. Khi gửi bước cuối, thêm header **X-Reset-Request** bằng UUID trả về từ bước xác minh trong cùng tab. UUID công khai này gắn biểu mẫu với yêu cầu, không cấp quyền nếu thiếu cookie. Nếu tab khác đã xác minh tài khoản khác, cặp UUID và cookie lệch nhau sẽ bị từ chối mà không xóa cookie mới. Lỗi mật khẩu không tiêu hao quyền đặt lại.
+
+React giữ UUID của bước cuối trong trạng thái điều hướng để tải lại trang. Không lưu OTP, mật khẩu hoặc token trong URL, lịch sử trang, Web Storage hay log. So khớp mật khẩu xác nhận tại giao diện. Các lệnh ghi này dùng [BrowserSession](../frontend/src/shared/auth/session.ts) và không tự thử lại. Khi đặt lại thành công, ứng dụng xóa trạng thái đăng nhập và đồng bộ đăng xuất giữa các tab.
+
 ### Đăng nhập và lấy hồ sơ
 
-Ví dụ TypeScript dưới đây chỉ giữ token trong bộ nhớ hàm. Gọi `GET /api/v1/health` để trình duyệt nhận cookie `XSRF-TOKEN`. Mọi yêu cầu ghi, kể cả khi đã có Bearer, đều cần header `X-XSRF-TOKEN` lấy từ cookie mới nhất. Đăng nhập, đăng ký, đổi mật khẩu và đăng xuất thành công sẽ thay cookie này. Refresh giữ nguyên CSRF. Bỏ header `Authorization` trên cả bốn POST auth để JWT cũ không chặn yêu cầu.
+Ví dụ TypeScript dưới đây chỉ giữ token trong bộ nhớ hàm. Gọi `GET /api/v1/health` để trình duyệt nhận cookie `XSRF-TOKEN`. Mọi yêu cầu ghi, kể cả khi đã có Bearer, đều cần header `X-XSRF-TOKEN` lấy từ cookie mới nhất. Đăng nhập, đăng ký, đổi hoặc đặt lại mật khẩu và đăng xuất thành công sẽ thay cookie này. Refresh giữ nguyên CSRF. Bỏ header `Authorization` trên cả bảy POST auth để JWT cũ không chặn yêu cầu.
 
 ```ts
 async function loginAndReadProfile(email: string, password: string) {
@@ -221,7 +235,7 @@ Các đường dẫn dưới đây là bản nháp thống nhất ban đầu (nh
 
 | Module | Endpoint đề xuất |
 |---|---|
-| **TV1 (`auth`, `user`)** | React đã gọi 11 API ở mục 4. Chờ nghiệm thu điều kiện ngừng với TV2–TV4. |
+| **TV1 (`auth`, `user`)** | React dùng 14 API ở mục 4. Chờ nghiệm thu điều kiện ngừng với TV2–TV4. |
 | **TV5 (`catalog`, `inventory`)** | `GET /products`, `GET /products/:slug`, `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
 | **TV2 (`cart`, `voucher`, `checkout`)** | `GET /cart`, `PATCH/DELETE /cart/items/:id`, `POST /vouchers/preview`, `POST/PUT /admin/vouchers`, `POST /checkout/orders` |
 | **TV3 (`order`, `review`)** | `POST /orders/:id/cancel`, `POST /admin/orders/:id/{confirm,ship,deliver,returning,returned}`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |

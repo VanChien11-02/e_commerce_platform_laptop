@@ -1,6 +1,6 @@
 # Triển khai Frontend — Vai trò TV1 (Blue Retail Pro v3)
 
-Tài liệu mô tả giao diện khách hàng và quản trị của **TV1** ở chế độ demo mặc định. Khi bật `VITE_REAL_MODULES=auth,user`, bốn trang đăng ký, đăng nhập, hồ sơ và quản lý tài khoản gọi API thật. Các chức năng mua hàng và quản trị còn dùng dữ liệu mẫu chỉ mở ở chế độ demo. Xem [hướng dẫn bật API thật](./HUONG-DAN-TICH-HOP-API-FRONTEND.md). Dùng làm tài liệu tham chiếu chung cho cả nhóm 5 thành viên khi chạy thử, góp ý nghiệp vụ và chụp bằng chứng báo cáo.
+Tài liệu mô tả giao diện khách hàng và quản trị của **TV1** ở chế độ demo mặc định. Khi bật `VITE_REAL_MODULES=auth,user`, đăng ký, đăng nhập, ba bước quên mật khẩu, hồ sơ và quản lý tài khoản gọi API thật. Các chức năng mua hàng và quản trị còn dùng dữ liệu mẫu chỉ mở ở chế độ demo. Xem [hướng dẫn bật API thật](./HUONG-DAN-TICH-HOP-API-FRONTEND.md). Dùng làm tài liệu tham chiếu chung cho cả nhóm 5 thành viên khi chạy thử, góp ý nghiệp vụ và chụp bằng chứng báo cáo.
 
 **Tài liệu liên quan:** [Phân công 5 thành viên](./PHAN-CONG-THANH-VIEN.md) · [Hướng dẫn tích hợp API cho TV2–TV5](./HUONG-DAN-TICH-HOP-API-FRONTEND.md) · [Thiết kế chi tiết TV1](./superpowers/specs/2026-12-24-tv1-frontend-ui-design.md) · [Kế hoạch 8 task](./superpowers/plans/2026-12-24-tv1-frontend-ui.md)
 
@@ -25,7 +25,7 @@ Xem [demo hai phiên trên PostgreSQL](tv1-user-auth/README.md) và [kết quả
 
 ---
 
-## 2. Bản đồ 20 màn hình & phân quyền tuyến đường
+## 2. Bản đồ 20 màn hình demo và 3 bước khôi phục mật khẩu qua API thật
 
 Toàn bộ route được cấu hình trong [frontend/src/app/routes.tsx](../frontend/src/app/routes.tsx), tách thành 2 layout độc lập: `StoreLayout` (khu khách hàng) và `AdminLayout` (bọc `RequireAdmin`).
 
@@ -37,6 +37,9 @@ Toàn bộ route được cấu hình trong [frontend/src/app/routes.tsx](../fro
 | `/products` | Danh sách & bộ lọc cùng SKU | `catalog` | Công khai | `features/catalog/pages/ProductListPage.tsx` |
 | `/products/:slug` | Chi tiết máy, chọn cấu hình nguyên bộ & đánh giá | `catalog` + `review` | Công khai | `features/catalog/pages/ProductDetailPage.tsx` |
 | `/login` | Đăng nhập (+ điền nhanh tài khoản mẫu) | `auth` | Công khai | `features/auth/pages/LoginPage.tsx` |
+| `/forgot-password` | Nhập email | `auth` | Công khai, API thật | `features/auth/pages/PasswordResetPage.tsx` |
+| `/verify-otp` | Xác minh mã và gửi lại | `auth` | Sau bước nhập email | `features/auth/pages/PasswordResetPage.tsx` |
+| `/reset-password` | Mật khẩu mới và xác nhận, mỗi ô có nút mắt | `auth` | Sau khi xác minh OTP | `features/auth/pages/PasswordResetPage.tsx` |
 | `/register` | Đăng ký khách hàng (`CUSTOMER`) | `auth` | Công khai | `features/auth/pages/RegisterPage.tsx` |
 | `/profile` | Hồ sơ, địa chỉ mặc định & đổi mật khẩu | `user` | Đăng nhập | `features/user/pages/ProfilePage.tsx` |
 | `/cart` | Giỏ hàng theo từng SKU (chưa giữ máy) | `cart` | CUSTOMER | `features/cart/pages/CartPage.tsx` |

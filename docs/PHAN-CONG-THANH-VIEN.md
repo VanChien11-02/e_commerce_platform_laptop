@@ -136,4 +136,4 @@ git push -u origin feature/tv2-cart
 
 **Lưu ý cho người quản lý repo** — Workflow kiểm tra code sau khi push. Để GitHub từ chối push trực tiếp lên `main`, cần bật quy tắc bảo vệ nhánh riêng, yêu cầu pull request và đặt `Build and test` là kiểm tra bắt buộc.
 
-**Tài liệu đối chiếu** · [Định hướng dự án](DINH-HUONG-DO-AN.md) · [Thiết kế dữ liệu và Flyway V4](THIET-KE-DATABASE.md) · [Cấu hình](NGHIEP-VU-CAU-HINH.md) · [Đơn và kho](NGHIEP-VU-DON-HANG-TON-KHO.md) · [Thanh toán QR](NGHIEP-VU-THANH-TOAN-QR.md)
+**Tài liệu đối chiếu** · [Định hướng dự án](DINH-HUONG-DO-AN.md) · [Thiết kế dữ liệu và Flyway V5](THIET-KE-DATABASE.md) · [Cấu hình](NGHIEP-VU-CAU-HINH.md) · [Đơn và kho](NGHIEP-VU-DON-HANG-TON-KHO.md) · [Thanh toán QR](NGHIEP-VU-THANH-TOAN-QR.md)

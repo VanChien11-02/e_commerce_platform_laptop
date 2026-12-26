@@ -1,8 +1,8 @@
 # Chạy và demo tài khoản TV1
 
-[Bàn giao TV2–TV5](PHOI-HOP.md) · [Kết quả kiểm thử](NGHIEM-THU.md) · [Hợp đồng 11 API](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) · [Postman](../postman/TV1.postman_collection.json)
+[Bàn giao TV2–TV5](PHOI-HOP.md) · [Kết quả kiểm thử](NGHIEM-THU.md) · [Hợp đồng 14 API](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) · [Postman 11 yêu cầu](../postman/TV1.postman_collection.json)
 
-React mặc định dùng dữ liệu mẫu. Để thử đăng ký, phiên đăng nhập, hồ sơ và quản lý tài khoản trên PostgreSQL, bật đồng thời `auth,user`. **Ngừng một khách đang hoạt động hiện trả 503** khi chưa xác minh được đơn và khoản hoàn. Các bước bên dưới dùng máy cá nhân. OTP qua email thuộc Task 10, chờ xác nhận sau khi xem xét Task 09.
+React mặc định dùng dữ liệu mẫu. Để thử đăng ký, phiên đăng nhập, hồ sơ và quản lý tài khoản trên PostgreSQL, bật đồng thời `auth,user`. **Ngừng một khách đang hoạt động hiện trả 503** khi chưa xác minh được đơn và khoản hoàn. Mục 4 hướng dẫn bật riêng ba API khôi phục mật khẩu. Bộ Postman hiện có chạy được khi tắt email.
 
 ## 1. Khởi động Docker
 
@@ -35,7 +35,7 @@ docker compose exec db psql -X -U laptop_store -d laptop_store -c "SELECT versio
 docker compose exec db psql -X -U laptop_store -d laptop_store -c "SELECT role, count(*) FROM users WHERE email IN ('customer-a@example.test','customer-b@example.test','admin@example.test') AND deleted_at IS NULL GROUP BY role"
 ```
 
-Máy mới sẽ có V1–V4 thành công, 2 CUSTOMER và 1 ADMIN. Khi khởi động lại, khóa ký tạm của `dev` thay đổi. Phiên còn hạn có thể refresh. Xem [cấu hình khóa và cookie khi triển khai](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) trước khi dùng môi trường khác. Không đưa profile thử hoặc mật khẩu demo lên máy chủ thật.
+Máy mới sẽ có V1–V5 thành công, 2 CUSTOMER và 1 ADMIN. Khi khởi động lại, khóa ký tạm của `dev` thay đổi. Phiên còn hạn có thể refresh. Xem [cấu hình khóa và cookie khi triển khai](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) trước khi dùng môi trường khác. Không đưa profile thử hoặc mật khẩu demo lên máy chủ thật.
 
 ## 2. Demo hai phiên độc lập
 
@@ -72,3 +72,50 @@ Nhập [collection TV1](../postman/TV1.postman_collection.json) vào Postman. Ch
 Script chuẩn bị gọi riêng `GET /health` để lấy cookie CSRF, sau đó tự cập nhật header từ cookie mới. Các bước 01–07 tạo khách ngẫu nhiên, dùng hai phiên, kiểm tra hồ sơ và đổi mật khẩu. Bước 08 đăng nhập ADMIN trước khi tìm kiếm. Bước 09 xác nhận đúng khách vừa tạo. Bước 10 mong đợi 503 và kiểm tra lại trạng thái. Bước 11 tìm đúng khách đã ngừng theo `restoreEmail`, khôi phục, kiểm tra lại rồi đăng xuất ADMIN.
 
 ID, token và mật khẩu khách tạm chỉ phục vụ lượt chạy. Không đồng bộ, xuất môi trường, cookie hoặc báo cáo thô. Xem [OpenAPI trên cổng thử](http://127.0.0.1:18080/v3/api-docs) để đối chiếu. Khi cần làm lại từ đầu, dừng project thử bằng `docker compose down`, tạo tên project mới và lặp lại mục 1. Volume cũ vẫn còn. Xem [khôi phục bản sao và tái kiểm thử](NGHIEM-THU.md) nếu cần giữ dữ liệu cũ.
+
+## 4. Khôi phục mật khẩu qua Gmail
+
+**Mặc định tắt gửi thư.** Chế độ mock ẩn liên kết. Với API thật và `MAIL_ENABLED=false`, ba POST khôi phục trả 503 cho yêu cầu hợp lệ. Đăng ký không yêu cầu OTP. Tài khoản CUSTOMER và ADMIN đang hoạt động dùng chung quy trình. Ba địa chỉ demo `@example.test` không nhận thư thật.
+
+### Cấu hình
+
+Chuẩn bị hộp thư Gmail riêng cho LaptopStore. Bật xác minh hai bước rồi tạo [mật khẩu ứng dụng theo hướng dẫn Google](https://support.google.com/accounts/answer/185833?hl=vi) nếu tài khoản hỗ trợ. Không đưa mật khẩu đăng nhập Gmail vào ứng dụng. Cấu hình ở môi trường backend hoặc Compose, xem [biến mẫu](../../.env.example). Giữ bí mật ngoài Git, log, biến `VITE_*` và ảnh chụp. Khi dùng Compose, chỉ chạy `docker compose config --quiet` để kiểm tra cú pháp.
+
+| Biến | Cách đặt |
+|---|---|
+| `MAIL_ENABLED` | Chỉ chuyển từ `false` sang `true` sau khi điền đủ cấu hình. |
+| `MAIL_HOST`, `MAIL_PORT` | Mặc định `smtp.gmail.com`, `587`. Bắt buộc xác thực SMTP và STARTTLS có kiểm tra tên máy chủ. Mỗi lần kết nối, đọc và ghi có thời hạn 5 giây. |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Email gửi và mật khẩu ứng dụng. |
+| `MAIL_FROM_NAME` | Tên hiển thị mặc định `LaptopStore`. |
+| `OTP_SECRET_KEY` | Khóa ngẫu nhiên độc lập với SMTP và JWT. Dùng Base64 chuẩn của ít nhất 32 byte, giữ ổn định giữa lần khởi động và các máy chủ. |
+
+Ví dụ PowerShell tạo khóa trong tiến trình hiện tại, không in giá trị. Chỉ tạo khi chưa có khóa. Đổi khóa làm các OTP cũ không còn xác minh được.
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$env:OTP_SECRET_KEY = [Convert]::ToBase64String($bytes)
+[Array]::Clear($bytes, 0, $bytes.Length)
+$env:MAIL_USERNAME = Read-Host 'Email gửi của LaptopStore'
+$secret = Read-Host 'Mật khẩu ứng dụng Gmail' -AsSecureString
+$env:MAIL_PASSWORD = [PSCredential]::new('smtp', $secret).GetNetworkCredential().Password
+$env:MAIL_ENABLED = 'true'
+$env:VITE_REAL_MODULES = 'auth,user'
+docker compose config --quiet
+docker compose up -d --build --wait backend frontend
+```
+
+Thiếu cấu hình bắt buộc khi bật sẽ chặn khởi động. Backend chỉ liên hệ SMTP khi có thư cần gửi. Health UP chưa chứng minh gửi thư thành công. Nếu muốn tắt, đặt `MAIL_ENABLED=false` và tạo lại dịch vụ backend.
+
+### Thử ba bước
+
+1. Chỉ thử gửi thật với email do người thử kiểm soát và đã đăng ký. Tại [đăng nhập](http://localhost:5173/login), chọn **Quên mật khẩu?** rồi gửi yêu cầu. HTTP 202 xác nhận đã nhận yêu cầu. Email lạ, đã ngừng, đang chờ hoặc vượt giới hạn tài khoản vẫn nhận thông báo chung.
+2. Nhập hoặc dán đủ sáu chữ số, giữ cả số 0 ở đầu. Mã có hạn 5 phút, sai 5 lần thì mất hiệu lực. Mỗi lần gửi mới thay mã cũ. Có thể đổi email hoặc yêu cầu gửi lại sau 60 giây. Giới hạn 5 lần gửi trong 15 phút cho mỗi tài khoản. Khi đã xác minh, yêu cầu gửi mới không thay quyền đặt lại còn hạn.
+3. Tải lại trang sau khi xác minh, nhập mật khẩu mới và xác nhận trong cùng tab. Kiểm tra hai nút mắt độc lập. Thử lại khi mật khẩu mới trùng mật khẩu hiện tại. Mật khẩu được bỏ khoảng trắng hai đầu, tối thiểu 8 ký tự Unicode và tối đa 72 byte UTF-8. Thành công sẽ quay lại đăng nhập, thu hồi mọi phiên của tài khoản và gửi thư thông báo không chứa mật khẩu hay OTP.
+
+### Giới hạn vận hành
+
+- Mỗi tiến trình nhận tối đa 30 yêu cầu gửi mã hợp lệ trong 15 phút cho mỗi địa chỉ kết nối, kể cả email lạ. Bộ nhớ giữ tối đa 10.000 địa chỉ. Khi đầy, địa chỉ mới nhận 429 cho đến khi có chỗ trống. Khởi động lại làm mất bộ đếm IP. Sau Vite hoặc reverse proxy, nhiều khách có thể chia sẻ một hạn mức vì backend không tự tin cậy header do khách cung cấp.
+- Gửi sau khi giao dịch đã hoàn tất, bằng 2–4 luồng và hàng đợi 32 tác vụ. Khi lỗi SMTP hoặc hàng đợi đầy, mã của lượt gửi đó bị hủy nếu còn chờ. Số lượt vẫn được tính, chờ 60 giây từ lần yêu cầu trước khi thử lại. Không tự gửi lại. Việc đổi mật khẩu đã hoàn tất vẫn có hiệu lực nếu thư báo lỗi.
+- Xem [hợp đồng API và cookie](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) và [kết quả kiểm thử](NGHIEM-THU.md). Chưa kiểm chứng gửi nhận Gmail thật.

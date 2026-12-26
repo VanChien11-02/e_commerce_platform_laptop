@@ -4,6 +4,12 @@
 
 **Chưa nghiệm thu liên module.** Các kết quả dưới đây ghi nhận trên máy phát triển ngày 26/12/2026, giờ Việt Nam (UTC+7). Nhánh `feature/tv1-backend` có giao diện `bc2209a`, backend và kiểm thử `8650861`, collection đã sửa `c0d848b`. Các package nghiệp vụ TV2–TV5 trên bản này mới có `package-info.java`. Chưa có phiên bản dịch vụ thật để kiểm thử chéo. Chưa chạy [CI Build and test](../../.github/workflows/ci.yml) từ xa cho thay đổi này và chưa mở PR.
 
+## Task 10 · Kiểm thử riêng cho khôi phục mật khẩu
+
+Trên máy phát triển, 43/43 ca Java đạt trong lượt chạy tập trung với PostgreSQL `laptop_store_test`. Gồm 12 ca [PasswordResetIT](../../backend/src/test/java/com/laptopstore/auth/PasswordResetIT.java), 5 ca cấu hình và giới hạn, 4 ca hợp đồng TV1 và 22 ca đăng ký. Các ca mới kiểm tra 14 thao tác OpenAPI, hai lượt xác minh và đặt lại đồng thời, hoàn tác khi thu hồi thất bại, mã hết hạn, lỗi gửi đến muộn và khôi phục tài khoản. Bộ gửi thử chỉ nhận thư trong bộ nhớ. Hai tệp Vitest cho khôi phục và phiên đạt 18/18 ca.
+
+Chưa gửi qua Gmail thật. Bộ Postman giữ 11 yêu cầu cũ. Ba API mới được kiểm tra riêng theo [hướng dẫn khôi phục mật khẩu](README.md#4-khôi-phục-mật-khẩu-qua-gmail). Các số liệu V4 và 11 API ở mục 1–2 dưới đây ghi nhận trước Task 10.
+
 ## 1. Khởi động và dữ liệu
 
 PostgreSQL 17.11, schema `public`. Số index gồm cả khóa chính, bỏ qua bảng `flyway_schema_history` và index của bảng đó.

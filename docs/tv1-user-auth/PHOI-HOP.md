@@ -10,7 +10,12 @@ Tiêm [CurrentUserProvider](../../backend/src/main/java/com/laptopstore/common/i
 
 - [SecurityConfig](../../backend/src/main/java/com/laptopstore/config/SecurityConfig.java) giới hạn `/api/v1/admin/**` cho ADMIN. Giỏ hàng, voucher phía khách, checkout, đơn hàng, thanh toán phía khách, bảo hành và đánh giá riêng yêu cầu CUSTOMER. Đường dẫn chưa khai báo mặc định yêu cầu đăng nhập. Cùng TV1 chốt chính xác từng GET công khai trước khi mở.
 - Kiểm tra quyền sở hữu trong truy vấn nghiệp vụ, ví dụ tìm đơn theo cả mã đơn và ID khách hiện tại. Không nhận ID chủ giỏ, chủ đơn hay người ghi kho từ client để cấp quyền. Thử sai vai trò với CSRF hợp lệ để phân biệt `403 ACCESS_DENIED` với `403 CSRF_INVALID`.
-- React dùng [httpClient](../../frontend/src/shared/api/httpClient.ts) và đường dẫn tương đối. Khi thử thủ công, gọi `GET /api/v1/health` trước, giữ cookie và gửi `X-XSRF-TOKEN` từ cookie `XSRF-TOKEN` mới nhất cho thao tác ghi. Gửi `Authorization: Bearer <accessToken>` cho API cần đăng nhập, bỏ header này trên bốn POST auth. Thiếu danh tính ở API riêng trả 401.
+- React dùng [httpClient](../../frontend/src/shared/api/httpClient.ts) và đường dẫn tương đối. Khi thử thủ công, gọi `GET /api/v1/health` trước, giữ cookie và gửi `X-XSRF-TOKEN` từ cookie `XSRF-TOKEN` mới nhất cho thao tác ghi. Gửi `Authorization: Bearer <accessToken>` cho API cần đăng nhập, bỏ header này trên bảy POST auth. Thiếu danh tính ở API riêng trả 401.
+- Khi đổi mật khẩu, đặt lại mật khẩu hoặc ngừng tài khoản, TV1 thu hồi cả phiên, OTP và quyền đặt lại trong cùng giao dịch. Các module khác kiểm tra phiên ở mỗi lần gọi API bảo vệ. Khôi phục tài khoản không mở lại các quyền cũ.
+
+## Phối hợp migration trước khi tích hợp
+
+Bản tham chiếu cục bộ `origin/feature/tv5-catalog` khi đối chiếu có `V2__seed_catalog.sql`. Nhánh TV1 đã áp dụng `V2__update_user_lifecycle.sql` và thêm `V5__create_password_reset_requests.sql`. Hai file V2 trùng số phiên bản. TV4 và TV5 cần kiểm tra lại đầu nhánh, lịch sử Flyway trên từng môi trường và chốt thứ tự duy nhất trước khi triển khai chung. Giữ nguyên các file đã áp dụng. Thử cả cài mới lẫn nâng cấp từ bản sao trước khi tích hợp.
 
 ## Mỗi thành viên cần bàn giao gì?
 

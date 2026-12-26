@@ -16,7 +16,7 @@ CREATE DATABASE laptop_store OWNER laptop_store;
 
 Lệnh `\password` thuộc psql. Trong pgAdmin, tạo login và database bằng giao diện, đặt login làm chủ database.
 
-**Để Flyway khởi tạo database của ứng dụng.** Không nạp trước `database/schema.sql` vào database này. Nếu đã chạy SQL thủ công, giữ nguyên database cũ và dùng một database trống khác. Khi khởi động, Spring Boot áp dụng các [migration V1–V4](../backend/src/main/resources/db/migration/) còn thiếu và ghi nhận phiên bản trong `flyway_schema_history`.
+**Để Flyway khởi tạo database của ứng dụng.** Không nạp trước `database/schema.sql` vào database này. Nếu đã chạy SQL thủ công, giữ nguyên database cũ và dùng một database trống khác. Khi khởi động, Spring Boot áp dụng các [migration V1–V5](../backend/src/main/resources/db/migration/) còn thiếu và ghi nhận phiên bản trong `flyway_schema_history`. [Gửi OTP qua email](tv1-user-auth/README.md#4-khôi-phục-mật-khẩu-qua-gmail) mặc định tắt.
 
 ## 2. Chạy backend
 
@@ -70,7 +70,7 @@ React mặc định dùng dữ liệu mẫu. Đặt `VITE_REAL_MODULES=auth,user
 
 - Dùng [HTTP client](../frontend/src/shared/api/httpClient.ts) với đường dẫn tương đối như `/products`. Client đã thêm `/api/v1`. Dùng React Query cho dữ liệu máy chủ. Phần dùng chung trong `app/`, `layouts/`, `shared/` và `styles/` do TV1 điều phối.
 - Khi API thay đổi, cập nhật kiểu dữ liệu, mẫu JSON, màn hình liên quan và kiểm thử. Xem [phân công](PHAN-CONG-THANH-VIEN.md) trước khi sửa phần liên quan nhiều người.
-- Giữ nguyên V1–V4. Các thay đổi tiếp theo dùng file mới trong `backend/src/main/resources/db/migration/`. Chốt số phiên bản cùng TV4 trước khi merge. Bản `database/schema.sql` độc lập dùng để minh họa và kiểm thử thiết kế ban đầu.
+- Giữ nguyên V1–V5. Các thay đổi tiếp theo dùng file mới trong `backend/src/main/resources/db/migration/`. Chốt số phiên bản cùng TV4 trước khi merge. Bản `database/schema.sql` độc lập dùng để minh họa và kiểm thử thiết kế ban đầu.
 - Chạy kiểm thử trước khi gửi pull request. Lệnh dưới đây chạy trong từng thư mục tương ứng.
 
 | Thư mục | Lệnh PowerShell | Mục đích |
@@ -81,4 +81,4 @@ React mặc định dùng dữ liệu mẫu. Đặt `VITE_REAL_MODULES=auth,user
 | `frontend` | `npm.cmd test` | Kiểm tra các đường dẫn React |
 | `frontend` | `npm.cmd run build` | Kiểm tra TypeScript và tạo bản build Vite |
 
-Với SQL, dùng một database kiểm thử riêng theo [mục 7 của thiết kế database](THIET-KE-DATABASE.md). Nếu đã áp dụng Flyway đến V4 trên database thử trống, chỉ chạy `database/smoke-test.sql`. Kịch bản rollback dữ liệu mẫu nhưng bộ đếm ID có thể tăng.
+Với SQL, dùng một database kiểm thử riêng theo [mục 7 của thiết kế database](THIET-KE-DATABASE.md). Nếu đã áp dụng Flyway đến V5 trên database thử trống, chỉ chạy `database/smoke-test.sql`. Kịch bản rollback dữ liệu mẫu nhưng bộ đếm ID có thể tăng.

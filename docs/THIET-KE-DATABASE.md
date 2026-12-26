@@ -1,6 +1,6 @@
 # Thiết kế dữ liệu PostgreSQL cho cửa hàng laptop
 
-**Ứng dụng sau Flyway V4 có 20 bảng và 3 view** · Spring Boot, React và PostgreSQL · Một cửa hàng, một kho, giao trọn đơn
+**Ứng dụng sau Flyway V5 có 21 bảng và 3 view** · Spring Boot, React và PostgreSQL · Một cửa hàng, một kho, giao trọn đơn
 
 [SQL minh họa ban đầu](../database/schema.sql) · [Kiểm thử trên dữ liệu mẫu](../database/smoke-test.sql) · [Quy tắc SKU](NGHIEP-VU-CAU-HINH.md) · [Luồng đơn và kho](NGHIEP-VU-DON-HANG-TON-KHO.md) · [Đối chiếu QR](NGHIEP-VU-THANH-TOAN-QR.md)
 
@@ -8,7 +8,7 @@
 
 ## 1. Cách đọc mô hình
 
-Sơ đồ tổng quan và `database/schema.sql` giữ mốc 18 bảng ban đầu để tái hiện kiểm thử độc lập và so sánh nâng cấp. Ứng dụng dùng [Flyway](../backend/src/main/resources/db/migration/). Sau V4 có 20 bảng, 57 index gồm 20 khóa chính, không tính `flyway_schema_history` và index của nó. Xem [số liệu trước và sau nâng cấp](tv1-user-auth/NGHIEM-THU.md). TV4 điều phối migration tiếp theo và xác nhận phạm vi cập nhật bản minh họa.
+Sơ đồ tổng quan và `database/schema.sql` giữ mốc 18 bảng ban đầu để tái hiện kiểm thử độc lập và so sánh nâng cấp. Ứng dụng dùng [Flyway](../backend/src/main/resources/db/migration/). Sau V5 có 21 bảng, 59 index gồm 21 khóa chính, không tính `flyway_schema_history` và index của nó. Xem [số liệu trước và sau nâng cấp](tv1-user-auth/NGHIEM-THU.md). TV4 điều phối migration tiếp theo và xác nhận phạm vi cập nhật bản minh họa.
 
 Bắt đầu từ `products` → `product_variants` → `order_items` → `orders`. Khi bán máy, tra kho theo SKU, tra tiền theo đơn. Bốn sơ đồ chi tiết bên dưới chỉ hiện các thuộc tính chính. Bảng lặp lại trên hai sơ đồ vẫn dùng chung một khóa chính.
 
@@ -25,17 +25,19 @@ Bắt đầu từ `products` → `product_variants` → `order_items` → `order
 
 **Quy ước chung.** Trong 18 bảng ban đầu, ID nội bộ dùng `bigint identity`, riêng `product_categories` dùng khóa ghép. Mã hiển thị như A32, DH1042 và LT1042 có ý nghĩa khác nhau. Tiền lưu số nguyên VND, không dùng số thực. Thời điểm dùng `timestamptz`. Xác định ngày kinh doanh theo `Asia/Ho_Chi_Minh`. Dữ liệu danh mục được ngừng bán bằng `active`. Không xóa dây chuyền đơn, thu tiền, biến động kho hoặc lịch sử.
 
-Mục 2 có 10 bảng tài khoản, giỏ và danh mục cùng hai bảng phiên mới. Mục 3 thêm 5 bảng bán hàng. Mục 4 thêm 2 bảng kho. Mục 5 thêm 1 bảng đối chiếu. Tra kiểu dữ liệu, chỉ mục và ràng buộc đầy đủ trong migration.
+Mục 2 có 10 bảng tài khoản, giỏ và danh mục cùng hai bảng phiên và một bảng khôi phục mật khẩu. Mục 3 thêm 5 bảng bán hàng. Mục 4 thêm 2 bảng kho. Mục 5 thêm 1 bảng đối chiếu. Tra kiểu dữ liệu, chỉ mục và ràng buộc đầy đủ trong migration.
 
 ## 2. Tài khoản, giỏ và danh mục
 
 - V2 thay `users.active` bằng `deleted_at`. NULL là đang hoạt động. Khách từng bị khóa nhận mốc thời gian chạy migration vì V1 thiếu giờ khóa. Email vẫn duy nhất kể cả khi ngừng.
 - V3 lưu phiên theo UUID và hash refresh hiện tại. V4 lưu hash đã xoay theo phiên để nhận biết dùng lại token cũ. TV1 quản lý cả hai bảng.
+- [V5](../backend/src/main/resources/db/migration/V5__create_password_reset_requests.sql) lưu tối đa một yêu cầu đặt lại mật khẩu cho mỗi tài khoản. OTP được bảo vệ bằng HMAC-SHA256 gắn với `user_id` và `request_id`. Xác minh thành công thay cặp OTP và hạn bằng SHA-256 của token ngẫu nhiên và hạn riêng. Mỗi cặp cùng có giá trị hoặc cùng NULL. Khi thu hồi, cả hai cặp đều NULL và giữ bộ đếm gửi. Không thêm trạng thái vào `users`.
 
 ```mermaid
 erDiagram
     users ||--o{ cart_items : owns
     users ||--o{ auth_sessions : opens
+    users ||--o| password_reset_requests : requests
     auth_sessions ||--o{ auth_refresh_history : rotates
     product_variants ||--o{ cart_items : selected
     brands ||--o{ products : labels
@@ -52,6 +54,18 @@ erDiagram
         text address
         varchar role
         timestamptz deleted_at
+    }
+    password_reset_requests {
+        bigint user_id PK, FK
+        uuid request_id
+        text otp_hash
+        timestamptz otp_expires_at
+        smallint failed_attempts
+        text reset_token_hash UK
+        timestamptz reset_expires_at
+        timestamptz last_sent_at
+        smallint send_count
+        timestamptz window_started_at
     }
     auth_sessions {
         uuid id PK
@@ -329,7 +343,7 @@ Hai mảng tương ứng từng vị trí, đã gộp SKU trùng. Nếu hợp l�
 
 ## 7. Kiểm tra bản thiết kế
 
-Khi chạy ứng dụng, dùng [hướng dẫn khởi động](KHOI-DONG-DU-AN.md). Flyway áp dụng V1–V4 theo thứ tự. Các lệnh dưới đây dành cho thử nghiệm SQL độc lập của thiết kế ban đầu, không nạp lại lược đồ trên database đã chạy Flyway.
+Khi chạy ứng dụng, dùng [hướng dẫn khởi động](KHOI-DONG-DU-AN.md). Flyway áp dụng V1–V5 theo thứ tự. Các lệnh dưới đây dành cho thử nghiệm SQL độc lập của thiết kế ban đầu, không nạp lại lược đồ trên database đã chạy Flyway.
 
 Trong một database **trống chỉ dành cho thử nghiệm**, chạy từ thư mục gốc bằng tài khoản có quyền tạo bảng và hàm. Thay `laptop_test` bằng tên database thử của nhóm. SQL dùng schema mặc định của kết nối.
 

@@ -38,7 +38,7 @@ Mở [cửa hàng](http://localhost:5173/), [trang quản trị](http://localhos
 
 [Thiết kế PostgreSQL và 4 sơ đồ ERD](docs/THIET-KE-DATABASE.md) · [Lược đồ minh họa ban đầu](database/schema.sql) · [Kiểm thử SQL](database/smoke-test.sql)
 
-Database ứng dụng sau Flyway V4 có **20 bảng và 3 view**, chưa tính bảng lịch sử Flyway. [Sơ đồ tổng quan](images/07-quan-he-du-lieu.svg) và `schema.sql` mô tả 18 bảng ban đầu, trước khi thêm hai bảng phiên đăng nhập. Chỉ nạp `schema.sql` vào database thử riêng để kiểm tra thiết kế ban đầu. Xem mục 7 trong tài liệu thiết kế.
+Database ứng dụng sau Flyway V5 có **21 bảng và 3 view**, chưa tính bảng lịch sử Flyway. [Sơ đồ tổng quan](images/07-quan-he-du-lieu.svg) và `schema.sql` mô tả 18 bảng ban đầu, trước khi thêm hai bảng phiên đăng nhập và bảng [khôi phục mật khẩu qua email](docs/tv1-user-auth/README.md#4-khôi-phục-mật-khẩu-qua-gmail). Chỉ nạp `schema.sql` vào database thử riêng để kiểm tra thiết kế ban đầu. Xem mục 7 trong tài liệu thiết kế.
 
 ## Quy trình bán hàng
 
