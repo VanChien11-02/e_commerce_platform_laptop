@@ -1,5 +1,15 @@
 # Bàn giao xác thực và phân quyền cho TV2–TV5
 
+## Task 11 · Cập nhật sau khi PR #4 vào main
+
+1. Đọc [hướng dẫn xử lý lỗi](../HUONG-DAN-XU-LY-LOI-BACKEND.md). Chuyển import sang `com.laptopstore.common.exception`. Khi tích hợp PR #3 và #5, gỡ các bản trùng của `ApiError`, `AppException` và `GlobalExceptionHandler` trong `com.laptopstore.common` sau khi chuyển hết nơi sử dụng. Chỉ đổi tên bean vẫn để nhiều handler tranh xử lý cùng một lỗi.
+2. **TV2 và TV3** khai báo enum riêng cho nghiệp vụ phụ trách. TV3 kiểm tra rollback đơn khi trừ kho thất bại và giữ hợp đồng `OrderReader` bên dưới.
+3. **TV4** ánh xạ các ràng buộc đã biết sang `DUPLICATE_BANK_REF`, `DUPLICATE_REFUND_REF`, `TRANSFER_LOCKED` trong module thanh toán. Kiểm tra kết quả đối soát nào cần commit và giữ hợp đồng `RefundReader`.
+4. **TV5** bổ sung enum cho danh mục và tồn kho, kiểm thử lỗi tham số, lỗi xung đột và quyền admin. Kiểm tra lại ba GET công khai. TV4 và TV5 tiếp tục thống nhất thứ tự khóa khi cùng cập nhật tồn kho.
+5. Kiểm tra ứng dụng khởi động, định dạng lỗi, trạng thái dữ liệu và CI trên nhánh tích hợp của từng thành viên.
+
+## Tích hợp xác thực
+
 [Chạy hai khách và một admin](README.md) · [Kết quả nghiệm thu](NGHIEM-THU.md) · [Phân công](../PHAN-CONG-THANH-VIEN.md)
 
 Đây là quy ước tích hợp do nhóm đề xuất. Các đường dẫn ngoài TV1 trong [hướng dẫn frontend](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) còn chờ chủ module xác nhận.

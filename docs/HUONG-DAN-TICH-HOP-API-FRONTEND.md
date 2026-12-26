@@ -191,7 +191,9 @@ Các tab cùng origin dùng chung cookie. React đợi khôi phục phiên trư�
 | HTTP | Mã ví dụ | Xử lý |
 |---|---|---|
 | 400, 409 | `VALIDATION_ERROR`, `EMAIL_EXISTS` | Hiển thị lỗi trường hoặc báo email đã dùng. |
-| 400 | `WRONG_PASSWORD` | Báo mật khẩu hiện tại không đúng, giữ nguyên phiên đăng nhập. |
+| 400 | `MALFORMED_JSON` | Kiểm tra cú pháp JSON. Sai kiểu hoặc thừa trường vẫn là `VALIDATION_ERROR`. |
+| 400 | `WRONG_PASSWORD` | Hiển thị `fieldErrors.currentPassword` và giữ nguyên phiên đăng nhập. |
+| 400 | `PASSWORD_SAME_AS_CURRENT` | Hiển thị `fieldErrors.newPassword` ở cả luồng đổi và đặt lại mật khẩu. Cho phép nhập lại khi phiên hoặc quyền đặt lại còn hiệu lực. |
 | 401 | `INVALID_CREDENTIALS` | Báo đăng nhập thất bại, không phân biệt email chưa tồn tại với tài khoản đã ngừng. |
 | 401 | `TOKEN_EXPIRED` | Refresh một lần nếu còn phiên. |
 | 401 | `UNAUTHENTICATED`, `INVALID_TOKEN`, `SESSION_REVOKED`, `INVALID_REFRESH_TOKEN` | Xóa danh tính trong bộ nhớ, yêu cầu đăng nhập lại. |

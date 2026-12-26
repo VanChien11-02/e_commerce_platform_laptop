@@ -2,7 +2,22 @@
 
 [Triển khai và demo](README.md) · [Bàn giao TV2–TV5](PHOI-HOP.md) · [Collection](../postman/TV1.postman_collection.json) · [Kiểm thử hợp đồng](../../backend/src/test/java/com/laptopstore/auth/Tv1AcceptanceIT.java)
 
-## Kết quả cuối trên nhánh TV1
+## Task 11 · Chuẩn hóa lỗi và kiểm tra mật khẩu trùng
+
+Kiểm tra backend `9c12a0a` và frontend `6f264a7` trên `feature/tv1-backend`. Xem [hợp đồng lỗi](../HUONG-DAN-XU-LY-LOI-BACKEND.md) và [việc cần phối hợp](PHOI-HOP.md).
+
+| Hạng mục | Kết quả |
+|---|---|
+| Trước thay đổi tại `4b6e9ae` | 47 unit test và 83 integration test backend, 81 test frontend. |
+| Maven `-Pintegration clean verify` với PostgreSQL 17 riêng | 57/57 unit test và 84/84 integration test đạt. Không bỏ qua ca nào. Chạy thiếu `TEST_DB_URL` bị từ chối đúng dự kiến. Máy chạy JDK 24 với release 21, bản Docker dùng Java 21. |
+| Frontend | 83/83 test và build đạt ở cả chế độ mock và `VITE_REAL_MODULES=auth,user`. Vite cảnh báo gói JS khoảng 738 kB sau minify. |
+| Docker độc lập, SMTP tắt | Cả ba service healthy. Health qua Vite trả `UP`. OpenAPI có 14 thao tác TV1 ngoài health, `ApiError` đủ bốn trường. Flyway V1–V5 thành công. Smoke test SQL đạt và rollback. |
+| Request qua Vite | JSON sai cú pháp trả 400 `MALFORMED_JSON`. Gửi thừa trường role lúc đăng ký trả 400 `VALIDATION_ERROR`. Đăng ký hợp lệ trả 201. |
+| Phiên và mật khẩu qua Vite | Sai mật khẩu hiện tại trả 400 `WRONG_PASSWORD`. Mật khẩu trùng có khoảng trắng trả 400 `PASSWORD_SAME_AS_CURRENT`. Cả hai trả lỗi đúng trường. Đọc hồ sơ sau đó vẫn trả 200. Đổi thành công trả 204, JWT cũ nhận 401 `SESSION_REVOKED`. |
+
+MockMvc kiểm tra lỗi MVC, lỗi nghiệp vụ của hai module giả lập, lỗi xác thực và rollback. Kiểm thử PostgreSQL xác nhận OTP sai vẫn được ghi nhận và quyền reset còn dùng được sau khi từ chối mật khẩu trùng. Giao diện có kiểm thử kết xuất React và hành vi mock. Lượt này chưa thao tác trực tiếp trên trình duyệt, chưa thử lại Gmail thật và chưa tích hợp nhánh TV4, TV5.
+
+## Kết quả trước Task 11
 
 Ngày 26/12/2026 (UTC+7), kiểm tra mã ứng dụng tại `b3e263d` trên nhánh `feature/tv1-backend`. **Đạt trong phạm vi TV1.** Các bài thử cần dịch vụ thật của TV2–TV5 còn chờ tích hợp ở mục 3. Xem [tổng quan triển khai](TRIEN-KHAI.md) và kiểm tra trạng thái [CI](../../.github/workflows/ci.yml) trên chính PR trước khi merge.
 

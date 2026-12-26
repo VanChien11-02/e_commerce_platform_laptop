@@ -1,5 +1,7 @@
 # Chạy và demo tài khoản TV1
 
+**Task 11.** Xem [quy ước xử lý lỗi](../HUONG-DAN-XU-LY-LOI-BACKEND.md). Khi thử đổi mật khẩu, nhập đúng mật khẩu hiện tại rồi dùng lại chính mật khẩu đó ở ô mới, có thể thêm khoảng trắng hai đầu. Lỗi xuất hiện dưới ô mật khẩu mới và các phiên vẫn hoạt động. Thử lại với mật khẩu khác để kiểm tra thu hồi phiên. Nếu dùng OTP, bạn có thể sửa mật khẩu mới mà không phải xin lại mã khi quyền đặt lại còn hiệu lực.
+
 [Tổng quan triển khai](TRIEN-KHAI.md) · [Bàn giao TV2–TV5](PHOI-HOP.md) · [Kết quả kiểm thử](NGHIEM-THU.md) · [Hợp đồng 14 API](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) · [Postman 11 yêu cầu](../postman/TV1.postman_collection.json)
 
 React mặc định dùng dữ liệu mẫu. Để thử đăng ký, phiên đăng nhập, hồ sơ và quản lý tài khoản trên PostgreSQL, bật đồng thời `auth,user`. **Ngừng một khách đang hoạt động hiện trả 503** khi chưa xác minh được đơn và khoản hoàn. Mục 4 hướng dẫn bật riêng ba API khôi phục mật khẩu. Bộ Postman hiện có chạy được khi tắt email.

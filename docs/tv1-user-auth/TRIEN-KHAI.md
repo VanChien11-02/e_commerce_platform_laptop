@@ -1,6 +1,12 @@
 # Bàn giao TV1 · Tài khoản, xác thực và phân quyền
 
-Nhánh `feature/tv1-backend` · Mã ứng dụng `b3e263d` · Nghiệm thu ngày 26/12/2026
+Nhánh `feature/tv1-backend` · [Kết quả theo từng đợt nghiệm thu](NGHIEM-THU.md)
+
+## Task 11 · Lỗi API và đổi mật khẩu
+
+- Mỗi module dùng một enum thực hiện `ErrorCode`. [Quy ước chung](../HUONG-DAN-XU-LY-LOI-BACKEND.md) mô tả `AppException`, các lỗi MVC và định dạng `ApiError`. Các lỗi xác thực và phân quyền từ filter vẫn đi qua hai handler của Security.
+- [PasswordChange](../../backend/src/main/java/com/laptopstore/user/service/PasswordChange.java) dùng chung cho đổi mật khẩu khi đăng nhập và đặt lại qua OTP. Sau khi xác minh mật khẩu hiện tại hoặc quyền đặt lại, User so sánh mật khẩu mới đã chuẩn hóa với hash đang lưu trên bản ghi đã khóa. Trùng mật khẩu trả 400 `PASSWORD_SAME_AS_CURRENT`, giữ hash, phiên và quyền đặt lại. Thành công mới cập nhật hash và phát sự kiện thu hồi quyền. Không lưu lịch sử mật khẩu và không thêm migration.
+- Khi xác minh OTP thất bại, service trả kết quả để lưu số lần sai trước khi controller ném `AppException`. Khi mật khẩu trùng, service có thể ném lỗi ngay vì không có thay đổi nào cần lưu.
 
 TV1 đã kết nối giao diện tài khoản với 14 thao tác API trên PostgreSQL. Có thể kiểm tra đăng ký, đăng nhập, hồ sơ, quyền quản trị và khôi phục mật khẩu qua email. **Ngừng tài khoản đang hoạt động còn chờ TV3 và TV4** cung cấp dữ liệu đơn hàng và khoản hoàn. Trong lúc chưa xác minh được giao dịch, hệ thống giữ nguyên tài khoản và các phiên.
 
