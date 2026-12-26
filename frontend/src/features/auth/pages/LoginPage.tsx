@@ -88,6 +88,11 @@ export function LoginPage() {
                 placeholder="Nhập mật khẩu"
               />
               {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>}
+              {!isModuleMockEnabled('auth') && (
+                <Link to="/forgot-password" className="mt-2 block text-right text-sm font-semibold text-blue-600 hover:underline">
+                  Quên mật khẩu?
+                </Link>
+              )}
             </div>
 
             <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>

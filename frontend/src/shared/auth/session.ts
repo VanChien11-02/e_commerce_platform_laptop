@@ -140,6 +140,22 @@ export class BrowserSession {
     })
   }
 
+  recover(action: 'forgot-password' | 'verify-otp' | 'reset-password', payload: object, requestId?: string) {
+    const version = this.version
+    return this.locked(version, async () => {
+      const response = await this.api.request({
+        method: 'post', url: '/auth/' + action, data: payload,
+        headers: requestId ? { 'X-Reset-Request': requestId } : undefined,
+      })
+      this.check(version)
+      if (action === 'reset-password') {
+        this.publish('out')
+        this.replace()
+      }
+      return response
+    })
+  }
+
   async logout() {
     this.check(this.version)
     if (!this.state.initializing && !this.state.user) {

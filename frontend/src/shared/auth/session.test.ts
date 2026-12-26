@@ -38,6 +38,42 @@ async function restoredTab() {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('BrowserSession', () => {
+  it('uses CSRF without bearer or retries and signs out other tabs only after reset succeeds', async () => {
+    shareStorage()
+    const tab = await restoredTab()
+    const other = await restoredTab()
+    const id = crypto.randomUUID()
+    tab.request.mockResolvedValueOnce({ data: { message: 'Đã nhận' } })
+      .mockResolvedValueOnce({ headers: { 'x-reset-request': id } })
+      .mockRejectedValueOnce(expired)
+      .mockResolvedValueOnce({})
+    await tab.session.recover('forgot-password', { email: user.email })
+    const verified = await tab.session.recover('verify-otp', { email: user.email, otp: '000001' })
+    expect(verified.headers['x-reset-request']).toBe(id)
+    const reset = () => tab.session.recover('reset-password', { newPassword: 'fixture' }, id)
+    await expect(reset()).rejects.toBe(expired)
+    expect(tab.session.snapshot().user).toEqual(user)
+    await reset()
+    expect(tab.request.mock.calls.map(([c]) => c.url)).toEqual([
+      '/auth/forgot-password', '/auth/verify-otp', '/auth/reset-password', '/auth/reset-password',
+    ])
+    for (const [config] of tab.request.mock.calls) expect(config.headers?.Authorization).toBeUndefined()
+    expect(tab.request.mock.calls.at(-1)?.[0].headers?.['X-Reset-Request']).toBe(id)
+    expect(tab.session.snapshot().user).toBeNull()
+    other.session.syncTabs()
+    expect(other.session.snapshot().user).toBeNull()
+  })
+
+  it('bootstraps CSRF before public recovery and refreshes it only on explicit resubmission', async () => {
+    const { session, request } = setup()
+    request.mockResolvedValueOnce({}).mockRejectedValueOnce(failure(403, 'CSRF_INVALID')).mockResolvedValue({})
+    const submit = () => session.recover('forgot-password', { email: user.email })
+    await expect(submit()).rejects.toThrow()
+    expect(request).toHaveBeenCalledTimes(2)
+    await submit()
+    expect(request.mock.calls.map(([c]) => c.url)).toEqual(['/health', '/auth/forgot-password', '/health', '/auth/forgot-password'])
+  })
+
   it('waits for health and a single refresh during slow bootstrap and reload', async () => {
     const { request, session } = setup()
     let finish!: () => void
