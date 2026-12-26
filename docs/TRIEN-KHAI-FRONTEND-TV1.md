@@ -1,6 +1,6 @@
 # Triển khai Frontend — Vai trò TV1 (Blue Retail Pro v3)
 
-Tài liệu mô tả hiện trạng triển khai toàn bộ giao diện khách hàng và quản trị của **TV1** trên nhánh `feat/tv1-frontend-ui`. Dùng làm tài liệu tham chiếu chung cho cả nhóm 5 thành viên khi chạy thử, góp ý nghiệp vụ và chụp bằng chứng báo cáo.
+Tài liệu mô tả giao diện khách hàng và quản trị của **TV1** ở chế độ demo mặc định. Khi bật `VITE_REAL_MODULES=auth,user`, bốn trang đăng ký, đăng nhập, hồ sơ và quản lý tài khoản gọi API thật. Các chức năng mua hàng và quản trị còn dùng dữ liệu mẫu chỉ mở ở chế độ demo. Xem [hướng dẫn bật API thật](./HUONG-DAN-TICH-HOP-API-FRONTEND.md). Dùng làm tài liệu tham chiếu chung cho cả nhóm 5 thành viên khi chạy thử, góp ý nghiệp vụ và chụp bằng chứng báo cáo.
 
 **Tài liệu liên quan:** [Phân công 5 thành viên](./PHAN-CONG-THANH-VIEN.md) · [Hướng dẫn tích hợp API cho TV2–TV5](./HUONG-DAN-TICH-HOP-API-FRONTEND.md) · [Thiết kế chi tiết TV1](./superpowers/specs/2026-12-24-tv1-frontend-ui-design.md) · [Kế hoạch 8 task](./superpowers/plans/2026-12-24-tv1-frontend-ui.md)
 
@@ -37,12 +37,12 @@ Toàn bộ route được cấu hình trong [frontend/src/app/routes.tsx](../fro
 | `/login` | Đăng nhập (+ điền nhanh tài khoản mẫu) | `auth` | Công khai | `features/auth/pages/LoginPage.tsx` |
 | `/register` | Đăng ký khách hàng (`CUSTOMER`) | `auth` | Công khai | `features/auth/pages/RegisterPage.tsx` |
 | `/profile` | Hồ sơ, địa chỉ mặc định & đổi mật khẩu | `user` | Đăng nhập | `features/user/pages/ProfilePage.tsx` |
-| `/cart` | Giỏ hàng theo từng SKU (chưa giữ máy) | `cart` | Đăng nhập | `features/cart/pages/CartPage.tsx` |
-| `/checkout` | Đặt hàng, áp voucher `LAP300`, chọn COD/QR | `checkout` + `voucher` | Đăng nhập | `features/checkout/pages/CheckoutPage.tsx` |
-| `/orders` | Danh sách đơn hàng của tôi | `order` | Đăng nhập | `features/order/pages/OrdersPage.tsx` |
-| `/orders/:id` | Chi tiết đơn, timeline, hủy & tra bảo hành | `order` | Chủ đơn / Admin | `features/order/pages/OrderDetailPage.tsx` |
-| `/orders/:id/payment` | Mã QR, hạn chuyển 15p / hạn giữ 30p, báo chuyển | `payment` | Chủ đơn / Admin | `features/payment/pages/OrderPaymentPage.tsx` |
-| `/orders/:id/review` | Đánh giá từng dòng đơn đã giao (`DELIVERED`) | `review` | Chủ đơn | `features/review/pages/ReviewPage.tsx` |
+| `/cart` | Giỏ hàng theo từng SKU (chưa giữ máy) | `cart` | CUSTOMER | `features/cart/pages/CartPage.tsx` |
+| `/checkout` | Đặt hàng, áp voucher `LAP300`, chọn COD/QR | `checkout` + `voucher` | CUSTOMER | `features/checkout/pages/CheckoutPage.tsx` |
+| `/orders` | Danh sách đơn hàng của tôi | `order` | CUSTOMER | `features/order/pages/OrdersPage.tsx` |
+| `/orders/:id` | Chi tiết đơn, timeline, hủy & tra bảo hành | `order` | CUSTOMER là chủ đơn | `features/order/pages/OrderDetailPage.tsx` |
+| `/orders/:id/payment` | Mã QR, hạn chuyển 15p / hạn giữ 30p, báo chuyển | `payment` | CUSTOMER là chủ đơn | `features/payment/pages/OrderPaymentPage.tsx` |
+| `/orders/:id/review` | Đánh giá từng dòng đơn đã giao (`DELIVERED`) | `review` | CUSTOMER là chủ đơn | `features/review/pages/ReviewPage.tsx` |
 
 ### Khu Quản trị (`AdminLayout` — chặn `GUEST` về `/login`, chặn `CUSTOMER` bằng màn 403)
 
@@ -55,7 +55,7 @@ Toàn bộ route được cấu hình trong [frontend/src/app/routes.tsx](../fro
 | `/admin/inventory` | Bảng `sku_inventory`, nhập lô, kiểm kê & nhật ký kho | `inventory` | TV5 | `features/inventory/pages/AdminInventoryPage.tsx` |
 | `/admin/suppliers` | Quản lý nhà cung cấp | `inventory` | TV5 | `features/inventory/pages/AdminSuppliersPage.tsx` |
 | `/admin/vouchers` | Quản lý mã giảm giá cố định / phần trăm | `voucher` | TV2 | `features/voucher/pages/AdminVouchersPage.tsx` |
-| `/admin/users` | Quản lý & khóa/mở khóa tài khoản | `user` | TV1 | `features/user/pages/AdminUsersPage.tsx` |
+| `/admin/users` | Quản lý, ngừng hoạt động và khôi phục tài khoản khách hàng | `user` | TV1 | `features/user/pages/AdminUsersPage.tsx` |
 
 ---
 
@@ -100,9 +100,11 @@ npm.cmd run build   # Kiểm tra TypeScript (tsc --noEmit) và build Vite
 
 *(Lưu ý trên Windows có dấu tiếng Việt trong đường dẫn: nếu `vite build` gặp lỗi `EPERM` khi xóa `dist/assets`, chạy `.\node_modules\.bin\tsc.cmd --noEmit` và `.\node_modules\.bin\vite.cmd build --emptyOutDir false`.)*
 
-Phạm vi kiểm thử tự động (**39 bài kiểm thử**)
-- `src/app/routes.test.ts` (20 tests): xác nhận đủ 20 route khách & admin khớp chính xác, không rơi về `*`.
-- `src/shared/mock/mockStore.test.ts` (10 tests): lọc đồng thời trên cùng 1 SKU (`RAM 32 GB`, `< 17tr`, `SSD 1 TB`), voucher `LAP300`/`SV10`/`HETLUOT`, giữ hàng QR chặn đơn COD `DH1041`, idempotency `requestKey` qua mốc `20:30`, từ chối duyệt QR quá hạn giữ & chặn trùng `bankReference`, khóa hoàn tiền đơn lẻ & tự gắn `PENDING` cho khoản chuyển thiếu khi đơn hết hạn/hủy, bảo toàn bản chụp giá/bảo hành đơn cũ, kiểm soát quyền sở hữu đơn và tính hạn bảo hành theo múi giờ `Asia/Ho_Chi_Minh`.
-- `src/shared/auth/routeAccess.test.ts` (3 tests): ma trận quyền `GUEST` / `CUSTOMER` / `ADMIN`.
+Phạm vi kiểm thử tự động
+- `src/shared/auth/session.test.ts` kiểm tra khôi phục phiên, đăng xuất, đổi tài khoản, cô lập cache và điều phối refresh giữa các tab.
+- `src/features/user/api.test.ts` kiểm tra hai chế độ dữ liệu, phân trang, lọc trạng thái và chuẩn hóa mật khẩu.
+- `src/app/routes.test.ts` kiểm tra quyền mua hàng và xác nhận đủ 20 route khách & admin khớp chính xác, không rơi về `*`.
+- `src/shared/mock/mockStore.test.ts` kiểm tra lọc đồng thời trên cùng 1 SKU (`RAM 32 GB`, `< 17tr`, `SSD 1 TB`), voucher `LAP300`/`SV10`/`HETLUOT`, giữ hàng QR chặn đơn COD `DH1041`, idempotency `requestKey` qua mốc `20:30`, từ chối duyệt QR quá hạn giữ & chặn trùng `bankReference`, khóa hoàn tiền đơn lẻ & tự gắn `PENDING` cho khoản chuyển thiếu khi đơn hết hạn/hủy, bảo toàn bản chụp giá/bảo hành đơn cũ, kiểm soát quyền sở hữu đơn và tính hạn bảo hành theo múi giờ `Asia/Ho_Chi_Minh`.
+- `src/shared/auth/routeAccess.test.ts` kiểm tra khởi tạo phiên và ma trận quyền `GUEST` / `CUSTOMER` / `ADMIN`.
 - `src/features/catalog/utils/laptopPose.test.ts` (3 test) kiểm tra tư thế đầu và cuối, chiều mở và xoay khi cuộn hai chiều, giới hạn khi cuộn quá đoạn hiệu ứng và khi không có khoảng cuộn.
 - `src/features/cart/cartFlight.test.ts` (3 test) kiểm tra vị trí xuất phát và đích đến của ảnh thu nhỏ, kể cả khi ảnh sản phẩm bị che, nằm ngoài màn hình hoặc chưa có ảnh.

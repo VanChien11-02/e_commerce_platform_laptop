@@ -32,12 +32,12 @@ Hiện tại ứng dụng chạy mặc định bằng `src/shared/mock/mockStore
 - Để bật API thật cho từng module trên máy cá nhân, tạo file `frontend/.env.local` (Git bỏ qua file này):
 
 ```env
-# Bật API thật cho các module đã hoàn thiện backend (theo thứ tự phụ thuộc)
-VITE_REAL_MODULES=auth,user,catalog,inventory
-
-# Hoặc chuyển toàn bộ frontend sang API thật
-# VITE_USE_MOCK=false
+VITE_REAL_MODULES=auth,user
 ```
+
+Khởi động lại Vite sau khi thay đổi cấu hình. Khi dùng Docker Compose, đặt `VITE_REAL_MODULES=auth,user` trong môi trường chạy Compose tại thư mục gốc rồi chạy `docker compose up -d --build`. Biến trong `frontend/.env.local` dành cho Vite chạy trực tiếp. Để về demo, bỏ biến ở nơi đã đặt và khởi động lại Vite hoặc tạo lại dịch vụ frontend. Compose mặc định dùng mock.
+
+Hai module TV1 bật cùng nhau ngay cả khi chỉ khai báo một trong hai tên. Tránh dùng `VITE_USE_MOCK=false` khi API của các module khác chưa sẵn sàng. Ở chế độ thật, khách có thể xem danh mục mẫu công khai nhưng không thể mua hàng bằng ID thật trên dữ liệu mẫu. Các trang quản trị còn dùng dữ liệu mẫu chuyển ADMIN tới `/admin/users`. Nút điền nhanh, chuyển vai trò và dữ liệu riêng tư trong demo chỉ dùng được khi auth chạy mock.
 
 **Thứ tự bật API thật bắt buộc (không pha trộn ID giữa PostgreSQL và `mockStore`):**
 1. `auth` + `user` (JWT thật cho `/api/v1/admin/**` và các endpoint yêu cầu đăng nhập)
@@ -50,7 +50,7 @@ VITE_REAL_MODULES=auth,user,catalog,inventory
 ## 3. Quy trình 3 bước để nối API Spring Boot thật cho module của bạn
 
 ### Bước 1: Kiểm tra kiểu dữ liệu & hợp đồng lỗi
-- Mọi lời gọi API thật đi qua [httpClient.ts](../frontend/src/shared/api/httpClient.ts) (đã gắn sẵn `baseURL: '/api/v1'` và header `Authorization: Bearer <token>`).
+- Dùng [httpClient.ts](../frontend/src/shared/api/httpClient.ts) cho các API nghiệp vụ. [session.ts](../frontend/src/shared/auth/session.ts) đặt tiền tố `/api/v1`, tự gắn Bearer khi có phiên và xử lý riêng các POST auth.
 - Backend nên trả lỗi JSON theo cấu trúc `ApiError` mà `normalizeApiError(err)` đang đọc:
 
 ```json
@@ -82,15 +82,21 @@ Chỉnh lại đường dẫn REST và kiểu request/response ở nhánh `httpC
 
 ---
 
-## 4. Thử API xác thực, hồ sơ và quản trị qua Vite sau Task 07
+## 4. Thử API xác thực, hồ sơ và quản trị qua Vite sau Task 08
 
-Có thể thử `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (200), `POST /api/v1/auth/refresh` (200), `POST /api/v1/auth/logout` (204), `GET /api/v1/users/me` (200) cùng hai PUT hồ sơ và bốn API quản trị bên dưới từ một trang cùng origin qua proxy Vite. Giao diện và các module chưa tích hợp vẫn dùng mock. React chưa tự refresh cho đến Task 08.
+Có thể thử `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (200), `POST /api/v1/auth/refresh` (200), `POST /api/v1/auth/logout` (204), `GET /api/v1/users/me` (200) cùng hai PUT hồ sơ và bốn API quản trị bên dưới từ một trang cùng origin qua proxy Vite. Thử trên cùng một địa chỉ Vite, ví dụ `http://localhost:5173`. Dùng nhất quán tên máy và cổng ở các tab.
+
+1. Đăng ký tại `/register`, dùng lại email đó để kiểm tra lỗi 409 rồi mở `/profile`. Sửa tên, xóa địa chỉ và lưu. Kiểm tra tên ở đầu trang và sau F5.
+2. Mở hồ sơ ở hai tab, F5 cùng lúc rồi đăng xuất ở một tab. Cả hai tab đều phải mất quyền truy cập. Đăng nhập lại ở hai trình duyệt riêng và đổi mật khẩu ở một nơi. Trình duyệt còn lại phải yêu cầu đăng nhập lại khi gọi API được bảo vệ tiếp theo.
+3. Với CUSTOMER, mở `/admin/users` để kiểm tra màn hình 403. Với ADMIN, tìm theo tên hoặc email, đổi trạng thái lọc, xem chi tiết và xác nhận thao tác. Khi thiếu bộ đọc TV3 hoặc TV4, kiểm tra thông báo 503 và xác minh tài khoản vẫn hoạt động.
+
+Ảnh minh chứng đã che dữ liệu nhạy cảm · [Hồ sơ](demo/tv1/task08/profile.png) · [Quản lý tài khoản](demo/tv1/task08/admin.png)
 
 ### Chạy cục bộ và tạo dữ liệu thử
 
 Compose mặc định dùng profile `dev`, tự sinh cặp khóa RS256 trong bộ nhớ và không tạo tài khoản. Khi chạy backend trực tiếp, đặt các biến trong [backend/.env.example](../backend/.env.example) vào môi trường tiến trình. Spring Boot không tự nạp tệp `.env`. Sau khi khởi động lại với khóa tạm, JWT cũ mất hiệu lực. Nếu cookie và phiên còn hạn, có thể gọi refresh để nhận JWT mới.
 
-Để dùng bộ dữ liệu thử, đặt `SPRING_PROFILES_ACTIVE=dev,demo` cùng ba biến mật khẩu sau trong môi trường của terminal trước khi chạy `docker compose up -d --build`. Chọn ba giá trị ngẫu nhiên khác nhau, mỗi giá trị ít nhất 8 ký tự Unicode và tối đa 72 byte UTF-8. Không ghi mật khẩu, khóa hay token vào Git, log hoặc ảnh chụp.
+Để dùng bộ dữ liệu thử, đặt `SPRING_PROFILES_ACTIVE=dev,demo` cùng ba biến mật khẩu sau trong môi trường của terminal trước khi chạy `docker compose up -d --build`. Sau khi bỏ khoảng trắng hai đầu, ba giá trị ngẫu nhiên phải khác nhau, mỗi giá trị ít nhất 8 ký tự Unicode và tối đa 72 byte UTF-8. Không ghi mật khẩu, khóa hay token vào Git, log hoặc ảnh chụp.
 
 | Email | Vai trò | Biến môi trường |
 |---|---|---|
@@ -135,7 +141,9 @@ CUSTOMER và ADMIN đều có thể cập nhật tài khoản của mình. Gửi
 | PUT | Nội dung JSON | Khi thành công |
 |---|---|---|
 | `/api/v1/users/me` | `fullName` là chuỗi còn ký tự sau khi bỏ khoảng trắng ở hai đầu. `phone` là chuỗi 9–20 chữ số. Gửi `address` dạng chuỗi để lưu, gửi `null` hoặc bỏ trường để xóa địa chỉ mặc định. | 200 với hồ sơ như `GET /api/v1/users/me`. Dùng kết quả để cập nhật giao diện. Địa chỉ giao hàng của đơn đã tạo giữ nguyên. |
-| `/api/v1/users/me/password` | `currentPassword` và `newPassword` là chuỗi. Mật khẩu mới theo quy tắc đăng ký, tối thiểu 8 ký tự Unicode (đếm theo code point) và tối đa 72 byte UTF-8. Không áp dụng độ dài tối thiểu này khi đăng nhập hay kiểm tra mật khẩu hiện tại. Giữ nguyên khoảng trắng của cả hai mật khẩu. | 204 không có body. Bỏ qua `response.json()`. Server thu hồi mọi phiên của tài khoản, xóa cookie refresh và cấp cookie CSRF mới. |
+| `/api/v1/users/me/password` | `currentPassword` và `newPassword` là chuỗi. Mật khẩu mới theo quy tắc đăng ký, tối thiểu 8 ký tự Unicode (đếm theo code point) và tối đa 72 byte UTF-8. Không áp dụng độ dài tối thiểu này khi đăng nhập hay kiểm tra mật khẩu hiện tại. Áp dụng giới hạn sau khi bỏ khoảng trắng hai đầu. | 204 không có body. Bỏ qua `response.json()`. Server thu hồi mọi phiên của tài khoản, xóa cookie refresh và cấp cookie CSRF mới. |
+
+Đăng ký, xác nhận mật khẩu, đăng nhập và đổi mật khẩu cùng bỏ khoảng trắng hai đầu theo `String.trim()` của JavaScript và giữ nguyên khoảng trắng ở giữa. Với mật khẩu đăng nhập và `currentPassword`, React gửi chuỗi gốc để server có thể kiểm tra chính xác mật khẩu cũ từng lưu cả khoảng trắng. Server thử chuỗi đã chuẩn hóa trước. Nếu không khớp, server chỉ thử lại với chuỗi gốc khi hai chuỗi khác nhau và chuỗi gốc không quá 72 byte UTF-8. Không cắt chuỗi để vừa giới hạn BCrypt. Giao diện mock cũng áp dụng quy tắc này.
 
 Sau 204 đổi mật khẩu, xóa access token và dữ liệu riêng tư trong bộ nhớ, bỏ qua kết quả refresh cũ về trễ và chuyển đến trang đăng nhập. Không tự refresh. Khi thử bằng hai hồ sơ trình duyệt của cùng tài khoản, cả hai JWT cũ phải nhận 401 `SESSION_REVOKED` trên `GET /api/v1/users/me` và cả hai phiên đều không refresh được. Phiên của người khác vẫn dùng được.
 
@@ -162,7 +170,7 @@ async function updateSession(action: 'refresh' | 'logout') {
 
 Refresh thay cookie và JWT, giữ nguyên `sid` và hạn phiên. Dùng lại token đã đổi khiến server thu hồi phiên đó. Logout thu hồi phiên của cookie hiện tại và xóa cookie cùng tên, cùng path. Gọi lại vẫn nhận 204. Để kiểm thử hai phiên của cùng tài khoản, dùng hai hồ sơ trình duyệt riêng. Đăng xuất ở hồ sơ thứ nhất rồi thử gọi `me` bằng JWT còn hạn ở cả hai. Hồ sơ thứ nhất phải nhận 401, hồ sơ thứ hai vẫn nhận 200.
 
-Các tab cùng origin dùng chung cookie. Hai lần refresh song song có thể buộc đăng nhập lại dù một lần nhận 200. Task 08 cần dùng chung một promise trong tab và điều phối giữa các tab. Chỉ tự refresh khi khởi tạo phiên hoặc gặp `TOKEN_EXPIRED`. Thử lại yêu cầu tối đa một lần sau lỗi xác thực trước controller. Không tự gửi lại thao tác ghi sau timeout hoặc lỗi mạng, không refresh khi gặp 403. Khi đăng xuất hoặc đổi tài khoản, xóa cache riêng tư và bỏ qua kết quả refresh cũ về trễ.
+Các tab cùng origin dùng chung cookie. React đợi khôi phục phiên trước khi kiểm tra quyền. Trong một tab, các yêu cầu dùng chung một promise refresh. Trình duyệt hỗ trợ Web Locks sẽ tuần tự hóa các thao tác dùng hoặc thay đổi cookie phiên giữa các tab. Khi không có Web Locks, mỗi tab tự xếp hàng và yêu cầu đăng nhập lại nếu phiên bị thu hồi. Khi đổi danh tính, các tab nhận tín hiệu qua sự kiện storage. Khóa `laptopstore_session_change_v1` chỉ chứa trạng thái và mã thay đổi ngẫu nhiên. Khi khởi động, React xóa riêng khóa JWT cũ `laptopstore_jwt_v1`. Chỉ tự refresh khi khởi tạo phiên hoặc gặp `TOKEN_EXPIRED`. Thử lại yêu cầu tối đa một lần sau lỗi xác thực trước controller. Không tự gửi lại thao tác ghi sau timeout hoặc lỗi mạng, không refresh khi gặp 403. Khi đăng xuất hoặc đổi tài khoản, xóa cache riêng tư và bỏ qua kết quả refresh cũ về trễ.
 
 | HTTP | Mã ví dụ | Xử lý |
 |---|---|---|
@@ -193,7 +201,7 @@ Ví dụ `GET /api/v1/admin/users?status=ALL&q=an&page=0&size=20&sort=createdAt,
 
 Tham số sai trả 400 `VALIDATION_ERROR`. Đích là ADMIN (kể cả chính mình) trả 403 `ADMIN_ACTION_FORBIDDEN` khi thay đổi trạng thái. ID không tồn tại trả 404 `USER_NOT_FOUND`. Khi ngừng, 409 `USER_HAS_PENDING_ORDERS` hoặc `USER_HAS_PENDING_REFUND` nghĩa là còn giao dịch cần xử lý. Với 503 `ACCOUNT_CHECK_UNAVAILABLE`, chưa thể kiểm tra. Cả 409 và 503 đều giữ nguyên tài khoản và các phiên.
 
-**Giới hạn tích hợp Task 07.** Nhánh TV1 chưa có dịch vụ đọc của TV3 và TV4. DELETE trên CUSTOMER đang hoạt động trả 503 cho tới khi đủ cả hai bean của `AccountClosureChecksAdapter`. Kiểm thử PostgreSQL dùng bộ đọc riêng trong mã test theo đề xuất sau.
+**Giới hạn tích hợp sau Task 08.** Nhánh TV1 chưa có dịch vụ đọc của TV3 và TV4. DELETE trên CUSTOMER đang hoạt động trả 503 cho tới khi đủ cả hai bean của `AccountClosureChecksAdapter`. Kiểm thử PostgreSQL dùng bộ đọc riêng trong mã test theo đề xuất sau.
 
 - TV3 xác nhận `OrderReader.hasPendingOrders` với `PENDING`, `CONFIRMED`, `SHIPPING`, `RETURNING`. Các trạng thái `DELIVERED`, `CANCELLED`, `RETURNED` không tự chặn.
 - TV4 xác nhận `RefundReader.hasPendingRefund` dựa trên `bank_transactions.refund_status=PENDING` qua `order_id → orders.user_id`, kể cả đơn đã hủy. TV3 và TV4 còn cần chốt `REVIEW_REQUIRED` và giao dịch chưa gắn đơn. Không suy ra người mua từ nội dung chuyển khoản. Chỉ trả false khi đã xác nhận không có vướng mắc. Nếu không xác định được, ném ngoại lệ để API trả 503.
@@ -211,7 +219,7 @@ Các đường dẫn dưới đây là bản nháp thống nhất ban đầu (nh
 
 | Module | Endpoint đề xuất |
 |---|---|
-| **TV1 (`auth`, `user`)** | 11 API ở mục 4 đã có đường dẫn backend. Chờ nối React ở Task 08 và nghiệm thu điều kiện ngừng với TV2–TV4. |
+| **TV1 (`auth`, `user`)** | React đã gọi 11 API ở mục 4. Chờ nghiệm thu điều kiện ngừng với TV2–TV4. |
 | **TV5 (`catalog`, `inventory`)** | `GET /products`, `GET /products/:slug`, `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
 | **TV2 (`cart`, `voucher`, `checkout`)** | `GET /cart`, `PATCH/DELETE /cart/items/:id`, `POST /vouchers/preview`, `POST/PUT /admin/vouchers`, `POST /checkout/orders` |
 | **TV3 (`order`, `review`)** | `POST /orders/:id/cancel`, `POST /admin/orders/:id/{confirm,ship,deliver,returning,returned}`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |
