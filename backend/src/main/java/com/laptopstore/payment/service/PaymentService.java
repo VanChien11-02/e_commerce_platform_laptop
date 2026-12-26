@@ -22,6 +22,7 @@ import com.laptopstore.payment.port.OrderPaymentDetailView;
 import com.laptopstore.payment.port.OrderPaymentPort;
 import com.laptopstore.payment.port.PaymentClock;
 import com.laptopstore.payment.port.QrOrderQueueItem;
+import com.laptopstore.payment.repository.BankTransactionOrderRef;
 import com.laptopstore.payment.repository.BankTransactionRepository;
 import com.laptopstore.payment.repository.PaymentActor;
 import java.time.Instant;
@@ -374,10 +375,10 @@ public class PaymentService {
             throw new AppException(HttpStatus.BAD_REQUEST, "REFUND_REF_REQUIRED", "Bắt buộc nhập mã tham chiếu hoàn tiền khi đánh dấu REFUNDED.");
         }
 
-        BankTransaction unlocked = bankTransactionRepository.findById(txId)
+        BankTransactionOrderRef orderRef = bankTransactionRepository.findOrderRefById(txId)
             .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "TX_NOT_FOUND", "Không tìm thấy giao dịch ngân hàng."));
 
-        Long initialOrderId = unlocked.getOrderId();
+        Long initialOrderId = orderRef.orderId();
         LockedQrOrder lockedOrder = null;
         List<BankTransaction> orderTxs = List.of();
         BankTransaction tx;

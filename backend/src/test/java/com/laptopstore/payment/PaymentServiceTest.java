@@ -20,6 +20,7 @@ import com.laptopstore.payment.port.OrderPaymentDetailView;
 import com.laptopstore.payment.port.OrderPaymentPort;
 import com.laptopstore.payment.port.PaymentClock;
 import com.laptopstore.payment.port.QrOrderQueueItem;
+import com.laptopstore.payment.repository.BankTransactionOrderRef;
 import com.laptopstore.payment.repository.BankTransactionRepository;
 import com.laptopstore.payment.repository.PaymentActor;
 import com.laptopstore.payment.scheduler.QrExpiryScheduler;
@@ -475,12 +476,9 @@ class PaymentServiceTest {
     void verifyQrOrder_branch4b_overpaymentAllocatesBackwardsAcrossSelectedTxsAndConfirms() {
         LockedQrOrder pending = lockedOrder(10L, 7L, "PENDING", "QR", "REVIEW_REQUIRED", 20_000_000L, NOW_BEFORE_PAY_BY);
         BankTransaction existing = bankTx(101L, 10L, 12_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.NONE, 0L, null);
-        BankTransaction firstSelected = bankTx(102L, null, 6_000_000L, BankTransactionStatus.UNMATCHED, RefundStatus.NONE, 0L, null);
+        BankTransaction firstSelected = bankTx(102L, null, 9_000_000L, BankTransactionStatus.UNMATCHED, RefundStatus.NONE, 0L, null);
         BankTransaction secondSelected = bankTx(103L, null, 3_000_000L, BankTransactionStatus.UNMATCHED, RefundStatus.NONE, 0L, null);
-        // Total = 12M + 6M + 3M = 21M => excess = 1M allocated to secondSelected (last selected)
-        // Wait: test multi-tx spill by making total = 24M => excess = 4M => 3M from secondSelected, 1M from firstSelected
-        secondSelected.setAmount(3_000_000L);
-        firstSelected.setAmount(9_000_000L); // 12 + 9 + 3 = 24M => excess = 4M
+        // 12M + 9M + 3M = 24M => excess = 4M (3M from secondSelected, 1M from firstSelected)
 
         when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(pending));
         when(bankTransactionRepository.findAllByIdsOrOrderIdOrderByIdAscForUpdate(List.of(102L, 103L), 10L))
@@ -537,7 +535,8 @@ class PaymentServiceTest {
         BankTransaction paid = bankTx(101L, 10L, 20_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.NONE, 0L, null);
         LockedQrOrder pendingOrder = lockedOrder(10L, 7L, "PENDING", "QR", "REVIEW_REQUIRED", 20_000_000L, NOW_BEFORE_PAY_BY);
 
-        when(bankTransactionRepository.findById(102L)).thenReturn(Optional.of(unlocked));
+        when(bankTransactionRepository.findOrderRefById(102L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(102L, 10L)));
         when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(pendingOrder));
         when(bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(10L)).thenReturn(List.of(paid, unlocked));
 
@@ -548,8 +547,10 @@ class PaymentServiceTest {
         );
 
         InOrder inOrder = inOrder(orderPaymentPort, bankTransactionRepository);
+        inOrder.verify(bankTransactionRepository).findOrderRefById(102L);
         inOrder.verify(orderPaymentPort).lockOrderAndVariants(10L);
         inOrder.verify(bankTransactionRepository).findAllByOrderIdOrderByIdAscForUpdate(10L);
+        verify(bankTransactionRepository, never()).findById(any());
 
         LockedQrOrder confirmedOrder = lockedOrder(10L, 7L, "CONFIRMED", "QR", "PAID", 20_000_000L, NOW_BEFORE_PAY_BY);
         when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(confirmedOrder));
@@ -580,7 +581,8 @@ class PaymentServiceTest {
         BankTransaction unlocked = bankTx(101L, 10L, 20_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.PENDING, 20_000_000L, null);
         LockedQrOrder cancelled = lockedOrder(10L, 7L, "CANCELLED", "QR", "EXPIRED", 20_000_000L, null);
 
-        when(bankTransactionRepository.findById(101L)).thenReturn(Optional.of(unlocked));
+        when(bankTransactionRepository.findOrderRefById(101L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(101L, 10L)));
         when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(cancelled));
         when(bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(10L)).thenReturn(List.of(unlocked));
         when(bankTransactionRepository.existsByRefundReference("REF-999")).thenReturn(true);
@@ -611,10 +613,10 @@ class PaymentServiceTest {
 
     @Test
     void updateRefund_rejectsConcurrentOrderLinkOnUnmatchedTxAndLockedRefundedTx() {
-        BankTransaction unlockedUnmatched = bankTx(201L, null, 5_000_000L, BankTransactionStatus.UNMATCHED, RefundStatus.NONE, 0L, null);
         BankTransaction concurrentlyLinked = bankTx(201L, 10L, 5_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.NONE, 0L, null);
 
-        when(bankTransactionRepository.findById(201L)).thenReturn(Optional.of(unlockedUnmatched));
+        when(bankTransactionRepository.findOrderRefById(201L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(201L, null)));
         when(bankTransactionRepository.findByIdForUpdate(201L)).thenReturn(Optional.of(concurrentlyLinked));
 
         assertAppException(
@@ -622,15 +624,24 @@ class PaymentServiceTest {
             HttpStatus.CONFLICT,
             "DATA_CONFLICT"
         );
+        verify(bankTransactionRepository, never()).findById(any());
 
         BankTransaction alreadyRefunded = bankTx(202L, null, 5_000_000L, BankTransactionStatus.UNMATCHED, RefundStatus.REFUNDED, 5_000_000L, null);
-        when(bankTransactionRepository.findById(202L)).thenReturn(Optional.of(alreadyRefunded));
+        when(bankTransactionRepository.findOrderRefById(202L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(202L, null)));
         when(bankTransactionRepository.findByIdForUpdate(202L)).thenReturn(Optional.of(alreadyRefunded));
 
         assertAppException(
             () -> service.updateRefund(202L, 1L, new UpdateRefundRequest(RefundStatus.PENDING, 1_000_000L, null, null)),
             HttpStatus.CONFLICT,
             "TRANSFER_LOCKED"
+        );
+
+        when(bankTransactionRepository.findOrderRefById(999L)).thenReturn(Optional.empty());
+        assertAppException(
+            () -> service.updateRefund(999L, 1L, new UpdateRefundRequest(RefundStatus.PENDING, 1_000_000L, null, null)),
+            HttpStatus.NOT_FOUND,
+            "TX_NOT_FOUND"
         );
     }
 

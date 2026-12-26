@@ -19,6 +19,9 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
 
     boolean existsByRefundReference(String refundReference);
 
+    @Query("SELECT new com.laptopstore.payment.repository.BankTransactionOrderRef(t.id, t.orderId) FROM BankTransaction t WHERE t.id = :id")
+    Optional<BankTransactionOrderRef> findOrderRefById(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM BankTransaction t WHERE t.id IN :ids ORDER BY t.id ASC")
     List<BankTransaction> findAllByIdInOrderByIdAscForUpdate(@Param("ids") Collection<Long> ids);
