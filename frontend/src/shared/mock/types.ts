@@ -35,7 +35,7 @@ export interface User {
   phone: string
   address: string
   role: UserRole
-  active: boolean
+  deletedAt: string | null
   password: string
   createdAt: string
 }
