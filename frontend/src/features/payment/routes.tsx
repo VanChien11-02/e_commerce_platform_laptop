@@ -1,5 +1,5 @@
 import type { RouteObject } from 'react-router-dom'
-import { RequireAuth } from '../../shared/auth/RouteGuards'
+import { RequireCustomer } from '../../shared/auth/RouteGuards'
 import { AdminPaymentsPage } from './pages/AdminPaymentsPage'
 import { OrderPaymentPage } from './pages/OrderPaymentPage'
 
@@ -8,9 +8,9 @@ export const paymentRoutes: RouteObject[] = [
   {
     path: '/orders/:id/payment',
     element: (
-      <RequireAuth>
+      <RequireCustomer>
         <OrderPaymentPage />
-      </RequireAuth>
+      </RequireCustomer>
     ),
   },
   {

@@ -50,8 +50,8 @@ export function CheckoutPage() {
     const snap: Record<number, number> = {}
     for (const l of freshLines) snap[l.variantId] = l.unitPrice
     setRecipientName(user.fullName)
-    setRecipientPhone(user.phone)
-    setShippingAddress(user.address)
+    setRecipientPhone(user.phone ?? '')
+    setShippingAddress(user.address ?? '')
     setAppliedVoucher(null)
     setPriceSnapshot(snap)
     setRequestKey(generateRequestKey())

@@ -1,5 +1,5 @@
 import type { RouteObject } from 'react-router-dom'
-import { RequireAuth } from '../../shared/auth/RouteGuards'
+import { RequireCustomer } from '../../shared/auth/RouteGuards'
 import { AdminOrdersPage } from './pages/AdminOrdersPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
 import { OrdersPage } from './pages/OrdersPage'
@@ -9,17 +9,17 @@ export const orderRoutes: RouteObject[] = [
   {
     path: '/orders',
     element: (
-      <RequireAuth>
+      <RequireCustomer>
         <OrdersPage />
-      </RequireAuth>
+      </RequireCustomer>
     ),
   },
   {
     path: '/orders/:id',
     element: (
-      <RequireAuth>
+      <RequireCustomer>
         <OrderDetailPage />
-      </RequireAuth>
+      </RequireCustomer>
     ),
   },
   {

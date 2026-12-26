@@ -1,22 +1,24 @@
 import { isModuleMockEnabled } from '../../shared/api/featureFlags'
-import { httpClient } from '../../shared/api/httpClient'
+import { session } from '../../shared/auth/session'
 import { mockStore } from '../../shared/mock/mockStore'
-import type { User } from '../../shared/mock/types'
+import { demoProfile } from '../user/api'
 import type { LoginPayload, RegisterPayload } from './types'
 
-export async function loginRequest(payload: LoginPayload): Promise<User> {
-  if (isModuleMockEnabled('auth')) {
-    return mockStore.login(payload.email, payload.password)
-  }
-  // TV1 cập nhật DTO trả về khi nối backend /api/v1/auth/login
-  const res = await httpClient.post<{ user: User }>('/auth/login', payload)
-  return res.data.user
+export async function loginRequest({ email, password }: LoginPayload) {
+  return isModuleMockEnabled('auth')
+    ? demoProfile(mockStore.login(email, password))
+    : session.signIn('login', { email: email.trim(), password })
 }
 
-export async function registerRequest(payload: Omit<RegisterPayload, 'confirmPassword'>): Promise<User> {
-  if (isModuleMockEnabled('auth')) {
-    return mockStore.register(payload)
+export async function registerRequest(input: Omit<RegisterPayload, 'confirmPassword'>) {
+  const payload = {
+    fullName: input.fullName.trim(),
+    email: input.email.trim(),
+    phone: input.phone.trim(),
+    address: input.address?.trim(),
+    password: input.password.trim(),
   }
-  const res = await httpClient.post<{ user: User }>('/auth/register', payload)
-  return res.data.user
+  return isModuleMockEnabled('auth')
+    ? demoProfile(mockStore.register(payload))
+    : session.signIn('register', payload)
 }

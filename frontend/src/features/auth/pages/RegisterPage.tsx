@@ -6,6 +6,7 @@ import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { passwordRule, validateNewPassword } from '../../../shared/auth/password'
 import { Button, Card, ErrorBanner, useToast } from '../../../shared/ui'
+import { fullNameRule, phoneRule } from '../../user/formRules'
 import type { RegisterPayload } from '../types'
 
 export function RegisterPage() {
@@ -35,7 +36,8 @@ export function RegisterPage() {
       toast('Đăng ký thành công! Tài khoản khách hàng đã sẵn sàng.', 'success')
       navigate('/', { replace: true })
     } catch (err) {
-      setServerError(normalizeApiError(err).message)
+      const error = normalizeApiError(err)
+      setServerError(Object.values(error.fieldErrors ?? {}).join(' ') || error.message)
     }
   }
 
@@ -60,7 +62,7 @@ export function RegisterPage() {
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">Họ và tên *</label>
                 <input
-                  {...register('fullName', { required: 'Vui lòng nhập họ tên.' })}
+                  {...register('fullName', fullNameRule)}
                   placeholder="Nguyễn Minh C"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                 />
@@ -69,10 +71,7 @@ export function RegisterPage() {
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">Số điện thoại *</label>
                 <input
-                  {...register('phone', {
-                    required: 'Vui lòng nhập số điện thoại.',
-                    minLength: { value: 9, message: 'Số điện thoại tối thiểu 9 chữ số.' },
-                  })}
+                  {...register('phone', phoneRule)}
                   placeholder="0909111222"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                 />
@@ -123,7 +122,7 @@ export function RegisterPage() {
                   type="password"
                   {...register('confirmPassword', {
                     required: 'Vui lòng xác nhận mật khẩu.',
-                    validate: val => val === password || 'Mật khẩu nhập lại chưa khớp.',
+                    validate: val => val.trim() === password?.trim() || 'Mật khẩu nhập lại chưa khớp.',
                   })}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                 />

@@ -1,3 +1,12 @@
+import type { UserProfile } from '../user/types'
+
+export interface AuthResponse {
+  user: UserProfile
+  accessToken: string
+  tokenType: 'Bearer'
+  expiresIn: number
+}
+
 export interface LoginPayload {
   email: string
   password: string

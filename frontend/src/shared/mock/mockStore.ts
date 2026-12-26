@@ -1,5 +1,5 @@
 import { AppApiError } from '../api/httpClient'
-import { validateNewPassword } from '../auth/password'
+import { matchesDemoPassword, validateNewPassword } from '../auth/password'
 import { effectiveVariantPrice, formatSsd } from '../utils/format'
 import { getVnNow, isQrWindowOpen } from '../utils/vnClock'
 import { createSeedState } from './seedData'
@@ -112,6 +112,11 @@ class MockStore {
       if (!parsed || !Array.isArray(parsed.variants) || !Array.isArray(parsed.orders)) {
         return createSeedState()
       }
+      // Preserve old demo state without changing product, voucher or supplier flags.
+      parsed.users = parsed.users.map(({ active, ...user }: User & { active?: boolean }) => ({
+        ...user,
+        deletedAt: user.deletedAt ?? (active === false ? getVnNow().toISOString() : null),
+      }))
       return parsed
     } catch {
       return createSeedState()
@@ -155,7 +160,7 @@ class MockStore {
 
   private requireAdmin(actorId: number): User {
     const user = this.findUserOrThrow(actorId)
-    if (user.role !== 'ADMIN') {
+    if (user.role !== 'ADMIN' || user.deletedAt) {
       throw new AppApiError({ status: 403, code: 'FORBIDDEN', message: 'Chỉ quản trị viên mới được thực hiện thao tác này.' })
     }
     return user
@@ -166,11 +171,8 @@ class MockStore {
   login(email: string, password: string): User {
     const norm = email.trim().toLowerCase()
     const user = this.state.users.find(u => u.email.toLowerCase() === norm)
-    if (!user || user.password !== password) {
+    if (!user || user.deletedAt || !matchesDemoPassword(password, user.password)) {
       throw new AppApiError({ status: 401, code: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không chính xác.' })
-    }
-    if (!user.active) {
-      throw new AppApiError({ status: 403, code: 'ACCOUNT_LOCKED', message: 'Tài khoản của bạn hiện đang bị khóa.' })
     }
     return user
   }
@@ -188,8 +190,8 @@ class MockStore {
       phone: input.phone.trim(),
       address: (input.address ?? '').trim(),
       role: 'CUSTOMER',
-      active: true,
-      password: input.password,
+      deletedAt: null,
+      password: input.password.trim(),
       createdAt: getVnNow().toISOString(),
     }
     this.state.users.push(user)
@@ -208,23 +210,22 @@ class MockStore {
 
   changePassword(userId: number, currentPassword: string, newPassword: string): void {
     const user = this.findUserOrThrow(userId)
-    if (user.password !== currentPassword) {
+    if (!matchesDemoPassword(currentPassword, user.password)) {
       throw new AppApiError({ status: 400, code: 'WRONG_PASSWORD', message: 'Mật khẩu hiện tại không đúng.' })
     }
     requireValidPassword(newPassword)
-    user.password = newPassword
+    user.password = newPassword.trim()
     this.persist()
   }
 
-  toggleUserActive(adminId: number, targetUserId: number): User {
+  setUserDeleted(adminId: number, targetUserId: number, deleted: boolean): void {
     this.requireAdmin(adminId)
-    if (adminId === targetUserId) {
-      throw new AppApiError({ status: 400, code: 'SELF_LOCK_FORBIDDEN', message: 'Không thể tự khóa tài khoản quản trị đang đăng nhập.' })
-    }
     const target = this.findUserOrThrow(targetUserId)
-    target.active = !target.active
+    if (target.role !== 'CUSTOMER') {
+      throw new AppApiError({ status: 403, code: 'ADMIN_ACTION_FORBIDDEN', message: 'Chỉ được thay đổi trạng thái khách hàng.' })
+    }
+    target.deletedAt = deleted ? target.deletedAt ?? getVnNow().toISOString() : null
     this.persist()
-    return target
   }
 
   // ---------- Inventory View (`sku_inventory`) ----------

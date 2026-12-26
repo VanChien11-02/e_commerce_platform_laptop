@@ -2,6 +2,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, ShieldCheck, ShoppingBag } from
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { normalizeApiError } from '../../../shared/api/httpClient'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
@@ -52,7 +53,8 @@ export function ProductDetailPage() {
       ? activeImage
       : (images[0]?.url ?? '/images/products/laptop-silver.svg')
   const qrOpen = isQrWindowOpen()
-  const canBuy = Boolean(current && current.active && current.inventory.availableQty > 0)
+  const shopping = isModuleMockEnabled('auth') && user?.role !== 'ADMIN'
+  const canBuy = shopping && Boolean(current && current.active && current.inventory.availableQty > 0)
 
   const handleSelectSku = (sku: string) => {
     setError('')
@@ -241,7 +243,7 @@ export function ProductDetailPage() {
               ) : (
                 <Button size="lg" className="flex-1" disabled>
                   <ShoppingBag size={17} />
-                  {current && !current.active ? 'Phiên bản ngừng kinh doanh' : 'Phiên bản tạm hết hàng — Không thể mua'}
+                  {!shopping ? 'Mua hàng chỉ dành cho khách hàng demo' : current && !current.active ? 'Phiên bản ngừng kinh doanh' : 'Phiên bản tạm hết hàng — Không thể mua'}
                 </Button>
               )}
             </div>

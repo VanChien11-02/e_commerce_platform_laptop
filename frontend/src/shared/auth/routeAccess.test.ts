@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { resolveRouteAccess } from './routeAccess'
 
 describe('resolveRouteAccess', () => {
+  it('waits during bootstrap and only lets customers shop', () => {
+    expect(resolveRouteAccess(null, 'ADMIN', true)).toBe('WAIT')
+    expect(resolveRouteAccess('ADMIN', 'CUSTOMER')).toBe('FORBIDDEN')
+    expect(resolveRouteAccess('CUSTOMER', 'CUSTOMER')).toBe('ALLOW')
+    expect(resolveRouteAccess(null, 'CUSTOMER')).toBe('REDIRECT_LOGIN')
+  })
+
   it('allows anyone on PUBLIC routes', () => {
     expect(resolveRouteAccess(null, 'PUBLIC')).toBe('ALLOW')
     expect(resolveRouteAccess('CUSTOMER', 'PUBLIC')).toBe('ALLOW')

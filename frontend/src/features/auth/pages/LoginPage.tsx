@@ -34,7 +34,7 @@ export function LoginPage() {
     try {
       const user = await login(values.email, values.password)
       toast(`Chào mừng ${user.fullName}!`, 'success')
-      if (redirect && redirect.startsWith('/')) {
+      if (redirect && /^\/(?![\/\\])/.test(redirect)) {
         navigate(redirect, { replace: true })
       } else {
         navigate(user.role === 'ADMIN' ? '/admin' : '/', { replace: true })
@@ -71,7 +71,7 @@ export function LoginPage() {
                     required: 'Vui lòng nhập email.',
                     pattern: { value: /^\S+@\S+\.\S+$/, message: 'Email không hợp lệ.' },
                   })}
-                  placeholder="nguyenvana@demo.vn"
+                  placeholder="ban@example.org"
                   className="w-full rounded-xl border border-slate-300 py-2.5 pr-3 pl-9 text-sm focus:border-blue-500 focus:outline-none"
                 />
               </div>
@@ -91,6 +91,7 @@ export function LoginPage() {
                   className="w-full rounded-xl border border-slate-300 py-2.5 pr-3 pl-9 text-sm focus:border-blue-500 focus:outline-none"
                 />
               </div>
+              <p className="mt-1 text-xs text-slate-600">Bỏ khoảng trắng hai đầu. Nếu mật khẩu cũ có khoảng trắng ở đầu hoặc cuối, hãy nhập đúng như trước.</p>
               {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>}
             </div>
 
