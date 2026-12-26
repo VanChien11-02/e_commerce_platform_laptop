@@ -6,7 +6,9 @@ Tài liệu mô tả giao diện khách hàng và quản trị của **TV1** ở
 
 ---
 
-## 1. Kiến trúc giao diện đã hoàn thiện
+## 1. Kiến trúc giao diện
+
+Xem [demo hai phiên trên PostgreSQL](tv1-user-auth/README.md) và [kết quả kiểm thử](tv1-user-auth/NGHIEM-THU.md). Ở chế độ thật, nút điền nhanh tài khoản mẫu được ẩn. Mỗi ô mật khẩu trên `/login`, `/register` và `/profile` có nút mắt riêng, mặc định che. Nút hoạt động bằng bàn phím và không gửi biểu mẫu. Quy tắc xử lý khoảng trắng giữ nguyên. Thao tác ngừng khách đang hoạt động trên `/admin/users` hiện bị chặn với 503 trong khi chờ TV3 và TV4.
 
 - **Stack:** React 19, TypeScript 5.9 (`strict`), Vite 7, Tailwind CSS v4, React Router v7, TanStack Query v5, React Hook Form, Axios, Lucide React, Vitest 4. Không thêm thư viện ngoài `frontend/package.json` và không dùng ảnh/font CDN ngoài.
 - **Phong cách Blue Retail Pro v3:**
@@ -101,6 +103,7 @@ npm.cmd run build   # Kiểm tra TypeScript (tsc --noEmit) và build Vite
 *(Lưu ý trên Windows có dấu tiếng Việt trong đường dẫn: nếu `vite build` gặp lỗi `EPERM` khi xóa `dist/assets`, chạy `.\node_modules\.bin\tsc.cmd --noEmit` và `.\node_modules\.bin\vite.cmd build --emptyOutDir false`.)*
 
 Phạm vi kiểm thử tự động
+- `src/features/auth/passwordFields.test.tsx` kiểm tra sáu ô mật khẩu mặc định che và liên kết từng nút hiện mật khẩu với đúng ô.
 - `src/shared/auth/session.test.ts` kiểm tra khôi phục phiên, đăng xuất, đổi tài khoản, cô lập cache và điều phối refresh giữa các tab.
 - `src/features/user/api.test.ts` kiểm tra hai chế độ dữ liệu, phân trang, lọc trạng thái và chuẩn hóa mật khẩu.
 - `src/app/routes.test.ts` kiểm tra quyền mua hàng và xác nhận đủ 20 route khách & admin khớp chính xác, không rơi về `*`.

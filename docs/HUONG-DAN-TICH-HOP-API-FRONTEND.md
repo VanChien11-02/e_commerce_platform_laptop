@@ -2,7 +2,9 @@
 
 Tài liệu dành cho **TV2, TV3, TV4, TV5** để tiếp nhận khung frontend từ TV1, điều chỉnh nghiệp vụ giao diện thuộc phần mình và chuyển dần từ dữ liệu mẫu (`mockStore`) sang API Spring Boot thật mà không gây xung đột code.
 
-**Đối chiếu thêm:** [Triển khai Frontend TV1](./TRIEN-KHAI-FRONTEND-TV1.md) · [Phân công 5 thành viên](./PHAN-CONG-THANH-VIEN.md) · [Thiết kế 18 bảng](./THIET-KE-DATABASE.md)
+[Triển khai Frontend TV1](./TRIEN-KHAI-FRONTEND-TV1.md) · [Phân công 5 thành viên](./PHAN-CONG-THANH-VIEN.md) · [Thiết kế dữ liệu và Flyway V4](./THIET-KE-DATABASE.md)
+
+Để chạy [11 request Postman](postman/TV1.postman_collection.json), chuẩn bị [database thử và tài khoản riêng](tv1-user-auth/README.md) trước. Xem [đầu việc TV2–TV5](tv1-user-auth/PHOI-HOP.md) và [ma trận nghiệm thu](tv1-user-auth/NGHIEM-THU.md).
 
 ---
 
@@ -201,7 +203,7 @@ Ví dụ `GET /api/v1/admin/users?status=ALL&q=an&page=0&size=20&sort=createdAt,
 
 Tham số sai trả 400 `VALIDATION_ERROR`. Đích là ADMIN (kể cả chính mình) trả 403 `ADMIN_ACTION_FORBIDDEN` khi thay đổi trạng thái. ID không tồn tại trả 404 `USER_NOT_FOUND`. Khi ngừng, 409 `USER_HAS_PENDING_ORDERS` hoặc `USER_HAS_PENDING_REFUND` nghĩa là còn giao dịch cần xử lý. Với 503 `ACCOUNT_CHECK_UNAVAILABLE`, chưa thể kiểm tra. Cả 409 và 503 đều giữ nguyên tài khoản và các phiên.
 
-**Giới hạn tích hợp sau Task 08.** Nhánh TV1 chưa có dịch vụ đọc của TV3 và TV4. DELETE trên CUSTOMER đang hoạt động trả 503 cho tới khi đủ cả hai bean của `AccountClosureChecksAdapter`. Kiểm thử PostgreSQL dùng bộ đọc riêng trong mã test theo đề xuất sau.
+**Giới hạn tích hợp ở Task 09.** Nhánh TV1 chưa có dịch vụ đọc của TV3 và TV4. DELETE trên CUSTOMER đang hoạt động trả 503 cho tới khi đủ cả hai bean của `AccountClosureChecksAdapter`. Kiểm thử PostgreSQL dùng bộ đọc riêng trong mã test theo đề xuất sau.
 
 - TV3 xác nhận `OrderReader.hasPendingOrders` với `PENDING`, `CONFIRMED`, `SHIPPING`, `RETURNING`. Các trạng thái `DELIVERED`, `CANCELLED`, `RETURNED` không tự chặn.
 - TV4 xác nhận `RefundReader.hasPendingRefund` dựa trên `bank_transactions.refund_status=PENDING` qua `order_id → orders.user_id`, kể cả đơn đã hủy. TV3 và TV4 còn cần chốt `REVIEW_REQUIRED` và giao dịch chưa gắn đơn. Không suy ra người mua từ nội dung chuyển khoản. Chỉ trả false khi đã xác nhận không có vướng mắc. Nếu không xác định được, ném ngoại lệ để API trả 503.

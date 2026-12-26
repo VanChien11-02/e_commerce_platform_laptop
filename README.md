@@ -4,7 +4,9 @@
 
 Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc laptop theo giá, hãng và thông số, chọn một cấu hình có sẵn, đặt hàng rồi theo dõi giao nhận và thời hạn bảo hành. Cửa hàng quản lý giá và tồn kho theo từng mã cấu hình (SKU).
 
-**[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · Dự án đã có khung Spring Boot, React với TypeScript và PostgreSQL. Màn hình hiện tại dành cho phát triển. Các chức năng bán hàng, đăng nhập và xác thực JWT đang chờ triển khai.
+**[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · React dùng dữ liệu mẫu mặc định. Để thử đăng nhập JWT, hồ sơ và quản lý tài khoản trên Spring Boot và PostgreSQL, xem [demo TV1](docs/tv1-user-auth/README.md). Các nghiệp vụ bán hàng vẫn chờ API của TV2–TV5.
+
+[Phối hợp TV2–TV5](docs/tv1-user-auth/PHOI-HOP.md) · [Kiểm thử và giới hạn tích hợp](docs/tv1-user-auth/NGHIEM-THU.md) · [Postman TV1](docs/postman/TV1.postman_collection.json)
 
 ## Quy định Git bắt buộc
 
@@ -34,9 +36,9 @@ Mở [cửa hàng](http://localhost:5173/), [trang quản trị](http://localhos
 
 ## Cơ sở dữ liệu
 
-[Thiết kế PostgreSQL và 4 sơ đồ ERD](docs/THIET-KE-DATABASE.md) · [Tạo lược đồ](database/schema.sql) · [Kiểm thử SQL](database/smoke-test.sql)
+[Thiết kế PostgreSQL và 4 sơ đồ ERD](docs/THIET-KE-DATABASE.md) · [Lược đồ minh họa ban đầu](database/schema.sql) · [Kiểm thử SQL](database/smoke-test.sql)
 
-Lược đồ gồm **18 bảng nghiệp vụ và 3 view**. Xem [sơ đồ tổng quan](images/07-quan-he-du-lieu.svg) trước khi đọc từng ERD. Database ứng dụng do Flyway quản lý. Chỉ chạy `schema.sql` và `smoke-test.sql` trên database thử riêng nếu kiểm tra thiết kế SQL độc lập. Xem mục 7 trong tài liệu thiết kế để biết lệnh và phạm vi kiểm tra.
+Database ứng dụng sau Flyway V4 có **20 bảng và 3 view**, chưa tính bảng lịch sử Flyway. [Sơ đồ tổng quan](images/07-quan-he-du-lieu.svg) và `schema.sql` mô tả 18 bảng ban đầu, trước khi thêm hai bảng phiên đăng nhập. Chỉ nạp `schema.sql` vào database thử riêng để kiểm tra thiết kế ban đầu. Xem mục 7 trong tài liệu thiết kế.
 
 ## Quy trình bán hàng
 
