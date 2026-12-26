@@ -4,6 +4,7 @@ import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.UncategorizedDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -89,12 +90,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleConflict(DataIntegrityViolationException ex) {
         if (containsToken(ex, "TRANSFER_LOCKED")) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(ApiError.of(
-                    HttpStatus.CONFLICT.value(),
-                    "TRANSFER_LOCKED",
-                    "Giao dịch ngân hàng đã bị khóa, không thể thay đổi."
-                ));
+            return transferLockedResponse();
         }
         if (containsToken(ex, "bank_transactions_receiving_account_bank_reference_key")) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -117,6 +113,23 @@ public class GlobalExceptionHandler {
                 HttpStatus.CONFLICT.value(),
                 "DATA_CONFLICT",
                 "Dữ liệu xung đột với ràng buộc hệ thống."
+            ));
+    }
+
+    @ExceptionHandler(UncategorizedDataAccessException.class)
+    public ResponseEntity<ApiError> handleUncategorizedDataAccess(UncategorizedDataAccessException ex) {
+        if (containsToken(ex, "TRANSFER_LOCKED")) {
+            return transferLockedResponse();
+        }
+        throw ex;
+    }
+
+    private static ResponseEntity<ApiError> transferLockedResponse() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiError.of(
+                HttpStatus.CONFLICT.value(),
+                "TRANSFER_LOCKED",
+                "Giao dịch ngân hàng đã bị khóa, không thể thay đổi."
             ));
     }
 

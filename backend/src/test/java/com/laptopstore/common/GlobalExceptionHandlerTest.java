@@ -4,6 +4,7 @@ import com.laptopstore.config.SecurityConfig;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -12,6 +13,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.UncategorizedSQLException;
+import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -126,6 +130,31 @@ class GlobalExceptionHandlerTest {
             .andExpect(jsonPath("$.code").value("DATA_CONFLICT"));
     }
 
+    @Test
+    void uncategorizedSqlExceptionWithTransferLockedMapsToConflict() throws Exception {
+        mvc.perform(get("/test-errors/uncategorized").param("kind", "sql-locked").with(user("tester")))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.code").value("TRANSFER_LOCKED"));
+    }
+
+    @Test
+    void jpaSystemExceptionWithTransferLockedMapsToConflict() throws Exception {
+        mvc.perform(get("/test-errors/uncategorized").param("kind", "jpa-locked").with(user("tester")))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.code").value("TRANSFER_LOCKED"));
+    }
+
+    @Test
+    void unrelatedUncategorizedSqlExceptionIsRethrown() {
+        assertThatThrownBy(() ->
+            mvc.perform(get("/test-errors/uncategorized").param("kind", "sql-other").with(user("tester")))
+        )
+            .hasCauseInstanceOf(UncategorizedSQLException.class)
+            .hasMessageContaining("syntax error");
+    }
+
     @TestConfiguration
     @RestController
     @RequestMapping("/test-errors")
@@ -164,6 +193,25 @@ class GlobalExceptionHandlerTest {
                     new RuntimeException("duplicate key value violates unique constraint \"bank_transactions_refund_reference_key\"")
                 );
                 default -> new DataIntegrityViolationException("some other constraint");
+            };
+        }
+
+        @GetMapping("/uncategorized")
+        void uncategorized(@RequestParam String kind) {
+            throw switch (kind) {
+                case "sql-locked" -> new UncategorizedSQLException(
+                    "update",
+                    "UPDATE bank_transactions",
+                    new SQLException("ERROR: TRANSFER_LOCKED", "P0001")
+                );
+                case "jpa-locked" -> new JpaSystemException(
+                    new RuntimeException("could not execute statement", new SQLException("ERROR: TRANSFER_LOCKED", "P0001"))
+                );
+                default -> new UncategorizedSQLException(
+                    "query",
+                    "SELECT broken",
+                    new SQLException("ERROR: syntax error at end of input", "42601")
+                );
             };
         }
     }
