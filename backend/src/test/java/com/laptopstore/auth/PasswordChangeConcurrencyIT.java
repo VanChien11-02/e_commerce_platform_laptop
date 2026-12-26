@@ -24,7 +24,7 @@ class PasswordChangeConcurrencyIT extends SessionHttpTestSupport {
     @Autowired TransactionTemplate tx;
     @Autowired PasswordEncoder encoder;
 
-    private final String next = " " + "ệ".repeat(23) + "a ";
+    private final String next = "ệ".repeat(23) + "a b";
 
     private ResultActions change(MockHttpServletResponse login, String current) throws Exception {
         return mvc.perform(update(PASSWORD, login, Map.of("currentPassword", current, "newPassword", next)));
@@ -46,7 +46,7 @@ class PasswordChangeConcurrencyIT extends SessionHttpTestSupport {
         db.update("update users set role = ? where email = ?", role, email);
         var caller = signIn(false);
         var other = registerOtherUser();
-        var response = change(caller, password).andExpect(status().isNoContent())
+        var response = change(caller, "\uFEFF" + password + "\u00a0").andExpect(status().isNoContent())
                 .andExpect(content().string("")).andReturn().getResponse();
         checkCookie(response, 0);
         assertThat(response.getCookie(COOKIE).getValue().isEmpty()).isTrue();
@@ -59,7 +59,7 @@ class PasswordChangeConcurrencyIT extends SessionHttpTestSupport {
         me(other).andExpect(status().isOk());
         refresh(other).andExpect(status().isOk());
         oldLogin(caller).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
-        var fresh = signIn(false, email, next);
+        var fresh = signIn(false, email, " " + next + " ");
         me(fresh).andExpect(status().isOk()).andExpect(jsonPath("$.role").value(role));
         // The first 72 bytes match exactly. A truncated comparison would incorrectly accept this input.
         change(fresh, next + "x").andExpect(status().isBadRequest())
@@ -72,7 +72,7 @@ class PasswordChangeConcurrencyIT extends SessionHttpTestSupport {
         var first = signIn(true);
         var second = signIn(false);
         var original = hash();
-        for (String wrong : List.of("wrong", " " + password, password + "x".repeat(40))) {
+        for (String wrong : List.of("wrong", password + " x", password + "x".repeat(40))) {
             var result = change(first, wrong).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("WRONG_PASSWORD"))
                     .andExpect(cookie().doesNotExist(COOKIE)).andExpect(cookie().doesNotExist(CSRF))
@@ -86,22 +86,25 @@ class PasswordChangeConcurrencyIT extends SessionHttpTestSupport {
     }
 
     @Test
-    void legacyLoginCanChangeToExactlyEightUntrimmedCodePoints() throws Exception {
+    void legacyLoginCanChangeToExactlyEightTrimmedCodePoints() throws Exception {
         signIn(true);
-        var legacy = password.substring(0, 6);
-        db.update("update users set password_hash = ? where email = ?", encoder.encode(legacy), email);
+        var legacy = " " + password.substring(0, 5) + " ";
+        var oldEncoder = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
+        db.update("update users set password_hash = ? where email = ?", oldEncoder.encode(legacy), email);
         var login = signIn(false, email, legacy);
-        var replacement = " " + password.substring(0, 5) + "😀 ";
+        change(login, legacy.trim()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("WRONG_PASSWORD"));
+        var replacement = " " + password.substring(0, 5) + "  😀 ";
         mvc.perform(update(PASSWORD, login, Map.of("currentPassword", legacy, "newPassword", replacement)))
                 .andExpect(status().isNoContent());
-        me(signIn(false, email, replacement)).andExpect(status().isOk());
+        me(signIn(false, email, replacement.trim())).andExpect(status().isOk());
     }
 
     @Test
     void invalidPasswordsAndExtraFieldsNeverRevokeSessions() throws Exception {
         var login = signIn(true);
         var original = hash();
-        for (String invalid : List.of("123456😀", "ệ".repeat(24) + "x", "x".repeat(73))) {
+        for (String invalid : List.of(" 123456😀 ", "ệ".repeat(24) + "x", "x".repeat(73))) {
             var result = mvc.perform(update(PASSWORD, login, Map.of("currentPassword", password, "newPassword", invalid)))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                     .andExpect(jsonPath("$.fieldErrors.newPassword").exists()).andReturn().getResponse();

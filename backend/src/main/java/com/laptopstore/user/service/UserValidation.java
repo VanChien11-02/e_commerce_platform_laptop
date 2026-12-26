@@ -1,8 +1,8 @@
 package com.laptopstore.user.service;
 
 import com.laptopstore.common.exception.ValidationException;
+import com.laptopstore.common.identity.PasswordPolicy;
 import jakarta.validation.Validator;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -16,9 +16,8 @@ final class UserValidation {
     }
 
     void checkNewPassword(String field, String password) {
-        if (password == null || password.codePointCount(0, password.length()) < 8
-                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            errors.put(field, "Mật khẩu cần ít nhất 8 ký tự và tối đa 72 byte UTF-8.");
+        if (!PasswordPolicy.validNewPassword(password)) {
+            errors.put(field, "Mật khẩu cần ít nhất 8 ký tự và tối đa 72 byte UTF-8 sau khi bỏ khoảng trắng hai đầu.");
         }
     }
 

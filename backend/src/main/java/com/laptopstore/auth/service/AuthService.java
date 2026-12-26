@@ -5,7 +5,6 @@ import com.laptopstore.auth.dto.request.RegisterRequest;
 import com.laptopstore.auth.service.SessionService.IssuedSession;
 import com.laptopstore.user.api.UserAccountApi;
 import com.laptopstore.user.dto.response.UserProfile;
-import java.nio.charset.StandardCharsets;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -34,8 +33,7 @@ public class AuthService {
 
     @Transactional
     public IssuedSession login(LoginRequest request) {
-        if (!StringUtils.hasText(request.email()) || request.password() == null
-                || request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+        if (!StringUtils.hasText(request.email()) || request.password() == null) {
             throw new BadCredentialsException("Invalid credentials");
         }
         var auth = authentication.authenticate(

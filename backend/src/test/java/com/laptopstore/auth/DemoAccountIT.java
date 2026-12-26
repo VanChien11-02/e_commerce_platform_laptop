@@ -28,7 +28,7 @@ class DemoAccountIT extends IntegrationDatabase {
 
     @DynamicPropertySource
     static void passwords(DynamicPropertyRegistry registry) {
-        registry.add("DEMO_ADMIN_PASSWORD", () -> ADMIN_PASSWORD);
+        registry.add("DEMO_ADMIN_PASSWORD", () -> "\uFEFF " + ADMIN_PASSWORD + "\u00a0");
         registry.add("DEMO_CUSTOMER_A_PASSWORD", () -> UUID.randomUUID().toString());
         registry.add("DEMO_CUSTOMER_B_PASSWORD", () -> UUID.randomUUID().toString());
     }

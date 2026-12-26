@@ -48,7 +48,7 @@ class RegistrationTest {
     @Test
     void acceptsExactly72Utf8BytesAndNormalizesCustomerDetails() {
         when(users.saveAndFlush(any(User.class))).thenAnswer(call -> call.getArgument(0));
-        var profile = accounts.createCustomer(" Customer@EXAMPLE.org ", "ệ".repeat(24),
+        var profile = accounts.createCustomer(" Customer@EXAMPLE.org ", "\uFEFF" + "ệ".repeat(24) + "\u00a0",
                 "  Nguyễn An  ", "1".repeat(20), "  Hà Nội  ");
 
         assertThat(profile.email()).isEqualTo(EMAIL);
@@ -104,7 +104,7 @@ class RegistrationTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"1234567", "123456😀",
+    @ValueSource(strings = {"1234567", "123456😀", " 123456😀\u00a0", "\uFEFF1234567", "        ",
             "ệệệệệệệệệệệệệệệệệệệệệệệệa",
             "1234567890123456789012345678901234567890123456789012345678901234567890123"})
     void countsPasswordCodePointsAndUtf8Bytes(String password) {
@@ -114,9 +114,9 @@ class RegistrationTest {
     }
 
     @Test
-    void acceptsEightCodePointsIncludingSurroundingSpaces() {
+    void acceptsEightCodePointsIncludingInternalSpaces() {
         when(users.saveAndFlush(any(User.class))).thenAnswer(call -> call.getArgument(0));
-        assertThat(accounts.createCustomer(EMAIL, " 12345😀 ", "An", PHONE, null).email()).isEqualTo(EMAIL);
+        assertThat(accounts.createCustomer(EMAIL, " 12345  😀 ", "An", PHONE, null).email()).isEqualTo(EMAIL);
     }
 
     @Test

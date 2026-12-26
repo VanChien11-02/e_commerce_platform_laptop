@@ -10,7 +10,6 @@ import com.laptopstore.user.exception.WrongPasswordException;
 import com.laptopstore.user.mapper.UserMapper;
 import com.laptopstore.user.repository.UserRepository;
 import jakarta.validation.Validator;
-import java.nio.charset.StandardCharsets;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -51,8 +50,7 @@ public class UserProfileService {
         validation.throwIfInvalid();
 
         var user = lockActive(current);
-        if (request.currentPassword().getBytes(StandardCharsets.UTF_8).length > 72
-                || !passwords.matches(request.currentPassword(), user.getPasswordHash())) {
+        if (!passwords.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new WrongPasswordException();
         }
         user.changePasswordHash(passwords.encode(request.newPassword()));

@@ -44,7 +44,7 @@ class RegistrationIT extends IntegrationDatabase {
     @Autowired JdbcTemplate db;
 
     @Test
-    void persistsCustomerWithUntrimmedPasswordAndReturnsOnlyProfileFields() {
+    void persistsCustomerWithTrimmedPasswordAndReturnsOnlyProfileFields() {
         var profile = register(" New@Example.org ");
         var user = users.findById(profile.id()).orElseThrow();
 
@@ -55,8 +55,7 @@ class RegistrationIT extends IntegrationDatabase {
         assertThat(user.getRole()).isEqualTo(UserRole.CUSTOMER);
         assertThat(user.canLogin()).isTrue();
         assertThat(user.getPasswordHash()).isNotEqualTo(PASSWORD);
-        assertThat(encoder.matches(PASSWORD, user.getPasswordHash())).isTrue();
-        assertThat(encoder.matches(PASSWORD.trim(), user.getPasswordHash())).isFalse();
+        assertThat(encoder.matches(PASSWORD.trim(), user.getPasswordHash())).isTrue();
         assertThat(profile.address()).isNull();
         assertThat(profile.createdAt()).isNotNull();
         var json = new ObjectMapper().findAndRegisterModules().valueToTree(profile);

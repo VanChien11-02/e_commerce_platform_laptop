@@ -1,14 +1,13 @@
 package com.laptopstore.config;
 
+import com.laptopstore.common.identity.PasswordPolicy;
 import com.laptopstore.user.service.DemoAccountService;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Set;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 
 @Component
 @Profile("demo")
@@ -28,9 +27,8 @@ public record DemoAccountInitializer(Environment environment, DemoAccountService
     }
 
     private String password(String key) {
-        String value = environment.getRequiredProperty(key);
-        if (!StringUtils.hasText(value) || value.codePointCount(0, value.length()) < 8
-                || value.getBytes(StandardCharsets.UTF_8).length > 72) {
+        String value = PasswordPolicy.trim(environment.getRequiredProperty(key));
+        if (!PasswordPolicy.validNewPassword(value)) {
             throw new IllegalStateException("Invalid demo password setting " + key);
         }
         return value;
