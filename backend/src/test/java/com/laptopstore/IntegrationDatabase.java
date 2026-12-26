@@ -56,6 +56,9 @@ public abstract class IntegrationDatabase {
         registry.add("spring.datasource.hikari.username", () -> USER);
         registry.add("spring.datasource.hikari.password", () -> PASSWORD);
         registry.add("spring.datasource.hikari.schema", () -> schema);
+        // Mỗi ngữ cảnh Spring có một pool riêng. Ca tranh chấp dùng một khóa và ba luồng chờ.
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> 5);
+        registry.add("spring.datasource.hikari.minimum-idle", () -> 0);
         registry.add("spring.flyway.url", () -> url);
         registry.add("spring.flyway.user", () -> USER);
         registry.add("spring.flyway.password", () -> PASSWORD);
