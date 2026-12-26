@@ -21,14 +21,19 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
   const { state } = useLocation()
   const { toast } = useToast()
   const [error, setError] = useState('')
+  const [passwordError, setPasswordError] = useState('')
   const [busy, setBusy] = useState(false)
   const [invalidGrant, setInvalidGrant] = useState(false)
   const [submission] = useState(() => createResetSubmission(pending => {
     setBusy(pending)
-    if (pending) setError('')
+    if (pending) {
+      setError('')
+      setPasswordError('')
+    }
   }, failure => {
     const problem = normalizeApiError(failure)
     if (problem.code === 'INVALID_OR_EXPIRED_RESET_TOKEN') setInvalidGrant(true)
+    else if (problem.fieldErrors?.newPassword) return setPasswordError(problem.fieldErrors.newPassword)
     setError(problem.message)
   }))
   useLayoutEffect(() => submission.cancel, [submission])
@@ -70,9 +75,10 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
       })
       return
     }
+    setError('')
     const password = String(form.get('newPassword')).trim()
     const validation = validateNewPassword(password)
-    if (validation !== true) return setError(validation)
+    if (validation !== true) return setPasswordError(validation)
     if (password !== String(form.get('confirmPassword')).trim()) return setError('Mật khẩu xác nhận chưa khớp.')
     void submission.run(() => resetPassword(requestId, password), () => {
       toast('Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.', 'success')
@@ -121,6 +127,7 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
               <p className="text-sm text-slate-600">{passwordRule} Chọn mật khẩu khác mật khẩu hiện tại.</p>
               <div>
                 <PasswordInput label="Mật khẩu mới" toggleLabel="mật khẩu mới"
+                  error={passwordError} onChange={() => setPasswordError('')}
                   name="newPassword" autoComplete="new-password" required />
               </div>
               <div>

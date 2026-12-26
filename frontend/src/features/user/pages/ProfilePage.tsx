@@ -63,7 +63,14 @@ export function ProfilePage() {
       navigate('/login', { replace: true })
     } catch (err) {
       const error = normalizeApiError(err)
-      setPassErr(Object.values(error.fieldErrors ?? {}).join(' ') || error.message)
+      let hasFieldError = false
+      for (const field of ['currentPassword', 'newPassword'] as const) {
+        const message = error.fieldErrors?.[field]
+        if (!message) continue
+        passForm.setError(field, { type: 'server', message }, { shouldFocus: !hasFieldError })
+        hasFieldError = true
+      }
+      if (!hasFieldError) setPassErr(Object.values(error.fieldErrors ?? {}).join(' ') || error.message)
     }
   }
 
@@ -145,37 +152,33 @@ export function ProfilePage() {
                 label="Mật khẩu hiện tại"
                 toggleLabel="mật khẩu hiện tại"
                 autoComplete="current-password"
+                error={passForm.formState.errors.currentPassword?.message}
                 {...passForm.register('currentPassword', { required: 'Vui lòng nhập mật khẩu hiện tại.' })}
               />
             </div>
-            {passForm.formState.errors.currentPassword && <p className="text-xs text-rose-600">{passForm.formState.errors.currentPassword.message}</p>}
             <div>
               <PasswordInput
                 label="Mật khẩu mới"
                 toggleLabel="mật khẩu mới"
                 autoComplete="new-password"
+                error={passForm.formState.errors.newPassword?.message}
                 {...passForm.register('newPassword', {
                   required: 'Vui lòng nhập mật khẩu mới.',
                   validate: validateNewPassword,
                 })}
               />
               {!passForm.formState.errors.newPassword && <p className="mt-1 text-xs text-slate-600">{passwordRule}</p>}
-              {passForm.formState.errors.newPassword && (
-                <p className="mt-1 text-xs text-rose-600">{passForm.formState.errors.newPassword.message}</p>
-              )}
             </div>
             <div>
               <PasswordInput
                 label="Xác nhận mật khẩu mới"
                 toggleLabel="mật khẩu xác nhận"
                 autoComplete="new-password"
+                error={passForm.formState.errors.confirmPassword?.message}
                 {...passForm.register('confirmPassword', {
                   validate: val => val.trim() === passForm.getValues('newPassword').trim() || 'Mật khẩu xác nhận không khớp.',
                 })}
               />
-              {passForm.formState.errors.confirmPassword && (
-                <p className="mt-1 text-xs text-rose-600">{passForm.formState.errors.confirmPassword.message}</p>
-              )}
             </div>
             <Button type="submit" variant="secondary" disabled={passForm.formState.isSubmitting}>
               Cập nhật mật khẩu

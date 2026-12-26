@@ -211,10 +211,20 @@ class MockStore {
   changePassword(userId: number, currentPassword: string, newPassword: string): void {
     const user = this.findUserOrThrow(userId)
     if (!matchesDemoPassword(currentPassword, user.password)) {
-      throw new AppApiError({ status: 400, code: 'WRONG_PASSWORD', message: 'Mật khẩu hiện tại không đúng.' })
+      const message = 'Mật khẩu hiện tại không đúng.'
+      throw new AppApiError({
+        status: 400, code: 'WRONG_PASSWORD', message, fieldErrors: { currentPassword: message },
+      })
     }
     requireValidPassword(newPassword)
-    user.password = newPassword.trim()
+    const trimmed = newPassword.trim()
+    if (trimmed === user.password) {
+      const message = 'Mật khẩu mới phải khác mật khẩu hiện tại.'
+      throw new AppApiError({
+        status: 400, code: 'PASSWORD_SAME_AS_CURRENT', message, fieldErrors: { newPassword: message },
+      })
+    }
+    user.password = trimmed
     this.persist()
   }
 

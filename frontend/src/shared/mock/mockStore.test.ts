@@ -35,6 +35,25 @@ describe('mockStore business rules', () => {
     expect(mockStore.login(user.email, replacement).id).toBe(user.id)
   })
 
+  it('checks the current password before rejecting reuse and allows a retry', () => {
+    const user = mockStore.getState().users[0]
+    const current = user.password
+    const reuse = (input: string) => mockStore.changePassword(user.id, input, ' ' + current + '\u00a0')
+    expect(() => reuse('wrong-password')).toThrow(expect.objectContaining({
+      status: 400,
+      code: 'WRONG_PASSWORD',
+      fieldErrors: { currentPassword: expect.stringMatching(/mật khẩu hiện tại/i) },
+    }))
+    expect(() => reuse(current)).toThrow(expect.objectContaining({
+      status: 400,
+      code: 'PASSWORD_SAME_AS_CURRENT',
+      fieldErrors: { newPassword: expect.stringMatching(/mật khẩu hiện tại/i) },
+    }))
+    expect(mockStore.login(user.email, current).id).toBe(user.id)
+    mockStore.changePassword(user.id, current, ' replacement ')
+    expect(mockStore.login(user.email, 'replacement').id).toBe(user.id)
+  })
+
   it('checks legacy demo credentials exactly and keeps internal whitespace', () => {
     const customer = mockStore.getState().users[0]
     customer.password = ' ab  cd '

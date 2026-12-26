@@ -5,9 +5,10 @@ type PasswordInputProps = Omit<ComponentProps<'input'>, 'type' | 'id'> & {
   label: string
   toggleLabel: string
   showLock?: boolean
+  error?: string
 }
 
-export function PasswordInput({ label, toggleLabel, showLock, ...input }: PasswordInputProps) {
+export function PasswordInput({ label, toggleLabel, showLock, error, ...input }: PasswordInputProps) {
   const id = useId()
   const [visible, setVisible] = useState(false)
   const Icon = visible ? EyeOff : Eye
@@ -17,6 +18,8 @@ export function PasswordInput({ label, toggleLabel, showLock, ...input }: Passwo
       <div className="relative">
         {showLock && <Lock aria-hidden="true" size={16} className="pointer-events-none absolute top-3 left-3 text-slate-400" />}
         <input
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? id + '-error' : undefined}
           {...input}
           id={id}
           type={visible ? 'text' : 'password'}
@@ -32,6 +35,7 @@ export function PasswordInput({ label, toggleLabel, showLock, ...input }: Passwo
           <Icon size={18} aria-hidden="true" />
         </button>
       </div>
+      {error && <p id={id + '-error'} role="alert" className="mt-1 text-xs text-rose-600">{error}</p>}
     </>
   )
 }
