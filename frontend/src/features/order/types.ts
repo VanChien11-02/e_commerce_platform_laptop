@@ -1,1 +1,1 @@
-export type { Order, OrderItem, OrderStatus, OrderStatusHistory } from '../../shared/mock/types'
+export type { Order, OrderItem, OrderStatus, OrderStatusHistory, PaymentMethod } from '../../shared/mock/types'
