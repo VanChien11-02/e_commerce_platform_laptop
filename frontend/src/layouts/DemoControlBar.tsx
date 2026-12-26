@@ -23,7 +23,7 @@ export function DemoControlBar() {
   if (!isModuleMockEnabled('auth')) return null
 
   const qrOpen = isQrWindowOpen()
-  const users = mockStore.getState().users
+  const users = mockStore.getState().users.filter(u => !u.deletedAt)
 
   const handleReset = () => {
     mockStore.reset()

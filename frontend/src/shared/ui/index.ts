@@ -1,4 +1,5 @@
 export { Button, type ButtonProps } from './Button'
+export { PasswordInput } from './PasswordInput'
 export { Badge, type BadgeTone } from './Badge'
 export { OrderStatusPill, PaymentStatusPill, RefundStatusPill } from './StatusPill'
 export { Card } from './Card'

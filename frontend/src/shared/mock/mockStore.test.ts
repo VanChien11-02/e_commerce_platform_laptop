@@ -23,6 +23,40 @@ describe('mockStore business rules', () => {
     mockStore.reset()
   })
 
+  it.each(['1234567', ' 123456😀\u00a0', '123456😀', 'ệ'.repeat(24) + 'x'])('rejects invalid new passwords (#%#)', invalid => {
+    const account = { email: 'test@example.org', fullName: 'An', phone: '012345678' }
+    expect(() => mockStore.register({ ...account, password: invalid })).toThrow(/72 byte UTF-8/)
+    const password = ' 12345  😀 '
+    const user = mockStore.register({ ...account, password })
+    expect(() => mockStore.changePassword(user.id, password, invalid)).toThrow(/72 byte UTF-8/)
+    const replacement = 'ệ'.repeat(24)
+    expect(mockStore.login(user.email, password.trim()).id).toBe(user.id)
+    mockStore.changePassword(user.id, password.trim(), ' ' + replacement + '\uFEFF')
+    expect(mockStore.login(user.email, replacement).id).toBe(user.id)
+  })
+
+  it('checks legacy demo credentials exactly and keeps internal whitespace', () => {
+    const customer = mockStore.getState().users[0]
+    customer.password = ' ab  cd '
+    expect(() => mockStore.login(customer.email, customer.password.trim())).toThrow()
+    expect(mockStore.login(customer.email, customer.password).id).toBe(customer.id)
+    mockStore.changePassword(customer.id, customer.password, ' 1234  56 ')
+    expect(() => mockStore.login(customer.email, '1234 56')).toThrow()
+    expect(mockStore.login(customer.email, '1234  56').id).toBe(customer.id)
+  })
+
+  it('stores deletion time only on customers, rejects their login and can restore them', () => {
+    const { users, products } = mockStore.getState()
+    const [customer, , admin] = users
+    mockStore.setUserDeleted(admin.id, customer.id, true)
+    expect(customer.deletedAt).toBeTruthy()
+    expect(() => mockStore.login(customer.email, customer.password)).toThrow()
+    expect(() => mockStore.setUserDeleted(admin.id, admin.id, true)).toThrow()
+    mockStore.setUserDeleted(admin.id, customer.id, false)
+    expect(mockStore.login(customer.email, ' ' + customer.password).deletedAt).toBeNull()
+    expect(products[0].active).toBe(true)
+  })
+
   it('filters strictly on a single in-stock SKU and never shows mismatched A16/A8 prices', () => {
     const ram32 = mockStore.filterCatalogProducts({ ramGb: 32 })
     const a15Match = ram32.find(item => item.product.slug === 'laptop-a15')

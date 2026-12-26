@@ -21,7 +21,7 @@ export type FeatureModule =
  * - Không ánh xạ ID chéo giữa PostgreSQL thật và mockStore.
  */
 function parseRealModules(): Set<string> {
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {}
+  const env = import.meta.env
   if (env.VITE_USE_MOCK === 'false') {
     return new Set([
       'auth',
@@ -36,7 +36,7 @@ function parseRealModules(): Set<string> {
       'inventory',
     ])
   }
-  const raw = env.VITE_REAL_MODULES ?? ''
+  const raw: string = env.VITE_REAL_MODULES ?? ''
   return new Set(
     raw
       .split(',')
@@ -47,5 +47,6 @@ function parseRealModules(): Set<string> {
 
 export function isModuleMockEnabled(module: FeatureModule): boolean {
   const realModules = parseRealModules()
+  if (module === 'auth' || module === 'user') return !realModules.has('auth') && !realModules.has('user')
   return !realModules.has(module)
 }

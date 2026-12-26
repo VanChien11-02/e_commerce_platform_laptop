@@ -24,9 +24,9 @@ Các thư mục nghiệp vụ trên nằm trong `frontend/src/features/` theo c�
 
 - Dựng bố cục khách hàng và admin, điều hướng, giao diện dùng chung, trình gọi API, thông báo lỗi và trạng thái tải. Kiểm tra trên điện thoại và máy tính.
 - Làm toàn bộ trang khách hàng từ đăng nhập, danh sách, chi tiết, giỏ, checkout, QR đến lịch sử đơn, bảo hành và đánh giá. Làm các trang quản trị tài khoản, sản phẩm, voucher, đơn, đối soát, nhà cung cấp và kho.
-- Phụ trách `auth`, `user` và Spring Security. Xử lý đăng ký, đăng nhập, đăng xuất, hồ sơ, đổi mật khẩu, khóa tài khoản, xác thực JWT và phân quyền `CUSTOMER` / `ADMIN`. Đăng ký công khai chỉ tạo khách hàng.
+- Phụ trách `auth`, `user` và Spring Security. Xử lý đăng ký, đăng nhập, làm mới phiên, đăng xuất, hồ sơ, đổi mật khẩu, ngừng và khôi phục tài khoản, xác thực JWT và phân quyền `CUSTOMER` / `ADMIN`. Đăng ký công khai chỉ tạo khách hàng. Xem [demo TV1](tv1-user-auth/README.md).
 - Cung cấp cách lấy người dùng hiện tại cho các module. Kiểm tra quyền ở backend và điều hướng theo vai trò ở React. Phối hợp từng thành viên kiểm thử khách không truy cập được dữ liệu của người khác.
-- Bàn giao sớm hai tài khoản thử, cách gọi API và khung trang mẫu để mọi người có thể tích hợp song song.
+- Bàn giao hai tài khoản khách và một tài khoản admin thử, cách gọi API và khung trang mẫu để mọi người có thể tích hợp song song.
 
 ### TV2 — Giỏ hàng, voucher và checkout
 
@@ -71,7 +71,7 @@ Các thư mục nghiệp vụ trên nằm trong `frontend/src/features/` theo c�
 
 | Thành viên | Bảng do module phụ trách ghi |
 |---|---|
-| TV1 | `users` |
+| TV1 | `users`, `auth_sessions`, `auth_refresh_history` |
 | TV2 | `cart_items`, `vouchers` |
 | TV3 | `orders`, `order_items`, `order_status_history`, `reviews` |
 | TV4 | `bank_transactions` |
@@ -81,6 +81,7 @@ Các thư mục nghiệp vụ trên nằm trong `frontend/src/features/` theo c�
 - **Duyệt QR** — TV4 đối chiếu khoản thu, gọi thao tác của TV3 để khóa và kiểm tra đơn, chốt kết quả trong cùng giao dịch. Đơn đã giữ tạm chỉ đổi loại giữ. Tiền về sau hủy xử lý trên đơn gốc.
 - **Bàn giao và nhận lại** — TV3 điều phối chuyển trạng thái, gọi TV5 ghi biến động vật lý trong cùng giao dịch. Mỗi SKU chỉ xuất một lần. Hàng quay về cần kiểm tra trước khi cộng lại.
 - **Phân quyền** — TV1 cung cấp danh tính và vai trò. Mỗi thành viên dùng danh tính đó để kiểm tra quyền sở hữu dữ liệu tại API của mình. TV1 kiểm thử chéo bằng tài khoản khách khác và tài khoản admin.
+- **Ngừng tài khoản** — TV2 phối hợp khóa người mua khi checkout, TV3 kiểm tra đơn và TV4 kiểm tra hoàn tiền. Khi chưa có đủ hai bộ đọc, ngừng khách đang hoạt động trả 503. Tra [việc cần bàn giao theo thành viên](tv1-user-auth/PHOI-HOP.md) và [ca kiểm thử còn chờ](tv1-user-auth/NGHIEM-THU.md).
 
 ## 5. Tiến độ và tiêu chí hoàn thành
 
@@ -135,4 +136,4 @@ git push -u origin feature/tv2-cart
 
 **Lưu ý cho người quản lý repo** — Workflow kiểm tra code sau khi push. Để GitHub từ chối push trực tiếp lên `main`, cần bật quy tắc bảo vệ nhánh riêng, yêu cầu pull request và đặt `Build and test` là kiểm tra bắt buộc.
 
-**Tài liệu đối chiếu** · [Định hướng dự án](DINH-HUONG-DO-AN.md) · [Thiết kế 18 bảng](THIET-KE-DATABASE.md) · [Cấu hình](NGHIEP-VU-CAU-HINH.md) · [Đơn và kho](NGHIEP-VU-DON-HANG-TON-KHO.md) · [Thanh toán QR](NGHIEP-VU-THANH-TOAN-QR.md)
+**Tài liệu đối chiếu** · [Định hướng dự án](DINH-HUONG-DO-AN.md) · [Thiết kế dữ liệu và Flyway V5](THIET-KE-DATABASE.md) · [Cấu hình](NGHIEP-VU-CAU-HINH.md) · [Đơn và kho](NGHIEP-VU-DON-HANG-TON-KHO.md) · [Thanh toán QR](NGHIEP-VU-THANH-TOAN-QR.md)

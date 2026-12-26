@@ -1,11 +1,11 @@
-import { Laptop, Lock, Mail } from 'lucide-react'
+import { Laptop, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
-import { Button, Card, ErrorBanner, useToast } from '../../../shared/ui'
+import { Button, Card, ErrorBanner, PasswordInput, useToast } from '../../../shared/ui'
 import type { LoginPayload } from '../types'
 
 const DEMO_ACCOUNTS = [
@@ -34,7 +34,7 @@ export function LoginPage() {
     try {
       const user = await login(values.email, values.password)
       toast(`Chào mừng ${user.fullName}!`, 'success')
-      if (redirect && redirect.startsWith('/')) {
+      if (redirect && /^\/(?![\/\\])/.test(redirect)) {
         navigate(redirect, { replace: true })
       } else {
         navigate(user.role === 'ADMIN' ? '/admin' : '/', { replace: true })
@@ -71,7 +71,7 @@ export function LoginPage() {
                     required: 'Vui lòng nhập email.',
                     pattern: { value: /^\S+@\S+\.\S+$/, message: 'Email không hợp lệ.' },
                   })}
-                  placeholder="nguyenvana@demo.vn"
+                  placeholder="ban@example.org"
                   className="w-full rounded-xl border border-slate-300 py-2.5 pr-3 pl-9 text-sm focus:border-blue-500 focus:outline-none"
                 />
               </div>
@@ -79,20 +79,20 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu</label>
-              <div className="relative">
-                <Lock size={16} className="pointer-events-none absolute top-3 left-3 text-slate-400" />
-                <input
-                  type="password"
-                  {...register('password', {
-                    required: 'Vui lòng nhập mật khẩu.',
-                    minLength: { value: 6, message: 'Mật khẩu tối thiểu 6 ký tự.' },
-                  })}
-                  placeholder="••••••"
-                  className="w-full rounded-xl border border-slate-300 py-2.5 pr-3 pl-9 text-sm focus:border-blue-500 focus:outline-none"
-                />
-              </div>
+              <PasswordInput
+                label="Mật khẩu"
+                toggleLabel="mật khẩu"
+                autoComplete="current-password"
+                showLock
+                {...register('password', { required: 'Vui lòng nhập mật khẩu.' })}
+                placeholder="Nhập mật khẩu"
+              />
               {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>}
+              {!isModuleMockEnabled('auth') && (
+                <Link to="/forgot-password" className="mt-2 block text-right text-sm font-semibold text-blue-600 hover:underline">
+                  Quên mật khẩu?
+                </Link>
+              )}
             </div>
 
             <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>

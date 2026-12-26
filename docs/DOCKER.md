@@ -21,7 +21,7 @@ docker compose ps
 
 Thử mở [API qua frontend](http://localhost:5173/api/v1/health). Kết quả mong đợi là `{"status":"UP"}`. Trình duyệt gọi `/api` trên cùng địa chỉ với frontend. Vite chuyển tiếp tới `http://backend:8080`. Spring Boot đợi PostgreSQL sẵn sàng rồi Flyway tự tạo bảng. Không chạy thêm `schema.sql` và không cần cài pgAdmin.
 
-Các màn hình hiện là khung phát triển, chưa có tài khoản mẫu. Xem [phân công](PHAN-CONG-THANH-VIEN.md) và [vị trí code từng module](KHOI-DONG-DU-AN.md).
+Compose mặc định chạy backend `dev` và giao diện mẫu. Bật `VITE_REAL_MODULES=auth,user` để dùng API thật. Muốn tạo hai khách và một admin trên PostgreSQL, dùng `SPRING_PROFILES_ACTIVE=dev,demo` và nhập ba mật khẩu cục bộ theo [hướng dẫn demo TV1](tv1-user-auth/README.md). Chạy lại `docker compose up -d --build --wait` khi đổi biến môi trường. Bộ khởi tạo giữ nguyên tài khoản đã tồn tại.
 
 ## Khi đang code
 
@@ -47,6 +47,8 @@ Nếu chỉ làm frontend, có thể chạy `docker compose up -d --build --no-d
 - Mở psql bằng `docker compose exec db psql -U laptop_store -d laptop_store`. Dùng `\dt` để xem bảng và `\q` để thoát.
 
 ## Kiểm thử và tìm lỗi
+
+Để chạy cả kiểm thử tích hợp PostgreSQL, xem [cách tạo database thử riêng, sao lưu và khôi phục](tv1-user-auth/NGHIEM-THU.md). Lệnh `mvn test` dưới đây chỉ chạy nhóm kiểm thử thường.
 
 Chạy ở thư mục gốc khi các dịch vụ đang hoạt động.
 

@@ -1,4 +1,5 @@
-import axios, { AxiosError } from 'axios'
+import { AxiosError, type AxiosRequestConfig } from 'axios'
+import { session } from '../auth/session'
 
 export interface ApiError {
   status: number
@@ -21,28 +22,18 @@ export class AppApiError extends Error {
   }
 }
 
-let authToken: string | null = null
-
-export function setAuthToken(token: string | null): void {
-  authToken = token
+function write(method: string) {
+  return <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    session.request<T>({ ...config, method, url, data })
 }
 
-export function getAuthToken(): string | null {
-  return authToken
+export const httpClient = {
+  get: <T>(url: string, config?: AxiosRequestConfig) => session.request<T>({ ...config, method: 'get', url }),
+  delete: <T>(url: string, config?: AxiosRequestConfig) => session.request<T>({ ...config, method: 'delete', url }),
+  post: write('post'),
+  put: write('put'),
+  patch: write('patch'),
 }
-
-export const httpClient = axios.create({
-  baseURL: '/api/v1',
-  timeout: 10000,
-  headers: { Accept: 'application/json' },
-})
-
-httpClient.interceptors.request.use(config => {
-  if (authToken) {
-    config.headers.Authorization = `Bearer ${authToken}`
-  }
-  return config
-})
 
 export function normalizeApiError(err: unknown): ApiError {
   if (err instanceof AppApiError) {
@@ -59,7 +50,7 @@ export function normalizeApiError(err: unknown): ApiError {
     return {
       status,
       code: data?.code ?? (status ? `HTTP_${status}` : 'NETWORK_ERROR'),
-      message: data?.message ?? err.message ?? 'Không thể kết nối máy chủ API.',
+      message: data?.message ?? (status ? 'Máy chủ trả về lỗi ' + status + '.' : 'Không thể kết nối máy chủ API.'),
       fieldErrors: data?.fieldErrors,
     }
   }

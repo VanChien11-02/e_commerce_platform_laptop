@@ -1,23 +1,34 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { KeyRound, User as UserIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
-import { Badge, Button, Card, ErrorBanner, useToast } from '../../../shared/ui'
-import { changeMyPassword, updateMyProfile } from '../api'
+import { passwordRule, validateNewPassword } from '../../../shared/auth/password'
+import { Badge, Button, Card, ErrorBanner, PasswordInput, useToast } from '../../../shared/ui'
+import { fullNameRule, phoneRule } from '../formRules'
+import { changeMyPassword, getMyProfile, updateMyProfile } from '../api'
 import type { ChangePasswordPayload, UpdateProfilePayload } from '../types'
 
 export function ProfilePage() {
-  const { user } = useAuth()
+  const { user, updateProfile, switchDemoAccount } = useAuth()
+  const navigate = useNavigate()
+  const cache = useQueryClient()
+  const demo = isModuleMockEnabled('user')
+  const profileKey = ['profile', user?.id]
+  const profile = useQuery({ queryKey: profileKey, queryFn: getMyProfile, enabled: !demo && !!user, refetchOnWindowFocus: false })
+  const details = profile.data ?? user
   const { toast } = useToast()
   const [profileErr, setProfileErr] = useState('')
   const [passErr, setPassErr] = useState('')
 
   const profileForm = useForm<UpdateProfilePayload>({
     values: {
-      fullName: user?.fullName ?? '',
-      phone: user?.phone ?? '',
-      address: user?.address ?? '',
+      fullName: details?.fullName ?? '',
+      phone: details?.phone ?? '',
+      address: details?.address ?? '',
     },
   })
 
@@ -26,14 +37,19 @@ export function ProfilePage() {
   })
 
   if (!user) return null
+  if (profile.isLoading) return <p className="container-app py-10">Đang tải hồ sơ…</p>
+  if (profile.error) return <ErrorBanner message={normalizeApiError(profile.error).message} />
 
   const onSaveProfile = async (values: UpdateProfilePayload) => {
     setProfileErr('')
     try {
-      await updateMyProfile(user.id, values)
+      const saved = await updateMyProfile(user.id, values)
+      if (!demo) cache.setQueryData(profileKey, saved)
+      updateProfile(saved)
       toast('Đã cập nhật hồ sơ cá nhân. Địa chỉ mới sẽ được điền sẵn cho các đơn đặt sau.', 'success')
     } catch (err) {
-      setProfileErr(normalizeApiError(err).message)
+      const error = normalizeApiError(err)
+      setProfileErr(Object.values(error.fieldErrors ?? {}).join(' ') || error.message)
     }
   }
 
@@ -42,9 +58,12 @@ export function ProfilePage() {
     try {
       await changeMyPassword(user.id, values.currentPassword, values.newPassword)
       passForm.reset()
-      toast('Đổi mật khẩu thành công.', 'success')
+      if (demo) switchDemoAccount(null)
+      toast('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.', 'success')
+      navigate('/login', { replace: true })
     } catch (err) {
-      setPassErr(normalizeApiError(err).message)
+      const error = normalizeApiError(err)
+      setPassErr(Object.values(error.fieldErrors ?? {}).join(' ') || error.message)
     }
   }
 
@@ -69,6 +88,7 @@ export function ProfilePage() {
 
           {profileErr && <ErrorBanner message={profileErr} onDismiss={() => setProfileErr('')} />}
 
+          {Object.values(profileForm.formState.errors).map(e => <ErrorBanner key={e.message} message={e.message ?? ''} />)}
           <form onSubmit={profileForm.handleSubmit(onSaveProfile)} className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-500">Email đăng nhập</label>
@@ -83,14 +103,14 @@ export function ProfilePage() {
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Họ và tên *</label>
                 <input
-                  {...profileForm.register('fullName', { required: 'Họ tên không được để trống.' })}
+                  {...profileForm.register('fullName', fullNameRule)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Số điện thoại *</label>
                 <input
-                  {...profileForm.register('phone', { required: 'Số điện thoại không được để trống.' })}
+                  {...profileForm.register('phone', phoneRule)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                 />
               </div>
@@ -121,35 +141,37 @@ export function ProfilePage() {
 
           <form onSubmit={passForm.handleSubmit(onChangePassword)} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Mật khẩu hiện tại</label>
-              <input
-                type="password"
+              <PasswordInput
+                label="Mật khẩu hiện tại"
+                toggleLabel="mật khẩu hiện tại"
+                autoComplete="current-password"
                 {...passForm.register('currentPassword', { required: 'Vui lòng nhập mật khẩu hiện tại.' })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
               />
             </div>
+            {passForm.formState.errors.currentPassword && <p className="text-xs text-rose-600">{passForm.formState.errors.currentPassword.message}</p>}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Mật khẩu mới</label>
-              <input
-                type="password"
+              <PasswordInput
+                label="Mật khẩu mới"
+                toggleLabel="mật khẩu mới"
+                autoComplete="new-password"
                 {...passForm.register('newPassword', {
                   required: 'Vui lòng nhập mật khẩu mới.',
-                  minLength: { value: 6, message: 'Tối thiểu 6 ký tự.' },
+                  validate: validateNewPassword,
                 })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
               />
+              {!passForm.formState.errors.newPassword && <p className="mt-1 text-xs text-slate-600">{passwordRule}</p>}
               {passForm.formState.errors.newPassword && (
                 <p className="mt-1 text-xs text-rose-600">{passForm.formState.errors.newPassword.message}</p>
               )}
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Xác nhận mật khẩu mới</label>
-              <input
-                type="password"
+              <PasswordInput
+                label="Xác nhận mật khẩu mới"
+                toggleLabel="mật khẩu xác nhận"
+                autoComplete="new-password"
                 {...passForm.register('confirmPassword', {
-                  validate: val => val === passForm.watch('newPassword') || 'Mật khẩu xác nhận không khớp.',
+                  validate: val => val.trim() === passForm.getValues('newPassword').trim() || 'Mật khẩu xác nhận không khớp.',
                 })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
               />
               {passForm.formState.errors.confirmPassword && (
                 <p className="mt-1 text-xs text-rose-600">{passForm.formState.errors.confirmPassword.message}</p>

@@ -16,7 +16,7 @@ CREATE DATABASE laptop_store OWNER laptop_store;
 
 Lệnh `\password` thuộc psql. Trong pgAdmin, tạo login và database bằng giao diện, đặt login làm chủ database.
 
-**Để Flyway khởi tạo database của ứng dụng.** Không nạp trước `database/schema.sql` vào database này. Nếu đã chạy SQL thủ công, giữ nguyên database cũ và dùng một database trống khác. Khi khởi động, Spring Boot sẽ áp dụng [V1](../backend/src/main/resources/db/migration/V1__initial_schema.sql) và ghi nhận phiên bản trong `flyway_schema_history`.
+**Để Flyway khởi tạo database của ứng dụng.** Không nạp trước `database/schema.sql` vào database này. Nếu đã chạy SQL thủ công, giữ nguyên database cũ và dùng một database trống khác. Khi khởi động, Spring Boot áp dụng các [migration V1–V5](../backend/src/main/resources/db/migration/) còn thiếu và ghi nhận phiên bản trong `flyway_schema_history`. [Gửi OTP qua email](tv1-user-auth/README.md#4-khôi-phục-mật-khẩu-qua-gmail) mặc định tắt.
 
 ## 2. Chạy backend
 
@@ -28,6 +28,7 @@ $env:DB_URL = 'jdbc:postgresql://localhost:5432/laptop_store'
 $env:DB_USERNAME = 'laptop_store'
 $env:DB_PASSWORD = (Get-Credential -UserName $env:DB_USERNAME -Message 'Nhập mật khẩu PostgreSQL').GetNetworkCredential().Password
 $env:API_DOCS_ENABLED = 'true'
+$env:SPRING_PROFILES_ACTIVE = 'dev'
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -57,26 +58,27 @@ Backend đặt tại `backend/src/main/java/com/laptopstore/`. Mỗi package ngh
 
 | Người | Module | Việc đầu tiên có thể làm độc lập |
 |---|---|---|
-| TV1 | Toàn bộ frontend, `auth`, `user`, `config/SecurityConfig.java` | Hoàn thiện giao diện và API đăng ký, đăng nhập. Cung cấp cách lấy danh tính và vai trò cho cả nhóm. |
+| TV1 | Toàn bộ frontend, `auth`, `user`, `config/SecurityConfig.java` | Bàn giao danh tính và vai trò. Nghiệm thu phân quyền cùng TV2–TV5. |
 | TV2 | `cart`, `voucher`, `checkout` | Chuẩn bị hợp đồng JSON xem trước đơn, kiểm tra SKU, tính giảm giá và lỗi đổi giá. |
 | TV3 | `order`, `review` | Định nghĩa trạng thái, điều kiện chuyển bước và thao tác tạo đơn trong giao dịch của checkout. |
 | TV4 | `payment`, cấu hình backend và migration | Chuẩn bị quy tắc giờ QR, hợp đồng đối chiếu với TV3 và điều phối số phiên bản migration. |
 | TV5 | `catalog`, `inventory` | Chuẩn bị dữ liệu mẫu A15 và A32, API lọc cùng SKU và kiểm tra tồn. |
 
-Các trang hiện tại là khung điều hướng công khai, kể cả `/admin`. Chúng không chứa dữ liệu khách hay thao tác quản trị. Backend đã có quy tắc riêng cho `/api/v1/admin/**` và khóa các API nghiệp vụ mặc định. TV1 sẽ triển khai xác thực JWT, mở đúng API công khai và bổ sung kiểm tra vai trò trước khi nối dữ liệu thật. Mỗi module kiểm tra quyền sở hữu dữ liệu. Chưa có tài khoản mẫu, đăng nhập hay giao dịch bán hàng thực tế.
+React mặc định dùng dữ liệu mẫu. Đặt `VITE_REAL_MODULES=auth,user` trong `frontend/.env.local` trước khi chạy Vite trực tiếp để dùng đăng nhập JWT, hồ sơ và quản lý tài khoản thật. Profile `dev` sinh khóa tạm và không tạo tài khoản. Xem [demo Docker với hai khách và một admin](tv1-user-auth/README.md). Backend yêu cầu ADMIN cho `/api/v1/admin/**`. [Mỗi module kiểm tra quyền sở hữu dữ liệu](tv1-user-auth/PHOI-HOP.md).
 
 ## 5. Quy ước tích hợp và kiểm thử
 
 - Dùng [HTTP client](../frontend/src/shared/api/httpClient.ts) với đường dẫn tương đối như `/products`. Client đã thêm `/api/v1`. Dùng React Query cho dữ liệu máy chủ. Phần dùng chung trong `app/`, `layouts/`, `shared/` và `styles/` do TV1 điều phối.
 - Khi API thay đổi, cập nhật kiểu dữ liệu, mẫu JSON, màn hình liên quan và kiểm thử. Xem [phân công](PHAN-CONG-THANH-VIEN.md) trước khi sửa phần liên quan nhiều người.
-- V1 là bản khởi tạo cố định. Các thay đổi tiếp theo dùng file mới, ví dụ `V2__seed_catalog.sql` trong `backend/src/main/resources/db/migration/`. Chốt số phiên bản cùng TV4 trước khi merge. Không sửa migration đã áp dụng. Bản `database/schema.sql` độc lập dùng để minh họa và kiểm thử thiết kế ban đầu.
+- Giữ nguyên V1–V5. Các thay đổi tiếp theo dùng file mới trong `backend/src/main/resources/db/migration/`. Chốt số phiên bản cùng TV4 trước khi merge. Bản `database/schema.sql` độc lập dùng để minh họa và kiểm thử thiết kế ban đầu.
 - Chạy kiểm thử trước khi gửi pull request. Lệnh dưới đây chạy trong từng thư mục tương ứng.
 
 | Thư mục | Lệnh PowerShell | Mục đích |
 |---|---|---|
 | `backend` | `.\mvnw.cmd test` | Kiểm tra API bằng MockMvc, không cần database |
 | `backend` | `.\mvnw.cmd package` | Kiểm thử và đóng gói JAR |
+| `backend` | `.\mvnw.cmd -Pintegration verify` | Chạy thêm các lớp IT trên PostgreSQL riêng sau khi [cấu hình TEST_DB_*](tv1-user-auth/NGHIEM-THU.md) |
 | `frontend` | `npm.cmd test` | Kiểm tra các đường dẫn React |
 | `frontend` | `npm.cmd run build` | Kiểm tra TypeScript và tạo bản build Vite |
 
-Với SQL, dùng một database kiểm thử riêng theo [mục 7 của thiết kế database](THIET-KE-DATABASE.md). Nếu đã áp dụng Flyway V1 trên database thử trống, chỉ chạy `database/smoke-test.sql`. Kịch bản rollback dữ liệu mẫu nhưng bộ đếm ID có thể tăng.
+Với SQL, dùng một database kiểm thử riêng theo [mục 7 của thiết kế database](THIET-KE-DATABASE.md). Nếu đã áp dụng Flyway đến V5 trên database thử trống, chỉ chạy `database/smoke-test.sql`. Kịch bản rollback dữ liệu mẫu nhưng bộ đếm ID có thể tăng.
