@@ -1,6 +1,6 @@
 # Chạy và demo tài khoản TV1
 
-[Bàn giao TV2–TV5](PHOI-HOP.md) · [Kết quả kiểm thử](NGHIEM-THU.md) · [Hợp đồng 14 API](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) · [Postman 11 yêu cầu](../postman/TV1.postman_collection.json)
+[Tổng quan triển khai](TRIEN-KHAI.md) · [Bàn giao TV2–TV5](PHOI-HOP.md) · [Kết quả kiểm thử](NGHIEM-THU.md) · [Hợp đồng 14 API](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) · [Postman 11 yêu cầu](../postman/TV1.postman_collection.json)
 
 React mặc định dùng dữ liệu mẫu. Để thử đăng ký, phiên đăng nhập, hồ sơ và quản lý tài khoản trên PostgreSQL, bật đồng thời `auth,user`. **Ngừng một khách đang hoạt động hiện trả 503** khi chưa xác minh được đơn và khoản hoàn. Mục 4 hướng dẫn bật riêng ba API khôi phục mật khẩu. Bộ Postman hiện có chạy được khi tắt email.
 
@@ -118,4 +118,4 @@ Thiếu cấu hình bắt buộc khi bật sẽ chặn khởi động. Backend c
 
 - Mỗi tiến trình nhận tối đa 30 yêu cầu gửi mã hợp lệ trong 15 phút cho mỗi địa chỉ kết nối, kể cả email lạ. Bộ nhớ giữ tối đa 10.000 địa chỉ. Khi đầy, địa chỉ mới nhận 429 cho đến khi có chỗ trống. Khởi động lại làm mất bộ đếm IP. Sau Vite hoặc reverse proxy, nhiều khách có thể chia sẻ một hạn mức vì backend không tự tin cậy header do khách cung cấp.
 - Gửi sau khi giao dịch đã hoàn tất, bằng 2–4 luồng và hàng đợi 32 tác vụ. Khi lỗi SMTP hoặc hàng đợi đầy, mã của lượt gửi đó bị hủy nếu còn chờ. Số lượt vẫn được tính, chờ 60 giây từ lần yêu cầu trước khi thử lại. Không tự gửi lại. Việc đổi mật khẩu đã hoàn tất vẫn có hiệu lực nếu thư báo lỗi.
-- Xem [hợp đồng API và cookie](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) và [kết quả kiểm thử](NGHIEM-THU.md). Chưa kiểm chứng gửi nhận Gmail thật.
+- TV1 đã xác nhận nhận được email OTP qua Gmail thật. Mỗi máy muốn gửi thư cần cấu hình riêng. Xem [hợp đồng API và cookie](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) và [kết quả kiểm thử](NGHIEM-THU.md).

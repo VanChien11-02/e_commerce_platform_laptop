@@ -2,7 +2,19 @@
 
 [Triển khai và demo](README.md) · [Bàn giao TV2–TV5](PHOI-HOP.md) · [Collection](../postman/TV1.postman_collection.json) · [Kiểm thử hợp đồng](../../backend/src/test/java/com/laptopstore/auth/Tv1AcceptanceIT.java)
 
-**Chưa nghiệm thu liên module.** Các kết quả dưới đây ghi nhận trên máy phát triển ngày 26/12/2026, giờ Việt Nam (UTC+7). Nhánh `feature/tv1-backend` có giao diện `bc2209a`, backend và kiểm thử `8650861`, collection đã sửa `c0d848b`. Các package nghiệp vụ TV2–TV5 trên bản này mới có `package-info.java`. Chưa có phiên bản dịch vụ thật để kiểm thử chéo. Chưa chạy [CI Build and test](../../.github/workflows/ci.yml) từ xa cho thay đổi này và chưa mở PR.
+## Kết quả cuối trên nhánh TV1
+
+Ngày 26/12/2026 (UTC+7), kiểm tra mã ứng dụng tại `b3e263d` trên nhánh `feature/tv1-backend`. **Đạt trong phạm vi TV1.** Các bài thử cần dịch vụ thật của TV2–TV5 còn chờ tích hợp ở mục 3. Xem [tổng quan triển khai](TRIEN-KHAI.md) và kiểm tra trạng thái [CI](../../.github/workflows/ci.yml) trên chính PR trước khi merge.
+
+| Phạm vi | Cách kiểm tra | Kết quả |
+|---|---|---|
+| Java 21 và PostgreSQL 17 | `mvn -B -ntp -Pintegration clean verify` với database thử riêng | 36/36 unit test và 83/83 integration test đạt, không bỏ qua ca nào. |
+| React | `npm test` và `npm run build` với mock mặc định và `VITE_REAL_MODULES=auth,user` | 81/81 ca đạt ở mỗi cấu hình. TypeScript và Vite build thành công. Vite cảnh báo gói JS chính khoảng 737 kB sau minify. |
+| Cài mới bằng Docker | Kiểm tra Compose, Flyway, OpenAPI và `GET /api/v1/health` qua Vite | V1–V5 thành công, 21 bảng nghiệp vụ và 3 view, đủ 14 thao tác TV1 ngoài health. Vite nhận `UP`. |
+| Dữ liệu | [Smoke test SQL](../../database/smoke-test.sql) trên database tạm đã chạy Flyway | Các kiểm tra đạt và giao dịch kết thúc bằng rollback. |
+| Gmail thật | TV1 cấu hình hộp thư riêng và kiểm tra thủ công | TV1 xác nhận đã nhận được email OTP của LaptopStore. Không lưu ảnh hộp thư, địa chỉ gửi hoặc mã xác minh trong repo. |
+
+Lượt chạy tự động dùng môi trường tách biệt với Gmail thật. Kết quả SMTP thử, trình duyệt và Postman dưới đây được ghi ở các mốc triển khai tương ứng.
 
 ## Task 10 · Kiểm thử riêng cho khôi phục mật khẩu
 
@@ -18,7 +30,9 @@ Lượt kiểm tra độc lập dùng backend đang chạy và máy chủ SMTP t
 | JavaMail qua STARTTLS, xác thực SMTP | Đặt lại mật khẩu cho cả CUSTOMER và ADMIN. Khi SMTP từ chối gửi, mã tương ứng mất hiệu lực. |
 | Hai yêu cầu đồng thời | Hai lượt xác minh cùng OTP nhận 204 và 400. Hai lượt đặt mật khẩu bằng cùng quyền cũng nhận 204 và 400. |
 
-Chưa gửi qua Gmail thật. Bộ Postman giữ 11 yêu cầu cũ. Ba API mới được kiểm tra riêng theo [hướng dẫn khôi phục mật khẩu](README.md#4-khôi-phục-mật-khẩu-qua-gmail). Các số liệu V4 và 11 API ở mục 1–2 dưới đây ghi nhận trước Task 10.
+Trên Chromium, đã thử nhập sai rồi nhập lại OTP, tải lại trang đặt mật khẩu, xác nhận lệch, dùng lại mật khẩu cũ và đăng nhập bằng mật khẩu mới. Khi mô phỏng phản hồi xác minh đến sau thao tác đổi email, giao diện giữ email mới. Khi quyền đặt lại hết hạn, người dùng có thể yêu cầu mã khác.
+
+Bộ Postman giữ 11 yêu cầu cũ. Ba API mới được kiểm tra riêng theo [hướng dẫn khôi phục mật khẩu](README.md#4-khôi-phục-mật-khẩu-qua-gmail). Các số liệu V4 và 11 API ở mục 1–2 dưới đây ghi nhận trước Task 10.
 
 ## 1. Khởi động và dữ liệu
 

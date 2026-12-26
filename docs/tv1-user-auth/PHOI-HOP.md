@@ -15,7 +15,7 @@ Tiêm [CurrentUserProvider](../../backend/src/main/java/com/laptopstore/common/i
 
 ## Phối hợp migration trước khi tích hợp
 
-Bản tham chiếu cục bộ `origin/feature/tv5-catalog` khi đối chiếu có `V2__seed_catalog.sql`. Nhánh TV1 đã áp dụng `V2__update_user_lifecycle.sql` và thêm `V5__create_password_reset_requests.sql`. Hai file V2 trùng số phiên bản. TV4 và TV5 cần kiểm tra lại đầu nhánh, lịch sử Flyway trên từng môi trường và chốt thứ tự duy nhất trước khi triển khai chung. Giữ nguyên các file đã áp dụng. Thử cả cài mới lẫn nâng cấp từ bản sao trước khi tích hợp.
+[PR #3 của TV5](https://github.com/VanChien11-02/e_commerce_platform_laptop/pull/3) tại commit `c52030a` có `V2__seed_catalog.sql`. Nhánh TV1 đã áp dụng `V2__update_user_lifecycle.sql` và thêm `V5__create_password_reset_requests.sql`. Hai file V2 trùng số phiên bản. TV4 và TV5 cần kiểm tra lại đầu nhánh, lịch sử Flyway trên từng môi trường và chốt thứ tự duy nhất trước khi triển khai chung. Giữ nguyên các file đã áp dụng. Thử cả cài mới lẫn nâng cấp từ bản sao trước khi tích hợp.
 
 ## Mỗi thành viên cần bàn giao gì?
 

@@ -6,7 +6,7 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 **[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · React dùng dữ liệu mẫu mặc định. Để thử đăng nhập JWT, hồ sơ và quản lý tài khoản trên Spring Boot và PostgreSQL, xem [demo TV1](docs/tv1-user-auth/README.md). Các nghiệp vụ bán hàng vẫn chờ API của TV2–TV5.
 
-[Phối hợp TV2–TV5](docs/tv1-user-auth/PHOI-HOP.md) · [Kiểm thử và giới hạn tích hợp](docs/tv1-user-auth/NGHIEM-THU.md) · [Postman TV1](docs/postman/TV1.postman_collection.json)
+[Triển khai TV1 và 14 API](docs/tv1-user-auth/TRIEN-KHAI.md) · [Phối hợp TV2–TV5](docs/tv1-user-auth/PHOI-HOP.md) · [Kiểm thử và giới hạn tích hợp](docs/tv1-user-auth/NGHIEM-THU.md) · [Postman TV1](docs/postman/TV1.postman_collection.json)
 
 ## Quy định Git bắt buộc
 
