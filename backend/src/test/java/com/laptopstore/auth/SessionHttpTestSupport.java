@@ -43,10 +43,10 @@ public abstract class SessionHttpTestSupport extends IntegrationDatabase {
     @Autowired protected MockMvc mvc;
     @Autowired protected ObjectMapper json;
     @Autowired protected JdbcTemplate db;
-    @MockitoBean Clock clock;
+    @MockitoBean protected Clock clock;
 
-    final String email = UUID.randomUUID() + "@example.org";
-    final String password = UUID.randomUUID().toString();
+    protected final String email = UUID.randomUUID() + "@example.org";
+    protected final String password = UUID.randomUUID().toString();
 
     @BeforeEach
     void startClock() {
@@ -88,7 +88,7 @@ public abstract class SessionHttpTestSupport extends IntegrationDatabase {
         return post(path).secure(true).cookie(csrf).header(HEADER, csrf.getValue());
     }
 
-    ResultActions refresh(MockHttpServletResponse login) throws Exception {
+    protected ResultActions refresh(MockHttpServletResponse login) throws Exception {
         return mvc.perform(write(REFRESH, login.getCookie(CSRF)).cookie(login.getCookie(COOKIE)));
     }
 

@@ -5,6 +5,8 @@ import com.laptopstore.user.entity.User;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -34,6 +36,15 @@ public interface UserRepository extends Repository<User, Long> {
 
     @Query("select u from User u where u.deletedAt is null")
     List<User> findAll();
+
+    @Query("""
+            select u from User u
+            where (:status = 'ALL' or (:status = 'ACTIVE' and u.deletedAt is null)
+                    or (:status = 'DELETED' and u.deletedAt is not null))
+              and (:term = '' or locate(lower(:term), lower(u.email)) > 0
+                    or locate(lower(:term), lower(u.fullName)) > 0)
+            """)
+    Page<User> search(String term, String status, Pageable paging);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")

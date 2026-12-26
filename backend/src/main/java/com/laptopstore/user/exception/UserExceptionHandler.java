@@ -9,6 +9,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class UserExceptionHandler {
+    @ExceptionHandler(UserManagementException.class)
+    public ResponseEntity<ApiError> management(UserManagementException error) {
+        var reason = error.reason;
+        return ResponseEntity.status(reason.status).body(new ApiError(
+                reason.status.value(), reason.name(), reason.message, Map.of()));
+    }
+
     @ExceptionHandler(WrongPasswordException.class)
     public ResponseEntity<ApiError> wrongPassword() {
         return ResponseEntity.badRequest().body(new ApiError(

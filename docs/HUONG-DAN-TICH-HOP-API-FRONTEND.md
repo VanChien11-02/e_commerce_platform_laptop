@@ -82,9 +82,9 @@ Chỉnh lại đường dẫn REST và kiểu request/response ở nhánh `httpC
 
 ---
 
-## 4. Thử xác thực và hồ sơ thật qua Vite sau Task 06
+## 4. Thử API xác thực, hồ sơ và quản trị qua Vite sau Task 07
 
-Có thể thử `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (200), `POST /api/v1/auth/refresh` (200), `POST /api/v1/auth/logout` (204), `GET /api/v1/users/me` (200) và hai PUT bên dưới từ một trang cùng origin qua proxy Vite. Giao diện và các module chưa tích hợp vẫn dùng mock. React chưa tự refresh cho đến Task 08.
+Có thể thử `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (200), `POST /api/v1/auth/refresh` (200), `POST /api/v1/auth/logout` (204), `GET /api/v1/users/me` (200) cùng hai PUT hồ sơ và bốn API quản trị bên dưới từ một trang cùng origin qua proxy Vite. Giao diện và các module chưa tích hợp vẫn dùng mock. React chưa tự refresh cho đến Task 08.
 
 ### Chạy cục bộ và tạo dữ liệu thử
 
@@ -174,6 +174,31 @@ Các tab cùng origin dùng chung cookie. Hai lần refresh song song có thể 
 | 403 | `CSRF_INVALID` | Kiểm tra cookie và header, khởi tạo lại qua health trước thao tác tiếp theo. |
 | 403 | `ACCESS_DENIED` | Kiểm tra vai trò. CUSTOMER không vào admin, ADMIN không checkout. Không tự thử lại. |
 
+### Quản trị tài khoản
+
+Gửi Bearer của ADMIN cho cả bốn API dưới đây. DELETE và POST cần thêm cookie CSRF và header `X-XSRF-TOKEN`, không cần body. Không gửi ID của người thao tác. Chỉ được thay đổi trạng thái CUSTOMER.
+
+| Phương thức và đường dẫn | Kết quả thành công |
+|---|---|
+| `GET /api/v1/admin/users` | 200 với `{ items, page, size, totalElements, totalPages }`. Mỗi phần tử trong `items` giống kết quả chi tiết. |
+| `GET /api/v1/admin/users/{id}` | 200 với các trường của hồ sơ và `deletedAt` (UTC hoặc null), kể cả khi tài khoản đã ngừng. |
+| `DELETE /api/v1/admin/users/{id}` | 204 sau khi kiểm tra đơn và hoàn tiền, ngừng tài khoản và thu hồi mọi phiên. Gọi lại giữ nguyên thời điểm ngừng đầu tiên. Email vẫn được giữ cho tài khoản này. |
+| `POST /api/v1/admin/users/{id}/restore` | 204, kể cả khi đã hoạt động. Chỉ xóa thời điểm ngừng. Người dùng cần đăng nhập lại, các phiên đã thu hồi vẫn không hợp lệ. |
+
+Ví dụ `GET /api/v1/admin/users?status=ALL&q=an&page=0&size=20&sort=createdAt,desc`. Mỗi tham số tùy chọn chỉ gửi một lần.
+
+- `status` nhận `ACTIVE` (mặc định), `DELETED` hoặc `ALL`. `q` tìm chuỗi con trong tên hoặc email, bỏ khoảng trắng hai đầu và không phân biệt hoa thường. Mã hóa giá trị bằng `URLSearchParams` để tìm đúng cả ký tự `%` và `_`.
+- `page` từ 0 (mặc định), `size` từ 1 đến 100 (mặc định 20). Tích của hai giá trị không vượt quá 2.147.483.647.
+- `sort` có dạng `trường,hướng`, mặc định `createdAt,desc`. Chọn một trường trong `createdAt`, `email`, `fullName`, `id` và hướng `asc` hoặc `desc`. Nếu bằng nhau, xếp tiếp theo ID cùng hướng.
+
+Tham số sai trả 400 `VALIDATION_ERROR`. Đích là ADMIN (kể cả chính mình) trả 403 `ADMIN_ACTION_FORBIDDEN` khi thay đổi trạng thái. ID không tồn tại trả 404 `USER_NOT_FOUND`. Khi ngừng, 409 `USER_HAS_PENDING_ORDERS` hoặc `USER_HAS_PENDING_REFUND` nghĩa là còn giao dịch cần xử lý. Với 503 `ACCOUNT_CHECK_UNAVAILABLE`, chưa thể kiểm tra. Cả 409 và 503 đều giữ nguyên tài khoản và các phiên.
+
+**Giới hạn tích hợp Task 07.** Nhánh TV1 chưa có dịch vụ đọc của TV3 và TV4. DELETE trên CUSTOMER đang hoạt động trả 503 cho tới khi đủ cả hai bean của `AccountClosureChecksAdapter`. Kiểm thử PostgreSQL dùng bộ đọc riêng trong mã test theo đề xuất sau.
+
+- TV3 xác nhận `OrderReader.hasPendingOrders` với `PENDING`, `CONFIRMED`, `SHIPPING`, `RETURNING`. Các trạng thái `DELIVERED`, `CANCELLED`, `RETURNED` không tự chặn.
+- TV4 xác nhận `RefundReader.hasPendingRefund` dựa trên `bank_transactions.refund_status=PENDING` qua `order_id → orders.user_id`, kể cả đơn đã hủy. TV3 và TV4 còn cần chốt `REVIEW_REQUIRED` và giao dịch chưa gắn đơn. Không suy ra người mua từ nội dung chuyển khoản. Chỉ trả false khi đã xác nhận không có vướng mắc. Nếu không xác định được, ném ngoại lệ để API trả 503.
+- TV2 cần xác nhận checkout khóa và kiểm tra lại tài khoản CUSTOMER trước khi ghi đơn trong cùng giao dịch. TV3 và TV4 cần thống nhất khóa tài khoản trước khi ghi các thay đổi ảnh hưởng điều kiện ngừng. Kiểm thử hiện tại mô phỏng checkout theo thứ tự khóa này. Chờ TV2–TV4 nghiệm thu lại với dịch vụ thật.
+
 ### Dùng danh tính đã xác thực ở backend
 
 Tiêm `com.laptopstore.common.identity.CurrentUserProvider` qua constructor. Trong request đã bảo vệ, gọi `var current = currentUserProvider.require()`. `current.userId()` trả `Long`, `current.role()` là chuỗi `CUSTOMER` hoặc `ADMIN`, `current.sessionId()` là `UUID`. Role lấy từ PostgreSQL khi xác thực từng yêu cầu.
@@ -186,7 +211,7 @@ Các đường dẫn dưới đây là bản nháp thống nhất ban đầu (nh
 
 | Module | Endpoint đề xuất |
 |---|---|
-| **TV1 (`auth`, `user`)** | Sau Task 06 còn `GET /admin/users`, `GET/DELETE /admin/users/:id`, `POST /admin/users/:id/restore` |
+| **TV1 (`auth`, `user`)** | 11 API ở mục 4 đã có đường dẫn backend. Chờ nối React ở Task 08 và nghiệm thu điều kiện ngừng với TV2–TV4. |
 | **TV5 (`catalog`, `inventory`)** | `GET /products`, `GET /products/:slug`, `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
 | **TV2 (`cart`, `voucher`, `checkout`)** | `GET /cart`, `PATCH/DELETE /cart/items/:id`, `POST /vouchers/preview`, `POST/PUT /admin/vouchers`, `POST /checkout/orders` |
 | **TV3 (`order`, `review`)** | `POST /orders/:id/cancel`, `POST /admin/orders/:id/{confirm,ship,deliver,returning,returned}`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |
