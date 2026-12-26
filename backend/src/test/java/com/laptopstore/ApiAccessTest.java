@@ -1,5 +1,6 @@
 package com.laptopstore;
 
+import com.laptopstore.common.HealthController;
 import com.laptopstore.config.SecurityConfig;
 import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
@@ -10,7 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest
+@WebMvcTest(HealthController.class)
 @Import(SecurityConfig.class)
 class ApiAccessTest {
     @Autowired MockMvc mvc;
