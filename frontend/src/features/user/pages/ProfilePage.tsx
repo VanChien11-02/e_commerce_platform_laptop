@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { passwordRule, validateNewPassword } from '../../../shared/auth/password'
-import { Badge, Button, Card, ErrorBanner, useToast } from '../../../shared/ui'
+import { Badge, Button, Card, ErrorBanner, PasswordInput, useToast } from '../../../shared/ui'
 import { fullNameRule, phoneRule } from '../formRules'
 import { changeMyPassword, getMyProfile, updateMyProfile } from '../api'
 import type { ChangePasswordPayload, UpdateProfilePayload } from '../types'
@@ -141,23 +141,23 @@ export function ProfilePage() {
 
           <form onSubmit={passForm.handleSubmit(onChangePassword)} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Mật khẩu hiện tại</label>
-              <input
-                type="password"
+              <PasswordInput
+                label="Mật khẩu hiện tại"
+                toggleLabel="mật khẩu hiện tại"
+                autoComplete="current-password"
                 {...passForm.register('currentPassword', { required: 'Vui lòng nhập mật khẩu hiện tại.' })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
               />
             </div>
             {passForm.formState.errors.currentPassword && <p className="text-xs text-rose-600">{passForm.formState.errors.currentPassword.message}</p>}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Mật khẩu mới</label>
-              <input
-                type="password"
+              <PasswordInput
+                label="Mật khẩu mới"
+                toggleLabel="mật khẩu mới"
+                autoComplete="new-password"
                 {...passForm.register('newPassword', {
                   required: 'Vui lòng nhập mật khẩu mới.',
                   validate: validateNewPassword,
                 })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
               />
               {!passForm.formState.errors.newPassword && <p className="mt-1 text-xs text-slate-600">{passwordRule}</p>}
               {passForm.formState.errors.newPassword && (
@@ -165,13 +165,13 @@ export function ProfilePage() {
               )}
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Xác nhận mật khẩu mới</label>
-              <input
-                type="password"
+              <PasswordInput
+                label="Xác nhận mật khẩu mới"
+                toggleLabel="mật khẩu xác nhận"
+                autoComplete="new-password"
                 {...passForm.register('confirmPassword', {
                   validate: val => val.trim() === passForm.getValues('newPassword').trim() || 'Mật khẩu xác nhận không khớp.',
                 })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
               />
               {passForm.formState.errors.confirmPassword && (
                 <p className="mt-1 text-xs text-rose-600">{passForm.formState.errors.confirmPassword.message}</p>

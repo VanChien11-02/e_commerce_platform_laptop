@@ -1,11 +1,11 @@
-import { Laptop, Lock, Mail } from 'lucide-react'
+import { Laptop, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
-import { Button, Card, ErrorBanner, useToast } from '../../../shared/ui'
+import { Button, Card, ErrorBanner, PasswordInput, useToast } from '../../../shared/ui'
 import type { LoginPayload } from '../types'
 
 const DEMO_ACCOUNTS = [
@@ -79,19 +79,14 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu</label>
-              <div className="relative">
-                <Lock size={16} className="pointer-events-none absolute top-3 left-3 text-slate-400" />
-                <input
-                  type="password"
-                  {...register('password', {
-                    required: 'Vui lòng nhập mật khẩu.',
-                  })}
-                  placeholder="Nhập mật khẩu"
-                  className="w-full rounded-xl border border-slate-300 py-2.5 pr-3 pl-9 text-sm focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-              <p className="mt-1 text-xs text-slate-600">Bỏ khoảng trắng hai đầu. Nếu mật khẩu cũ có khoảng trắng ở đầu hoặc cuối, hãy nhập đúng như trước.</p>
+              <PasswordInput
+                label="Mật khẩu"
+                toggleLabel="mật khẩu"
+                autoComplete="current-password"
+                showLock
+                {...register('password', { required: 'Vui lòng nhập mật khẩu.' })}
+                placeholder="Nhập mật khẩu"
+              />
               {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>}
             </div>
 
