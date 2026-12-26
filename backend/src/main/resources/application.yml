@@ -24,6 +24,7 @@ app:
     private-key-path: ${JWT_PRIVATE_KEY_PATH:}
     public-key-path: ${JWT_PUBLIC_KEY_PATH:}
 springdoc:
+  default-produces-media-type: application/json
   api-docs:
     enabled: ${API_DOCS_ENABLED:false}
   swagger-ui:

@@ -8,6 +8,12 @@ import com.laptopstore.auth.service.RefreshCookieService;
 import com.laptopstore.auth.service.SessionService;
 import com.laptopstore.auth.service.SessionService.IssuedSession;
 import com.laptopstore.common.exception.ApiError;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
@@ -36,12 +42,32 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @Operation(summary = "Đăng ký CUSTOMER và tạo phiên")
+    @Parameter(name = "X-XSRF-TOKEN", in = ParameterIn.HEADER, required = true,
+            description = "Giá trị cookie XSRF-TOKEN hiện tại", schema = @Schema(type = "string"))
+    @ApiResponse(responseCode = "201", description = "Thành công", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "403", description = "Thiếu quyền hoặc CSRF không hợp lệ",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Email đã tồn tại",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ResponseStatus(HttpStatus.CREATED)
     public AuthResponse register(@RequestBody RegisterRequest body, HttpServletRequest request, HttpServletResponse response) {
         return signedIn(auth.register(body), request, response);
     }
 
     @PostMapping("/login")
+    @Operation(summary = "Đăng nhập và tạo phiên")
+    @Parameter(name = "X-XSRF-TOKEN", in = ParameterIn.HEADER, required = true,
+            description = "Giá trị cookie XSRF-TOKEN hiện tại", schema = @Schema(type = "string"))
+    @ApiResponse(responseCode = "200", description = "Thành công", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực hoặc phiên không hợp lệ",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "403", description = "Thiếu quyền hoặc CSRF không hợp lệ",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
     public AuthResponse login(@RequestBody LoginRequest body, HttpServletRequest request, HttpServletResponse response) {
         return signedIn(auth.login(body), request, response);
     }
@@ -53,6 +79,16 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
+    @Operation(summary = "Đổi cookie refresh lấy phiên mới")
+    @Parameter(name = "X-XSRF-TOKEN", in = ParameterIn.HEADER, required = true,
+            description = "Giá trị cookie XSRF-TOKEN hiện tại", schema = @Schema(type = "string"))
+    @Parameter(name = "REFRESH_TOKEN", in = ParameterIn.COOKIE, required = true, schema = @Schema(type = "string"))
+    @ApiResponse(responseCode = "200", description = "Thành công",
+            content = @Content(schema = @Schema(implementation = AuthResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Chưa xác thực hoặc phiên không hợp lệ",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "403", description = "Thiếu quyền hoặc CSRF không hợp lệ",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<?> refresh(HttpServletRequest request, HttpServletResponse response) {
         var issued = sessions.refresh(cookies.read(request));
         if (issued.isEmpty()) {
@@ -64,6 +100,13 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
+    @Operation(summary = "Đăng xuất phiên của cookie hiện tại")
+    @Parameter(name = "X-XSRF-TOKEN", in = ParameterIn.HEADER, required = true,
+            description = "Giá trị cookie XSRF-TOKEN hiện tại", schema = @Schema(type = "string"))
+    @Parameter(name = "REFRESH_TOKEN", in = ParameterIn.COOKIE, required = false, schema = @Schema(type = "string"))
+    @ApiResponse(responseCode = "204", description = "Thành công", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Thiếu quyền hoặc CSRF không hợp lệ",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(HttpServletRequest request, HttpServletResponse response) {
         sessions.logout(cookies.read(request));

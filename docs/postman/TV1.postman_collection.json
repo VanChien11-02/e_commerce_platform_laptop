@@ -1,0 +1,537 @@
+{
+  "info": {
+    "name": "TV1 · Tài khoản và phiên đăng nhập",
+    "description": "Chỉ chạy cả bộ theo thứ tự trên PostgreSQL thử riêng ở localhost. Đặt baseUrl, adminEmail, adminPassword và restoreEmail trong môi trường cục bộ. Xem docs/tv1-user-auth/README.md để tạo fixture và kiểm tra kết quả. Không xuất cookie, mật khẩu hay báo cáo thô.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080/api/v1"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const base = pm.variables.get('baseUrl');",
+          "if (!/^https?:\\/\\/(localhost|127\\.0\\.0\\.1):\\d{1,5}\\/api\\/v1$/.test(base)) throw Error('Chỉ chạy trên localhost.');",
+          "pm.variables.set('localApi', base);",
+          "for (const key of ['adminEmail', 'adminPassword', 'restoreEmail']) {",
+          "  if (!pm.environment.get(key)) throw Error('Thiếu biến môi trường ' + key);",
+          "}",
+          "if (!/^tv1-restore-[a-f0-9-]{36}@example\\.org$/.test(pm.environment.get('restoreEmail'))) {",
+          "  throw Error('Cần fixture riêng tv1-restore-<uuid>@example.org');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Đăng ký tài khoản thử",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const guid = () => pm.variables.replaceIn('{{$guid}}');",
+              "pm.variables.set('customerEmail', 'tv1-test-' + guid() + '@example.org');",
+              "pm.variables.set('customerPassword', guid());",
+              "pm.variables.set('nextPassword', guid());",
+              "pm.variables.set('customerId', 0);",
+              "pm.variables.set('deleteId', 0);",
+              "pm.variables.set('restoreId', 0);",
+              "pm.sendRequest(pm.variables.get('localApi') + '/health', (err, response) => {",
+              "  if (err || response.code !== 200) throw Error('Không lấy được health');",
+              "  const token = response.cookies.get('XSRF-TOKEN') || pm.cookies.get('XSRF-TOKEN');",
+              "  if (!token) throw Error('Thiếu cookie CSRF');",
+              "  pm.variables.set('csrf', token);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const data = pm.response.json();",
+              "pm.test('Phiên CUSTOMER đúng tài khoản, không lộ bí mật trong JSON', () => {",
+              "  pm.expect(data.user.email).to.eql(pm.variables.get('customerEmail'));",
+              "  pm.expect(data.user.role).to.eql('CUSTOMER');",
+              "  pm.expect(data.tokenType).to.eql('Bearer');",
+              "  pm.expect(data.expiresIn).to.be.above(0);",
+              "  pm.expect(Boolean(data.accessToken)).to.be.true;",
+              "  pm.expect(/\"(password|passwordHash|refreshToken)\"\\s*:/.test(pm.response.text())).to.be.false;",
+              "  pm.expect(Boolean(pm.response.cookies.get('REFRESH_TOKEN'))).to.be.true;",
+              "});",
+              "const csrf = pm.response.cookies.get('XSRF-TOKEN');",
+              "if (!csrf) throw Error('Thiếu cookie CSRF mới');",
+              "pm.variables.set('csrf', csrf);",
+              "if (pm.response.code === 201 && data.user.email === pm.variables.get('customerEmail') && data.user.role === 'CUSTOMER' && Number.isSafeInteger(data.user.id)) {",
+              "  pm.variables.set('customerId', data.user.id);",
+              "  pm.variables.set('customerToken', data.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "url": "{{localApi}}/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\",\n  \"fullName\": \"Khách thử TV1\",\n  \"phone\": \"0900000000\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "02 · Đăng nhập phiên thứ hai",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Phiên CUSTOMER đúng tài khoản, không lộ bí mật trong JSON', () => {",
+              "  pm.expect(data.user.email).to.eql(pm.variables.get('customerEmail'));",
+              "  pm.expect(data.user.role).to.eql('CUSTOMER');",
+              "  pm.expect(data.tokenType).to.eql('Bearer');",
+              "  pm.expect(data.expiresIn).to.be.above(0);",
+              "  pm.expect(Boolean(data.accessToken)).to.be.true;",
+              "  pm.expect(/\"(password|passwordHash|refreshToken)\"\\s*:/.test(pm.response.text())).to.be.false;",
+              "  pm.expect(Boolean(pm.response.cookies.get('REFRESH_TOKEN'))).to.be.true;",
+              "});",
+              "const csrf = pm.response.cookies.get('XSRF-TOKEN');",
+              "if (!csrf) throw Error('Thiếu cookie CSRF mới');",
+              "pm.variables.set('csrf', csrf);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "url": "{{localApi}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "03 · Làm mới phiên thứ hai",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Phiên CUSTOMER đúng tài khoản, không lộ bí mật trong JSON', () => {",
+              "  pm.expect(data.user.email).to.eql(pm.variables.get('customerEmail'));",
+              "  pm.expect(data.user.role).to.eql('CUSTOMER');",
+              "  pm.expect(data.tokenType).to.eql('Bearer');",
+              "  pm.expect(data.expiresIn).to.be.above(0);",
+              "  pm.expect(Boolean(data.accessToken)).to.be.true;",
+              "  pm.expect(/\"(password|passwordHash|refreshToken)\"\\s*:/.test(pm.response.text())).to.be.false;",
+              "  pm.expect(Boolean(pm.response.cookies.get('REFRESH_TOKEN'))).to.be.true;",
+              "});",
+              "pm.variables.set('secondToken', data.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "url": "{{localApi}}/auth/refresh"
+      }
+    },
+    {
+      "name": "04 · Đăng xuất phiên thứ hai",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
+              "pm.test('Không có nội dung', () => pm.expect(pm.response.text()).to.eql(''));",
+              "const csrf = pm.response.cookies.get('XSRF-TOKEN');",
+              "if (!csrf) throw Error('Thiếu cookie CSRF mới');",
+              "pm.variables.set('csrf', csrf);",
+              "pm.sendRequest({url: pm.variables.get('localApi') + '/users/me', header: {Authorization: 'Bearer ' + pm.variables.get('secondToken')}}, (err, response) => {",
+              "  pm.test('Phiên cũ bị thu hồi', () => {",
+              "    pm.expect(!err && response.code === 401 && response.json().code === 'SESSION_REVOKED').to.be.true;",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "url": "{{localApi}}/auth/logout"
+      }
+    },
+    {
+      "name": "05 · Xem hồ sơ bằng phiên thứ nhất",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const user = pm.response.json();",
+              "pm.test('Đúng CUSTOMER vừa đăng ký', () => {",
+              "  pm.expect(user.id).to.eql(pm.variables.get('customerId'));",
+              "  pm.expect(user.email).to.eql(pm.variables.get('customerEmail'));",
+              "  pm.expect(user.role).to.eql('CUSTOMER');",
+              "  pm.expect(!('passwordHash' in user)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          }
+        ],
+        "url": "{{localApi}}/users/me"
+      }
+    },
+    {
+      "name": "06 · Cập nhật hồ sơ",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const user = pm.response.json();",
+              "pm.test('Đúng CUSTOMER vừa đăng ký', () => {",
+              "  pm.expect(user.id).to.eql(pm.variables.get('customerId'));",
+              "  pm.expect(user.email).to.eql(pm.variables.get('customerEmail'));",
+              "  pm.expect(user.role).to.eql('CUSTOMER');",
+              "  pm.expect(!('passwordHash' in user)).to.be.true;",
+              "});",
+              "pm.test('Đã lưu tên và xóa địa chỉ', () => {",
+              "  pm.expect(user.fullName).to.eql('Khách TV1');",
+              "  pm.expect(user.address).to.be.null;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "url": "{{localApi}}/users/me",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Khách TV1\",\n  \"phone\": \"0900000001\",\n  \"address\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "07 · Đổi mật khẩu",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
+              "pm.test('Không có nội dung', () => pm.expect(pm.response.text()).to.eql(''));",
+              "const csrf = pm.response.cookies.get('XSRF-TOKEN');",
+              "if (!csrf) throw Error('Thiếu cookie CSRF mới');",
+              "pm.variables.set('csrf', csrf);",
+              "pm.sendRequest({url: pm.variables.get('localApi') + '/users/me', header: {Authorization: 'Bearer ' + pm.variables.get('customerToken')}}, (err, response) => {",
+              "  pm.test('Phiên cũ bị thu hồi', () => {",
+              "    pm.expect(!err && response.code === 401 && response.json().code === 'SESSION_REVOKED').to.be.true;",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "url": "{{localApi}}/users/me/password",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"{{customerPassword}}\",\n  \"newPassword\": \"{{nextPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "08 · ADMIN tìm khách vừa tạo",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.sendRequest({",
+              "  url: pm.variables.get('localApi') + '/auth/login', method: 'POST',",
+              "  header: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': pm.variables.get('csrf') },",
+              "  body: {mode: 'raw', raw: JSON.stringify({email: pm.environment.get('adminEmail'), password: pm.environment.get('adminPassword')})}",
+              "}, (err, response) => {",
+              "  if (err || response.code !== 200 || response.json().user.role !== 'ADMIN') throw Error('Đăng nhập ADMIN thất bại');",
+              "  pm.variables.set('adminToken', response.json().accessToken);",
+              "  pm.variables.set('csrf', response.cookies.get('XSRF-TOKEN'));",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Danh sách chỉ có khách vừa tạo', () => {",
+              "  const page = pm.response.json();",
+              "  pm.expect(page.totalElements).to.eql(1);",
+              "  pm.expect(page.items[0].id).to.eql(pm.variables.get('customerId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{localApi}}/admin/users?q={{customerEmail}}&status=ACTIVE&page=0&size=20&sort=id,asc"
+      }
+    },
+    {
+      "name": "09 · ADMIN xem chi tiết",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const user = pm.response.json();",
+              "pm.test('Đúng CUSTOMER vừa đăng ký', () => {",
+              "  pm.expect(user.id).to.eql(pm.variables.get('customerId'));",
+              "  pm.expect(user.email).to.eql(pm.variables.get('customerEmail'));",
+              "  pm.expect(user.role).to.eql('CUSTOMER');",
+              "  pm.expect(!('passwordHash' in user)).to.be.true;",
+              "});",
+              "pm.test('Chỉ chọn tài khoản tạm đang hoạt động để thử ngừng', () => {",
+              "  pm.expect(user.deletedAt).to.be.null;",
+              "  pm.expect(user.fullName).to.eql('Khách TV1');",
+              "  if (user.role === 'CUSTOMER' && user.id === pm.variables.get('customerId') && user.email === pm.variables.get('customerEmail')) {",
+              "    pm.variables.set('deleteId', user.id);",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{localApi}}/admin/users/{{customerId}}"
+      }
+    },
+    {
+      "name": "10 · Chặn ngừng khi thiếu kiểm tra đơn hoặc hoàn tiền",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('deleteId') || pm.variables.get('deleteId') !== pm.variables.get('customerId')) throw Error('Chưa xác nhận tài khoản vừa tạo');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 503', () => pm.response.to.have.status(503));",
+              "pm.test('Thiếu bộ đọc TV3 hoặc TV4', () => pm.expect(pm.response.json().code).to.eql('ACCOUNT_CHECK_UNAVAILABLE'));",
+              "pm.sendRequest({url: pm.variables.get('localApi') + '/admin/users/' + pm.variables.get('customerId'), header: {Authorization: 'Bearer ' + pm.variables.get('adminToken')}}, (err, response) => {",
+              "  pm.test('Tài khoản vẫn hoạt động', () => pm.expect(!err && response.code === 200 && response.json().deletedAt === null).to.be.true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "url": "{{localApi}}/admin/users/{{deleteId}}"
+      }
+    },
+    {
+      "name": "11 · Khôi phục khách thử đã ngừng từ trước",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const email = pm.environment.get('restoreEmail');",
+              "pm.sendRequest({url: pm.variables.get('localApi') + '/admin/users?status=DELETED&q=' + encodeURIComponent(email), header: {Authorization: 'Bearer ' + pm.variables.get('adminToken')}}, (err, response) => {",
+              "  if (err || response.code !== 200) throw Error('Không tìm được tài khoản thử');",
+              "  const page = response.json();",
+              "  const user = page.items[0];",
+              "  if (page.totalElements !== 1 || user.email !== email || user.role !== 'CUSTOMER' || !user.deletedAt || !Number.isSafeInteger(user.id)) throw Error('Cần đúng một CUSTOMER thử đã ngừng');",
+              "  pm.variables.set('restoreId', user.id);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
+              "pm.test('Không có nội dung', () => pm.expect(pm.response.text()).to.eql(''));",
+              "const base = pm.variables.get('localApi');",
+              "pm.sendRequest({url: base + '/admin/users/' + pm.variables.get('restoreId'), header: {Authorization: 'Bearer ' + pm.variables.get('adminToken')}}, (err, response) => {",
+              "  pm.test('Đã khôi phục đúng tài khoản', () => pm.expect(!err && response.code === 200 && response.json().email === pm.environment.get('restoreEmail') && response.json().deletedAt === null).to.be.true);",
+              "  pm.sendRequest({url: base + '/auth/logout', method: 'POST', header: {'X-XSRF-TOKEN': pm.variables.get('csrf')}}, (error, logout) => {",
+              "    pm.test('Đã đăng xuất ADMIN', () => pm.expect(!error && logout.code === 204).to.be.true);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "url": "{{localApi}}/admin/users/{{restoreId}}/restore"
+      }
+    }
+  ]
+}

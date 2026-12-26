@@ -6,6 +6,8 @@ import com.laptopstore.security.config.SpaCsrfHandler;
 import com.laptopstore.security.handler.ApiAccessDeniedHandler;
 import com.laptopstore.security.handler.ApiAuthenticationEntryPoint;
 import com.laptopstore.security.jwt.SessionAuthenticationConverter;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +22,7 @@ import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 @Configuration
+@SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 public class SecurityConfig {
     @Bean
     CsrfTokenRepository csrfTokens() {
