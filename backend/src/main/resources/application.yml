@@ -19,3 +19,13 @@ springdoc:
     enabled: ${API_DOCS_ENABLED:false}
   swagger-ui:
     enabled: ${API_DOCS_ENABLED:false}
+app:
+  payment:
+    bank-name: "Vietcombank (VCB)"
+    account-number: "1029384756"
+    receiving-account: "VCB-1029384756"
+    account-holder: "CONG TY LAPTOP STORE DEMO"
+    support-phone: "1900 1234 (Mô phỏng)"
+    scheduler:
+      enabled: ${PAYMENT_SCHEDULER_ENABLED:true}
+      fixed-delay-ms: ${PAYMENT_EXPIRY_DELAY_MS:60000}
