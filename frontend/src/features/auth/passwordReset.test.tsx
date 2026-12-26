@@ -3,9 +3,40 @@ import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { authRoutes } from './routes'
 import { forgotPassword, resetPassword, verifyOtp } from './api'
+import { createResetSubmission } from './resetSubmission'
 
 vi.mock('../../shared/auth/AuthContext', () => ({ useAuth: () => ({}) }))
 afterEach(() => vi.unstubAllEnvs())
+
+it.each(['success', 'failure'])('ignores late %s after leaving a recovery step, even when remounted', async outcome => {
+  const updates: string[] = []
+  const submission = createResetSubmission(value => updates.push(value ? 'busy' : 'idle'), () => updates.push('error'))
+  let finish!: () => void
+  const delayed = new Promise<string>((resolve, reject) => {
+    finish = () => outcome === 'success' ? resolve('old') : reject(new Error('offline'))
+  })
+  const old = submission.run(() => delayed, id => updates.push('navigate:' + id))
+  submission.cancel()
+  updates.length = 0
+  let finishNext!: () => void
+  const current = submission.run(() => new Promise<void>(resolve => { finishNext = resolve }), () => updates.push('toast'))
+  finish()
+  await old
+  expect(updates).toEqual(['busy'])
+  finishNext()
+  await current
+  expect(updates).toEqual(['busy', 'toast', 'idle'])
+})
+
+it('accepts only one submission in the same tick and lets the user retry a failed request', async () => {
+  const updates: string[] = []
+  const submission = createResetSubmission(() => {}, () => updates.push('error'))
+  const first = submission.run(async () => { throw new Error('offline') }, () => updates.push('navigate'))
+  const duplicate = submission.run(async () => { updates.push('sent twice') }, () => updates.push('navigate'))
+  await Promise.all([first, duplicate])
+  await submission.run(async () => 'new', id => updates.push('navigate:' + id))
+  expect(updates).toEqual(['error', 'navigate:new'])
+})
 
 function Page() {
   return useRoutes(authRoutes)

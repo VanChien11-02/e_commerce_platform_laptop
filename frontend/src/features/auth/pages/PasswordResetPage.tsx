@@ -1,11 +1,12 @@
 import { ArrowLeft, KeyRound, Mail, MailCheck } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { passwordRule, validateNewPassword } from '../../../shared/auth/password'
 import { Button, Card, ErrorBanner, PasswordInput, useToast } from '../../../shared/ui'
 import { forgotPassword, resetPassword, verifyOtp } from '../api'
+import { createResetSubmission } from '../resetSubmission'
 
 const steps = {
   email: { number: 1, title: 'Quên mật khẩu?', icon: Mail },
@@ -22,6 +23,15 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [invalidGrant, setInvalidGrant] = useState(false)
+  const [submission] = useState(() => createResetSubmission(pending => {
+    setBusy(pending)
+    if (pending) setError('')
+  }, failure => {
+    const problem = normalizeApiError(failure)
+    if (problem.code === 'INVALID_OR_EXPIRED_RESET_TOKEN') setInvalidGrant(true)
+    setError(problem.message)
+  }))
+  useLayoutEffect(() => submission.cancel, [submission])
   const [now, setNow] = useState(Date.now)
   const [otp, setOtp] = useState('')
   const { number, title, icon: Icon } = steps[step]
@@ -40,45 +50,31 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
   if ((step === 'otp' && (!email || !Number.isFinite(state?.sentAt))) ||
       (step === 'password' && !requestId)) return <Navigate to="/forgot-password" replace />
 
-  async function submit(action: () => Promise<void>) {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
-      await action()
-    } catch (failure) {
-      const problem = normalizeApiError(failure)
-      if (problem.code === 'INVALID_OR_EXPIRED_RESET_TOKEN') setInvalidGrant(true)
-      setError(problem.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function send(address: string) {
-    await forgotPassword(address)
-    setOtp('')
-    const sentAt = Date.now()
-    setNow(sentAt)
-    navigate('/verify-otp', { replace: true, state: { email: address, sentAt } })
+  function send(address: string) {
+    void submission.run(() => forgotPassword(address), () => {
+      setOtp('')
+      const sentAt = Date.now()
+      setNow(sentAt)
+      navigate('/verify-otp', { replace: true, state: { email: address, sentAt } })
+    })
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    void submit(async () => {
-      if (step === 'email') return send(String(form.get('email')).trim())
-      if (step === 'otp') {
-        const id = await verifyOtp(email, otp)
+    if (step === 'email') return send(String(form.get('email')).trim())
+    if (step === 'otp') {
+      void submission.run(() => verifyOtp(email, otp), id => {
         // Lịch sử riêng của tab chỉ giữ UUID yêu cầu sau F5. Cookie HttpOnly xác thực bước cuối.
         navigate('/reset-password', { replace: true, state: { requestId: id } })
-        return
-      }
-      const password = String(form.get('newPassword')).trim()
-      const validation = validateNewPassword(password)
-      if (validation !== true) return setError(validation)
-      if (password !== String(form.get('confirmPassword')).trim()) return setError('Mật khẩu xác nhận chưa khớp.')
-      await resetPassword(requestId, password)
+      })
+      return
+    }
+    const password = String(form.get('newPassword')).trim()
+    const validation = validateNewPassword(password)
+    if (validation !== true) return setError(validation)
+    if (password !== String(form.get('confirmPassword')).trim()) return setError('Mật khẩu xác nhận chưa khớp.')
+    void submission.run(() => resetPassword(requestId, password), () => {
       toast('Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.', 'success')
       navigate('/login', { replace: true })
     })
@@ -141,7 +137,7 @@ export function PasswordResetPage({ step }: { step: keyof typeof steps }) {
             <Link to="/forgot-password" replace className={link}>Đổi email</Link>
             <button type="button" disabled={busy || elapsed < 60}
               className={link + ' cursor-pointer disabled:cursor-default disabled:text-slate-500 disabled:no-underline'}
-              onClick={() => void submit(() => send(email))}>
+              onClick={() => send(email)}>
               {elapsed < 60 ? `Gửi lại sau ${60 - elapsed}s` : 'Gửi lại mã'}
             </button>
           </div>}
