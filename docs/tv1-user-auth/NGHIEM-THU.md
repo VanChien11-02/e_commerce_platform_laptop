@@ -27,7 +27,11 @@ WHERE t.relnamespace = 'public'::regnamespace AND t.relname <> 'flyway_schema_hi
 
 ## 2. API và trình duyệt
 
-Lúc 13:21, Newman 6.2.3 chạy collection qua Vite hai lần trên API thật. Mỗi lượt có 11 request đã lưu và 8 request hỗ trợ, 29/29 kiểm tra đạt, mã thoát 0. Lần thử đầu trước bản sửa gặp 403 do chưa đọc cookie từ header và trùng tên biến trong Newman. Kết quả sau khi sửa như sau, đường dẫn tính từ `/api/v1`.
+Lần thử đầu gặp 403 do chưa đọc cookie từ header và trùng tên biến trong Newman. Lúc 13:21, Newman 6.2.3 chạy hai lượt sau khi sửa collection ở `c0d848b`, qua Vite trên API thật. Cả hai lượt đạt 29/29 kiểm tra. Bộ đếm bên ngoài Newman ban đầu chỉ tính 11 request đã lưu nên trả mã thoát 1. Lượt cuối trả mã thoát 0 sau khi sửa bộ đếm để tính cả 8 request hỗ trợ, tổng cộng 19 request mỗi lượt.
+
+Lúc 13:30, chạy lại bản `446bd3f` qua Vite với `baseUrl` bắt buộc lấy từ môi trường thử. Newman đạt **30/30 kiểm tra** trên 11 request đã lưu và 8 request hỗ trợ, mã thoát 0. Bước 05 xác nhận địa chỉ đã lưu khi đăng ký trước khi bước 06 xóa địa chỉ. PostgreSQL ghi nhận đúng một khách vừa cập nhật có địa chỉ NULL và một khách thử riêng được khôi phục.
+
+Đường dẫn trong bảng tính từ `/api/v1`.
 
 | Bước | Thao tác | Kết quả quan sát |
 |---|---|---|
@@ -40,6 +44,7 @@ Lúc 13:21, Newman 6.2.3 chạy collection qua Vite hai lần trên API thật. 
 
 - **13:20 · API qua Vite.** Đạt 11/11 ca lỗi. Thiếu xác thực khi đọc hồ sơ, refresh sai và đăng nhập sai trả 401. Đăng ký và đăng xuất thiếu CSRF trả 403. Dữ liệu sửa hồ sơ và đổi mật khẩu sai trả 400. CUSTOMER gọi cả bốn API quản trị đều nhận 403. Thử thêm email trùng nhận 409. Đổi mật khẩu thành công trả 204, hai JWT cũ nhận 401 `SESSION_REVOKED`, mật khẩu cũ 401, mật khẩu mới 200, logout 204.
 - **Khoảng 13:21–13:24 · Chromium 159.0.8154.6 và Edge 159.0.4402.78.** Đã thử sáu ô mật khẩu bằng bàn phím và chuột, kiểm tra hiện/ẩn độc lập và chiều rộng 390 px. Trang đăng nhập đã bỏ ghi chú cũ. Truy cập hồ sơ sau đăng nhập thành công, khách gọi API quản trị nhận 403. Đăng xuất một trình duyệt vẫn dùng được trình duyệt kia, PostgreSQL còn đúng một phiên hoạt động của A.
+- **Kiểm tra riêng trên project dev `laptop-store`.** Sau khi khởi động lại, 3/3 tài khoản demo vẫn hoạt động. Giao diện `auth,user` tại `http://localhost:5173` hiển thị một nút mắt khi đăng nhập và hai nút khi đăng ký, không còn ghi chú cũ. `GET /api/v1/health` qua cổng 5173 trả UP. `GET /v3/api-docs` qua cổng 8080 có `bearerAuth`.
 - **React trong Docker.** Vitest đạt 74/74 kiểm tra trong 8 tệp ở mỗi chế độ mặc định và `auth,user`. Cả hai bản build đạt. Vite cảnh báo kích thước gói khoảng 730 kB trước gzip.
 - **13:26 · Java 21 trong Docker.** Lệnh `mvn -Pintegration verify` đạt 31/31 kiểm thử thường và 63/63 kiểm thử tích hợp, gồm ba ca `Tv1AcceptanceIT`. Không lỗi, không bỏ qua ca nào. Thời gian chạy 2 phút 49 giây. Kiểm thử bảo vệ database từ chối chạy khi thiếu `TEST_DB_URL`.
 - **Java trên PostgreSQL.** `Tv1AcceptanceIT` đạt 3/3 khi chạy riêng. Kiểm thử đối chiếu method, body, schema phản hồi, quyền, cookie và CSRF, kiểm tra logout từng phiên, đổi mật khẩu và khôi phục cùng ID. Các ca ngừng 204 và chặn giao dịch 409 dùng bộ đọc trong kiểm thử cô lập.
