@@ -20,7 +20,10 @@ import java.util.Locale;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class QrPaymentPolicyService implements QrPaymentPolicy {
@@ -45,15 +48,20 @@ public class QrPaymentPolicyService implements QrPaymentPolicy {
     private final PaymentClock paymentClock;
     private final OrderPaymentPort orderPaymentPort;
     private final BankTransactionRepository bankTransactionRepository;
+    private final TransactionTemplate requiresNewTx;
 
     public QrPaymentPolicyService(
         PaymentClock paymentClock,
         OrderPaymentPort orderPaymentPort,
-        BankTransactionRepository bankTransactionRepository
+        BankTransactionRepository bankTransactionRepository,
+        PlatformTransactionManager transactionManager
     ) {
         this.paymentClock = paymentClock;
         this.orderPaymentPort = orderPaymentPort;
         this.bankTransactionRepository = bankTransactionRepository;
+        this.requiresNewTx = new TransactionTemplate(transactionManager);
+        this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.requiresNewTx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
 
     @Override
@@ -69,36 +77,37 @@ public class QrPaymentPolicyService implements QrPaymentPolicy {
     }
 
     @Override
-    @Transactional
     public void prepareBeforeStockLock(Long userId) {
         assertWithinQrHours(paymentClock.now());
 
-        Optional<Long> pendingOrderId = orderPaymentPort.findPendingQrOrderIdByUser(userId);
-        if (pendingOrderId.isEmpty()) {
-            return;
-        }
+        requiresNewTx.executeWithoutResult(status -> {
+            Optional<Long> pendingOrderId = orderPaymentPort.findPendingQrOrderIdByUser(userId);
+            if (pendingOrderId.isEmpty()) {
+                return;
+            }
 
-        Optional<LockedQrOrder> lockedOpt = orderPaymentPort.lockOrderAndVariants(pendingOrderId.get());
-        if (lockedOpt.isEmpty()) {
-            return;
-        }
+            Optional<LockedQrOrder> lockedOpt = orderPaymentPort.lockOrderAndVariants(pendingOrderId.get());
+            if (lockedOpt.isEmpty()) {
+                return;
+            }
 
-        LockedQrOrder locked = lockedOpt.get();
-        if (!ORDER_STATUS_PENDING.equals(locked.status()) || !PAYMENT_METHOD_QR.equals(locked.paymentMethod())) {
-            return;
-        }
+            LockedQrOrder locked = lockedOpt.get();
+            if (!ORDER_STATUS_PENDING.equals(locked.status()) || !PAYMENT_METHOD_QR.equals(locked.paymentMethod())) {
+                return;
+            }
 
-        Instant dbNow = paymentClock.now();
-        if (locked.holdUntil() != null && !locked.holdUntil().isAfter(dbNow)) {
-            expireOverdueOrder(locked.id(), dbNow);
-            return;
-        }
+            Instant dbNow = paymentClock.now();
+            if (locked.holdUntil() != null && !locked.holdUntil().isAfter(dbNow)) {
+                expireOverdueOrder(locked.id(), dbNow);
+                return;
+            }
 
-        throw new AppException(
-            HttpStatus.CONFLICT,
-            "PENDING_QR_EXISTS",
-            "Tài khoản đang có một đơn chuyển khoản QR chờ xử lý."
-        );
+            throw new AppException(
+                HttpStatus.CONFLICT,
+                "PENDING_QR_EXISTS",
+                "Tài khoản đang có một đơn chuyển khoản QR chờ xử lý."
+            );
+        });
     }
 
     @Override

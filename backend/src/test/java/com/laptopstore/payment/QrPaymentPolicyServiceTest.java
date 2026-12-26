@@ -11,8 +11,10 @@ import com.laptopstore.payment.port.QrSessionTerms;
 import com.laptopstore.payment.repository.BankTransactionRepository;
 import com.laptopstore.payment.service.QrPaymentPolicyService;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +23,11 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -28,7 +35,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -46,11 +55,21 @@ class QrPaymentPolicyServiceTest {
     @Mock
     private BankTransactionRepository bankTransactionRepository;
 
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     private QrPaymentPolicyService service;
 
     @BeforeEach
     void setUp() {
-        service = new QrPaymentPolicyService(paymentClock, orderPaymentPort, bankTransactionRepository);
+        lenient().when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+            .thenAnswer(inv -> new SimpleTransactionStatus());
+        service = new QrPaymentPolicyService(
+            paymentClock,
+            orderPaymentPort,
+            bankTransactionRepository,
+            transactionManager
+        );
     }
 
     @Test
@@ -81,6 +100,76 @@ class QrPaymentPolicyServiceTest {
     }
 
     @Test
+    void prepareBeforeStockLock_isNotAnnotatedTransactionalAndUsesRequiresNewReadCommitted() throws NoSuchMethodException {
+        assertThat(
+            QrPaymentPolicyService.class.getMethod("prepareBeforeStockLock", Long.class)
+                .isAnnotationPresent(Transactional.class)
+        ).isFalse();
+        assertThat(
+            QrPaymentPolicyService.class.getMethod("issueTermsAfterStockLock", String.class)
+                .isAnnotationPresent(Transactional.class)
+        ).isTrue();
+
+        List<TransactionDefinition> defs = new ArrayList<>();
+        AtomicInteger commits = new AtomicInteger();
+        AtomicInteger rollbacks = new AtomicInteger();
+        when(transactionManager.getTransaction(any(TransactionDefinition.class))).thenAnswer(inv -> {
+            defs.add(inv.getArgument(0));
+            return new SimpleTransactionStatus();
+        });
+        doAnswer(inv -> {
+            commits.incrementAndGet();
+            return null;
+        }).when(transactionManager).commit(any(TransactionStatus.class));
+        doAnswer(inv -> {
+            rollbacks.incrementAndGet();
+            return null;
+        }).when(transactionManager).rollback(any(TransactionStatus.class));
+
+        Instant dbNow = Instant.parse("2026-12-26T03:00:00Z");
+        when(paymentClock.now()).thenReturn(dbNow);
+        when(orderPaymentPort.findPendingQrOrderIdByUser(7L)).thenReturn(Optional.empty());
+
+        service.prepareBeforeStockLock(7L);
+
+        assertThat(defs).hasSize(1).allSatisfy(def -> {
+            assertThat(def.getPropagationBehavior()).isEqualTo(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            assertThat(def.getIsolationLevel()).isEqualTo(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        });
+        assertThat(commits.get()).isEqualTo(1);
+        assertThat(rollbacks.get()).isZero();
+
+        LockedQrOrder active = new LockedQrOrder(
+            14L,
+            "DH1014",
+            7L,
+            "PENDING",
+            "QR",
+            "UNPAID",
+            20_000_000L,
+            "LT1014",
+            Instant.parse("2026-12-26T02:50:00Z"),
+            Instant.parse("2026-12-26T03:05:00Z"),
+            Instant.parse("2026-12-26T03:20:00Z"),
+            null
+        );
+        when(paymentClock.now()).thenReturn(dbNow, dbNow);
+        when(orderPaymentPort.findPendingQrOrderIdByUser(7L)).thenReturn(Optional.of(14L));
+        when(orderPaymentPort.lockOrderAndVariants(14L)).thenReturn(Optional.of(active));
+
+        assertThatThrownBy(() -> service.prepareBeforeStockLock(7L))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("PENDING_QR_EXISTS"));
+
+        assertThat(defs).hasSize(2).allSatisfy(def -> {
+            assertThat(def.getPropagationBehavior()).isEqualTo(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            assertThat(def.getIsolationLevel()).isEqualTo(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        });
+        assertThat(commits.get()).isEqualTo(1);
+        assertThat(rollbacks.get()).isEqualTo(1);
+    }
+
+    @Test
     void prepareBeforeStockLock_rejectsOutsideQrHoursBeforeQueryingOrders() {
         when(paymentClock.now()).thenReturn(Instant.parse("2026-12-26T00:59:59Z")); // 07:59:59 VN
 
@@ -92,7 +181,7 @@ class QrPaymentPolicyServiceTest {
                 assertThat(appEx.getCode()).isEqualTo("QR_OUTSIDE_HOURS");
             });
 
-        verifyNoInteractions(orderPaymentPort, bankTransactionRepository);
+        verifyNoInteractions(orderPaymentPort, bankTransactionRepository, transactionManager);
     }
 
     @Test

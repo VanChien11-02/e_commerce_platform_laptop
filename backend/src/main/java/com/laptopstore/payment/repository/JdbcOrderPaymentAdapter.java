@@ -388,7 +388,7 @@ public class JdbcOrderPaymentAdapter implements OrderPaymentPort {
         }
         sql.append("""
              ORDER BY CASE WHEN o.status = 'PENDING' THEN 0 ELSE 1 END,
-                      o.hold_until ASC NULLS LAST,
+                      CASE WHEN o.status = 'PENDING' THEN o.hold_until END ASC NULLS LAST,
                       o.created_at DESC,
                       o.id DESC
             """);

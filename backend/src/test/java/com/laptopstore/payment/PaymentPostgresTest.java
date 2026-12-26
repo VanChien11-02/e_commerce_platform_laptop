@@ -948,6 +948,50 @@ class PaymentPostgresTest {
             });
     }
 
+    @Test
+    void listQrOrdersQueue_sortsPendingByHoldUntilAscAndNonPendingByCreatedAtDesc() throws Exception {
+        String s = shortSuffix();
+        String adminEmail = "admin-q-" + s.toLowerCase(Locale.ROOT) + "@example.test";
+        long adminId = insertUser(adminEmail, "ADMIN");
+        long buyer1Id = insertUser("buyer1-q-" + s.toLowerCase(Locale.ROOT) + "@example.test", "CUSTOMER");
+        long buyer2Id = insertUser("buyer2-q-" + s.toLowerCase(Locale.ROOT) + "@example.test", "CUSTOMER");
+        long variantId = createVariantWithStock(adminId, SUBTOTAL);
+
+        long pendingLater = insertQrOrder(
+            buyer1Id, variantId, SUBTOTAL, tomorrowAtVn(8, 20),
+            "DHQ1" + s, "LTQ1" + s, "PENDING", "UNPAID", null, null, null
+        );
+        long pendingEarlier = insertQrOrder(
+            buyer2Id, variantId, SUBTOTAL, tomorrowAtVn(8, 10),
+            "DHQ2" + s, "LTQ2" + s, "PENDING", "UNPAID", null, null, null
+        );
+        long confirmedOlder = insertQrOrder(
+            buyer1Id, variantId, SUBTOTAL, tomorrowAtVn(9, 0),
+            "DHQ3" + s, "LTQ3" + s, "CONFIRMED", "PAID", null, tomorrowAtVn(9, 5), null
+        );
+        long cancelledNewer = insertQrOrder(
+            buyer2Id, variantId, SUBTOTAL, tomorrowAtVn(10, 0),
+            "DHQ4" + s, "LTQ4" + s, "CANCELLED", "EXPIRED", null, null, "Hết hạn giữ"
+        );
+
+        MvcResult result = mvc.perform(get("/api/v1/admin/payments/orders")
+                .with(user(adminEmail).roles("ADMIN")))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
+        List<Long> targetIds = List.of(pendingLater, pendingEarlier, confirmedOlder, cancelledNewer);
+        List<Long> actualOrder = new ArrayList<>();
+        for (JsonNode node : root) {
+            long orderId = node.get("orderId").asLong();
+            if (targetIds.contains(orderId)) {
+                actualOrder.add(orderId);
+            }
+        }
+
+        assertThat(actualOrder).containsExactly(pendingEarlier, pendingLater, cancelledNewer, confirmedOlder);
+    }
+
     private void runVerifyRace(
         CountDownLatch ready,
         CountDownLatch start,

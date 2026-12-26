@@ -371,8 +371,9 @@ class JdbcOrderPaymentAdapterTest {
         verify(jdbcTemplate).query(itemsSql.capture(), any(RowMapper.class), eq(10L), eq(11L));
         assertThat(queueSql.getValue())
             .containsIgnoringCase("CASE WHEN o.status = 'PENDING' THEN 0 ELSE 1 END")
-            .containsIgnoringCase("o.hold_until ASC NULLS LAST")
-            .containsIgnoringCase("o.created_at DESC");
+            .containsIgnoringCase("CASE WHEN o.status = 'PENDING' THEN o.hold_until END ASC NULLS LAST")
+            .containsIgnoringCase("o.created_at DESC")
+            .containsIgnoringCase("o.id DESC");
         assertThat(itemsSql.getValue()).containsIgnoringCase("WHERE order_id IN (?,?)");
     }
 }
