@@ -4,19 +4,14 @@
     "description": "Chỉ chạy cả bộ theo thứ tự trên PostgreSQL thử riêng ở localhost. Đặt baseUrl, adminEmail, adminPassword và restoreEmail trong môi trường cục bộ. Xem docs/tv1-user-auth/README.md để tạo fixture và kiểm tra kết quả. Không xuất cookie, mật khẩu hay báo cáo thô.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://127.0.0.1:8080/api/v1"
-    }
-  ],
   "event": [
     {
       "listen": "prerequest",
       "script": {
         "type": "text/javascript",
         "exec": [
-          "const base = pm.variables.get('baseUrl');",
+          "const base = pm.environment.get('baseUrl');",
+          "if (!base) throw Error('Cần đặt baseUrl trong môi trường thử riêng');",
           "if (!/^https?:\\/\\/(localhost|127\\.0\\.0\\.1):\\d{1,5}\\/api\\/v1$/.test(base)) throw Error('Chỉ chạy trên localhost.');",
           "pm.variables.set('localApi', base);",
           "for (const key of ['adminEmail', 'adminPassword', 'restoreEmail']) {",
@@ -24,6 +19,49 @@
           "}",
           "if (!/^tv1-restore-[a-f0-9-]{36}@example\\.org$/.test(pm.environment.get('restoreEmail'))) {",
           "  throw Error('Cần fixture riêng tv1-restore-<uuid>@example.org');",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const step = pm.info.requestName.split(' · ')[0];",
+          "if (['01', '02', '03'].includes(step)) {",
+          "  const authResult = pm.response.json();",
+          "  pm.test('Phiên CUSTOMER đúng tài khoản, không lộ bí mật trong JSON', () => {",
+          "    pm.expect(authResult.user.email).to.eql(pm.variables.get('customerEmail'));",
+          "    pm.expect(authResult.user.role).to.eql('CUSTOMER');",
+          "    pm.expect(authResult.tokenType).to.eql('Bearer');",
+          "    pm.expect(authResult.expiresIn).to.be.above(0);",
+          "    pm.expect(Boolean(authResult.accessToken)).to.be.true;",
+          "    pm.expect(/\"(password|passwordHash|refreshToken)\"\\s*:/.test(pm.response.text())).to.be.false;",
+          "    pm.expect(pm.response.headers.all().some(h => h.key.toLowerCase() === 'set-cookie' && /^REFRESH_TOKEN=[^;]+/.test(h.value))).to.be.true;",
+          "  });",
+          "}",
+          "if (['05', '06', '09'].includes(step)) {",
+          "  const user = pm.response.json();",
+          "  pm.test('Đúng CUSTOMER vừa đăng ký', () => {",
+          "    pm.expect(user.id).to.eql(pm.variables.get('customerId'));",
+          "    pm.expect(user.email).to.eql(pm.variables.get('customerEmail'));",
+          "    pm.expect(user.role).to.eql('CUSTOMER');",
+          "    pm.expect(!('passwordHash' in user)).to.be.true;",
+          "  });",
+          "}",
+          "if (['01', '02', '04', '07'].includes(step)) {",
+          "  const csrf = pm.response.headers.all().find(h => h.key.toLowerCase() === 'set-cookie' && h.value.startsWith('XSRF-TOKEN='))?.value.split(';')[0].slice('XSRF-TOKEN='.length);",
+          "  if (!csrf) throw Error('Thiếu cookie CSRF mới');",
+          "  pm.variables.set('csrf', csrf);",
+          "}",
+          "if (step === '04' || step === '07') {",
+          "  const revoked = pm.variables.get(step === '04' ? 'secondToken' : 'customerToken');",
+          "  pm.sendRequest({url: pm.variables.get('localApi') + '/users/me', header: {Authorization: 'Bearer ' + revoked}}, (err, response) => {",
+          "    pm.test('Phiên cũ bị thu hồi', () => {",
+          "      pm.expect(!err && response.code === 401 && response.json().code === 'SESSION_REVOKED').to.be.true;",
+          "    });",
+          "  });",
           "}"
         ]
       }
@@ -61,18 +99,6 @@
             "exec": [
               "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
               "const authResult = pm.response.json();",
-              "pm.test('Phiên CUSTOMER đúng tài khoản, không lộ bí mật trong JSON', () => {",
-              "  pm.expect(authResult.user.email).to.eql(pm.variables.get('customerEmail'));",
-              "  pm.expect(authResult.user.role).to.eql('CUSTOMER');",
-              "  pm.expect(authResult.tokenType).to.eql('Bearer');",
-              "  pm.expect(authResult.expiresIn).to.be.above(0);",
-              "  pm.expect(Boolean(authResult.accessToken)).to.be.true;",
-              "  pm.expect(/\"(password|passwordHash|refreshToken)\"\\s*:/.test(pm.response.text())).to.be.false;",
-              "  pm.expect(pm.response.headers.all().some(h => h.key.toLowerCase() === 'set-cookie' && /^REFRESH_TOKEN=[^;]+/.test(h.value))).to.be.true;",
-              "});",
-              "const csrf = pm.response.headers.all().find(h => h.key.toLowerCase() === 'set-cookie' && h.value.startsWith('XSRF-TOKEN='))?.value.split(';')[0].slice('XSRF-TOKEN='.length);",
-              "if (!csrf) throw Error('Thiếu cookie CSRF mới');",
-              "pm.variables.set('csrf', csrf);",
               "if (pm.response.code === 201 && authResult.user.email === pm.variables.get('customerEmail') && authResult.user.role === 'CUSTOMER' && Number.isSafeInteger(authResult.user.id)) {",
               "  pm.variables.set('customerId', authResult.user.id);",
               "  pm.variables.set('customerToken', authResult.accessToken);",
@@ -96,7 +122,7 @@
         "url": "{{localApi}}/auth/register",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\",\n  \"fullName\": \"Khách thử TV1\",\n  \"phone\": \"0900000000\"\n}",
+          "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\",\n  \"fullName\": \"Khách thử TV1\",\n  \"phone\": \"0900000000\",\n  \"address\": \"Địa chỉ thử TV1\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -113,20 +139,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const authResult = pm.response.json();",
-              "pm.test('Phiên CUSTOMER đúng tài khoản, không lộ bí mật trong JSON', () => {",
-              "  pm.expect(authResult.user.email).to.eql(pm.variables.get('customerEmail'));",
-              "  pm.expect(authResult.user.role).to.eql('CUSTOMER');",
-              "  pm.expect(authResult.tokenType).to.eql('Bearer');",
-              "  pm.expect(authResult.expiresIn).to.be.above(0);",
-              "  pm.expect(Boolean(authResult.accessToken)).to.be.true;",
-              "  pm.expect(/\"(password|passwordHash|refreshToken)\"\\s*:/.test(pm.response.text())).to.be.false;",
-              "  pm.expect(pm.response.headers.all().some(h => h.key.toLowerCase() === 'set-cookie' && /^REFRESH_TOKEN=[^;]+/.test(h.value))).to.be.true;",
-              "});",
-              "const csrf = pm.response.headers.all().find(h => h.key.toLowerCase() === 'set-cookie' && h.value.startsWith('XSRF-TOKEN='))?.value.split(';')[0].slice('XSRF-TOKEN='.length);",
-              "if (!csrf) throw Error('Thiếu cookie CSRF mới');",
-              "pm.variables.set('csrf', csrf);"
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
             ]
           }
         }
@@ -165,15 +178,6 @@
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "const authResult = pm.response.json();",
-              "pm.test('Phiên CUSTOMER đúng tài khoản, không lộ bí mật trong JSON', () => {",
-              "  pm.expect(authResult.user.email).to.eql(pm.variables.get('customerEmail'));",
-              "  pm.expect(authResult.user.role).to.eql('CUSTOMER');",
-              "  pm.expect(authResult.tokenType).to.eql('Bearer');",
-              "  pm.expect(authResult.expiresIn).to.be.above(0);",
-              "  pm.expect(Boolean(authResult.accessToken)).to.be.true;",
-              "  pm.expect(/\"(password|passwordHash|refreshToken)\"\\s*:/.test(pm.response.text())).to.be.false;",
-              "  pm.expect(pm.response.headers.all().some(h => h.key.toLowerCase() === 'set-cookie' && /^REFRESH_TOKEN=[^;]+/.test(h.value))).to.be.true;",
-              "});",
               "pm.variables.set('secondToken', authResult.accessToken);"
             ]
           }
@@ -199,15 +203,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
-              "pm.test('Không có nội dung', () => pm.expect(pm.response.text()).to.eql(''));",
-              "const csrf = pm.response.headers.all().find(h => h.key.toLowerCase() === 'set-cookie' && h.value.startsWith('XSRF-TOKEN='))?.value.split(';')[0].slice('XSRF-TOKEN='.length);",
-              "if (!csrf) throw Error('Thiếu cookie CSRF mới');",
-              "pm.variables.set('csrf', csrf);",
-              "pm.sendRequest({url: pm.variables.get('localApi') + '/users/me', header: {Authorization: 'Bearer ' + pm.variables.get('secondToken')}}, (err, response) => {",
-              "  pm.test('Phiên cũ bị thu hồi', () => {",
-              "    pm.expect(!err && response.code === 401 && response.json().code === 'SESSION_REVOKED').to.be.true;",
-              "  });",
-              "});"
+              "pm.test('Không có nội dung', () => pm.expect(pm.response.text()).to.eql(''));"
             ]
           }
         }
@@ -232,13 +228,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const user = pm.response.json();",
-              "pm.test('Đúng CUSTOMER vừa đăng ký', () => {",
-              "  pm.expect(user.id).to.eql(pm.variables.get('customerId'));",
-              "  pm.expect(user.email).to.eql(pm.variables.get('customerEmail'));",
-              "  pm.expect(user.role).to.eql('CUSTOMER');",
-              "  pm.expect(!('passwordHash' in user)).to.be.true;",
-              "});"
+              "pm.test('Địa chỉ ban đầu đã lưu', () => pm.expect(pm.response.json().address).to.eql('Địa chỉ thử TV1'));"
             ]
           }
         }
@@ -264,12 +254,6 @@
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "const user = pm.response.json();",
-              "pm.test('Đúng CUSTOMER vừa đăng ký', () => {",
-              "  pm.expect(user.id).to.eql(pm.variables.get('customerId'));",
-              "  pm.expect(user.email).to.eql(pm.variables.get('customerEmail'));",
-              "  pm.expect(user.role).to.eql('CUSTOMER');",
-              "  pm.expect(!('passwordHash' in user)).to.be.true;",
-              "});",
               "pm.test('Đã lưu tên và xóa địa chỉ', () => {",
               "  pm.expect(user.fullName).to.eql('Khách TV1');",
               "  pm.expect(user.address).to.be.null;",
@@ -315,15 +299,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
-              "pm.test('Không có nội dung', () => pm.expect(pm.response.text()).to.eql(''));",
-              "const csrf = pm.response.headers.all().find(h => h.key.toLowerCase() === 'set-cookie' && h.value.startsWith('XSRF-TOKEN='))?.value.split(';')[0].slice('XSRF-TOKEN='.length);",
-              "if (!csrf) throw Error('Thiếu cookie CSRF mới');",
-              "pm.variables.set('csrf', csrf);",
-              "pm.sendRequest({url: pm.variables.get('localApi') + '/users/me', header: {Authorization: 'Bearer ' + pm.variables.get('customerToken')}}, (err, response) => {",
-              "  pm.test('Phiên cũ bị thu hồi', () => {",
-              "    pm.expect(!err && response.code === 401 && response.json().code === 'SESSION_REVOKED').to.be.true;",
-              "  });",
-              "});"
+              "pm.test('Không có nội dung', () => pm.expect(pm.response.text()).to.eql(''));"
             ]
           }
         }
@@ -412,12 +388,6 @@
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "const user = pm.response.json();",
-              "pm.test('Đúng CUSTOMER vừa đăng ký', () => {",
-              "  pm.expect(user.id).to.eql(pm.variables.get('customerId'));",
-              "  pm.expect(user.email).to.eql(pm.variables.get('customerEmail'));",
-              "  pm.expect(user.role).to.eql('CUSTOMER');",
-              "  pm.expect(!('passwordHash' in user)).to.be.true;",
-              "});",
               "pm.test('Chỉ chọn tài khoản tạm đang hoạt động để thử ngừng', () => {",
               "  pm.expect(user.deletedAt).to.be.null;",
               "  pm.expect(user.fullName).to.eql('Khách TV1');",
