@@ -86,10 +86,22 @@ class PasswordChangeConcurrencyIT extends SessionHttpTestSupport {
     }
 
     @Test
+    void legacyLoginCanChangeToExactlyEightUntrimmedCodePoints() throws Exception {
+        signIn(true);
+        var legacy = password.substring(0, 6);
+        db.update("update users set password_hash = ? where email = ?", encoder.encode(legacy), email);
+        var login = signIn(false, email, legacy);
+        var replacement = " " + password.substring(0, 5) + "😀 ";
+        mvc.perform(update(PASSWORD, login, Map.of("currentPassword", legacy, "newPassword", replacement)))
+                .andExpect(status().isNoContent());
+        me(signIn(false, email, replacement)).andExpect(status().isOk());
+    }
+
+    @Test
     void invalidPasswordsAndExtraFieldsNeverRevokeSessions() throws Exception {
         var login = signIn(true);
         var original = hash();
-        for (String invalid : List.of("1234567890😀", "ệ".repeat(24) + "x", "x".repeat(73))) {
+        for (String invalid : List.of("123456😀", "ệ".repeat(24) + "x", "x".repeat(73))) {
             var result = mvc.perform(update(PASSWORD, login, Map.of("currentPassword", password, "newPassword", invalid)))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                     .andExpect(jsonPath("$.fieldErrors.newPassword").exists()).andReturn().getResponse();

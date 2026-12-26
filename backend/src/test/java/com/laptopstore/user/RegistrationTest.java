@@ -104,13 +104,19 @@ class RegistrationTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"12345678901", "1234567890😀",
+    @ValueSource(strings = {"1234567", "123456😀",
             "ệệệệệệệệệệệệệệệệệệệệệệệệa",
             "1234567890123456789012345678901234567890123456789012345678901234567890123"})
     void countsPasswordCodePointsAndUtf8Bytes(String password) {
         var error = catchThrowableOfType(ValidationException.class,
                 () -> accounts.createCustomer(EMAIL, password, "An", PHONE, null));
         assertThat(error.fieldErrors()).containsOnlyKeys("password");
+    }
+
+    @Test
+    void acceptsEightCodePointsIncludingSurroundingSpaces() {
+        when(users.saveAndFlush(any(User.class))).thenAnswer(call -> call.getArgument(0));
+        assertThat(accounts.createCustomer(EMAIL, " 12345😀 ", "An", PHONE, null).email()).isEqualTo(EMAIL);
     }
 
     @Test

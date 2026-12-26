@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { passwordRule, validateNewPassword } from '../../../shared/auth/password'
 import { Badge, Button, Card, ErrorBanner, useToast } from '../../../shared/ui'
 import { changeMyPassword, updateMyProfile } from '../api'
 import type { ChangePasswordPayload, UpdateProfilePayload } from '../types'
@@ -134,10 +135,11 @@ export function ProfilePage() {
                 type="password"
                 {...passForm.register('newPassword', {
                   required: 'Vui lòng nhập mật khẩu mới.',
-                  minLength: { value: 6, message: 'Tối thiểu 6 ký tự.' },
+                  validate: validateNewPassword,
                 })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
               />
+              {!passForm.formState.errors.newPassword && <p className="mt-1 text-xs text-slate-600">{passwordRule}</p>}
               {passForm.formState.errors.newPassword && (
                 <p className="mt-1 text-xs text-rose-600">{passForm.formState.errors.newPassword.message}</p>
               )}

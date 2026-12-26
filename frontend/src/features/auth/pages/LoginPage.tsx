@@ -86,9 +86,8 @@ export function LoginPage() {
                   type="password"
                   {...register('password', {
                     required: 'Vui lòng nhập mật khẩu.',
-                    minLength: { value: 6, message: 'Mật khẩu tối thiểu 6 ký tự.' },
                   })}
-                  placeholder="••••••"
+                  placeholder="Nhập mật khẩu"
                   className="w-full rounded-xl border border-slate-300 py-2.5 pr-3 pl-9 text-sm focus:border-blue-500 focus:outline-none"
                 />
               </div>

@@ -1,4 +1,5 @@
 import { AppApiError } from '../api/httpClient'
+import { validateNewPassword } from '../auth/password'
 import { effectiveVariantPrice, formatSsd } from '../utils/format'
 import { getVnNow, isQrWindowOpen } from '../utils/vnClock'
 import { createSeedState } from './seedData'
@@ -85,6 +86,13 @@ export interface ImportBatchLine {
 
 type Listener = () => void
 
+function requireValidPassword(value: string) {
+  const result = validateNewPassword(value)
+  if (result !== true) {
+    throw new AppApiError({ status: 400, code: 'VALIDATION_ERROR', message: result })
+  }
+}
+
 class MockStore {
   private state: MockDatabaseState
   private listeners = new Set<Listener>()
@@ -168,6 +176,7 @@ class MockStore {
   }
 
   register(input: { email: string; password: string; fullName: string; phone: string; address?: string }): User {
+    requireValidPassword(input.password)
     const norm = input.email.trim().toLowerCase()
     if (this.state.users.some(u => u.email.toLowerCase() === norm)) {
       throw new AppApiError({ status: 409, code: 'EMAIL_EXISTS', message: 'Email này đã được đăng ký.' })
@@ -202,6 +211,7 @@ class MockStore {
     if (user.password !== currentPassword) {
       throw new AppApiError({ status: 400, code: 'WRONG_PASSWORD', message: 'Mật khẩu hiện tại không đúng.' })
     }
+    requireValidPassword(newPassword)
     user.password = newPassword
     this.persist()
   }

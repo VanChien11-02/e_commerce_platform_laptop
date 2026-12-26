@@ -23,6 +23,17 @@ describe('mockStore business rules', () => {
     mockStore.reset()
   })
 
+  it.each(['1234567', '123456😀', 'ệ'.repeat(24) + 'x'])('rejects invalid new passwords (#%#)', invalid => {
+    const account = { email: 'test@example.org', fullName: 'An', phone: '012345678' }
+    expect(() => mockStore.register({ ...account, password: invalid })).toThrow(/72 byte UTF-8/)
+    const password = ' 12345😀 '
+    const user = mockStore.register({ ...account, password })
+    expect(() => mockStore.changePassword(user.id, password, invalid)).toThrow(/72 byte UTF-8/)
+    const replacement = 'ệ'.repeat(24)
+    mockStore.changePassword(user.id, password, replacement)
+    expect(mockStore.login(user.email, replacement).id).toBe(user.id)
+  })
+
   it('filters strictly on a single in-stock SKU and never shows mismatched A16/A8 prices', () => {
     const ram32 = mockStore.filterCatalogProducts({ ramGb: 32 })
     const a15Match = ram32.find(item => item.product.slug === 'laptop-a15')

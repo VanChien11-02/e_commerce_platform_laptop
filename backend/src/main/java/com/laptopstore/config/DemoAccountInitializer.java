@@ -29,7 +29,7 @@ public record DemoAccountInitializer(Environment environment, DemoAccountService
 
     private String password(String key) {
         String value = environment.getRequiredProperty(key);
-        if (!StringUtils.hasText(value) || value.codePointCount(0, value.length()) < 12
+        if (!StringUtils.hasText(value) || value.codePointCount(0, value.length()) < 8
                 || value.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalStateException("Invalid demo password setting " + key);
         }

@@ -16,9 +16,9 @@ final class UserValidation {
     }
 
     void checkNewPassword(String field, String password) {
-        if (password == null || password.codePointCount(0, password.length()) < 12
+        if (password == null || password.codePointCount(0, password.length()) < 8
                 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            errors.put(field, "Mật khẩu cần ít nhất 12 ký tự và tối đa 72 byte UTF-8.");
+            errors.put(field, "Mật khẩu cần ít nhất 8 ký tự và tối đa 72 byte UTF-8.");
         }
     }
 

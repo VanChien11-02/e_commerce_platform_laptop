@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { passwordRule, validateNewPassword } from '../../../shared/auth/password'
 import { Button, Card, ErrorBanner, useToast } from '../../../shared/ui'
 import type { RegisterPayload } from '../types'
 
@@ -109,10 +110,11 @@ export function RegisterPage() {
                   type="password"
                   {...register('password', {
                     required: 'Vui lòng nhập mật khẩu.',
-                    minLength: { value: 6, message: 'Mật khẩu tối thiểu 6 ký tự.' },
+                    validate: validateNewPassword,
                   })}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                 />
+                {!errors.password && <p className="mt-1 text-xs text-slate-600">{passwordRule}</p>}
                 {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>}
               </div>
               <div>

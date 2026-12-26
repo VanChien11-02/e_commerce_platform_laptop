@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 @ActiveProfiles({"dev", "demo"})
 class DemoAccountIT extends IntegrationDatabase {
-    private static final String ADMIN_PASSWORD = UUID.randomUUID().toString();
+    private static final String ADMIN_PASSWORD = UUID.randomUUID().toString().substring(0, 8);
     @Autowired DemoAccountInitializer initializer;
     @Autowired JdbcTemplate db;
     @Autowired PasswordEncoder passwords;

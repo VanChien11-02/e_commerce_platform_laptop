@@ -90,7 +90,7 @@ Có thể thử `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (2
 
 Compose mặc định dùng profile `dev`, tự sinh cặp khóa RS256 trong bộ nhớ và không tạo tài khoản. Khi chạy backend trực tiếp, đặt các biến trong [backend/.env.example](../backend/.env.example) vào môi trường tiến trình. Spring Boot không tự nạp tệp `.env`. Sau khi khởi động lại với khóa tạm, JWT cũ mất hiệu lực. Nếu cookie và phiên còn hạn, có thể gọi refresh để nhận JWT mới.
 
-Để dùng bộ dữ liệu thử, đặt `SPRING_PROFILES_ACTIVE=dev,demo` cùng ba biến mật khẩu sau trong môi trường của terminal trước khi chạy `docker compose up -d --build`. Chọn ba giá trị ngẫu nhiên khác nhau, mỗi giá trị từ 12 ký tự đến 72 byte UTF-8. Không ghi mật khẩu, khóa hay token vào Git, log hoặc ảnh chụp.
+Để dùng bộ dữ liệu thử, đặt `SPRING_PROFILES_ACTIVE=dev,demo` cùng ba biến mật khẩu sau trong môi trường của terminal trước khi chạy `docker compose up -d --build`. Chọn ba giá trị ngẫu nhiên khác nhau, mỗi giá trị ít nhất 8 ký tự Unicode và tối đa 72 byte UTF-8. Không ghi mật khẩu, khóa hay token vào Git, log hoặc ảnh chụp.
 
 | Email | Vai trò | Biến môi trường |
 |---|---|---|
@@ -135,7 +135,7 @@ CUSTOMER và ADMIN đều có thể cập nhật tài khoản của mình. Gửi
 | PUT | Nội dung JSON | Khi thành công |
 |---|---|---|
 | `/api/v1/users/me` | `fullName` là chuỗi còn ký tự sau khi bỏ khoảng trắng ở hai đầu. `phone` là chuỗi 9–20 chữ số. Gửi `address` dạng chuỗi để lưu, gửi `null` hoặc bỏ trường để xóa địa chỉ mặc định. | 200 với hồ sơ như `GET /api/v1/users/me`. Dùng kết quả để cập nhật giao diện. Địa chỉ giao hàng của đơn đã tạo giữ nguyên. |
-| `/api/v1/users/me/password` | `currentPassword` và `newPassword` là chuỗi. Mật khẩu mới theo quy tắc đăng ký, tối thiểu 12 ký tự và tối đa 72 byte UTF-8. Giữ nguyên khoảng trắng của cả hai mật khẩu. | 204 không có body. Bỏ qua `response.json()`. Server thu hồi mọi phiên của tài khoản, xóa cookie refresh và cấp cookie CSRF mới. |
+| `/api/v1/users/me/password` | `currentPassword` và `newPassword` là chuỗi. Mật khẩu mới theo quy tắc đăng ký, tối thiểu 8 ký tự Unicode (đếm theo code point) và tối đa 72 byte UTF-8. Không áp dụng độ dài tối thiểu này khi đăng nhập hay kiểm tra mật khẩu hiện tại. Giữ nguyên khoảng trắng của cả hai mật khẩu. | 204 không có body. Bỏ qua `response.json()`. Server thu hồi mọi phiên của tài khoản, xóa cookie refresh và cấp cookie CSRF mới. |
 
 Sau 204 đổi mật khẩu, xóa access token và dữ liệu riêng tư trong bộ nhớ, bỏ qua kết quả refresh cũ về trễ và chuyển đến trang đăng nhập. Không tự refresh. Khi thử bằng hai hồ sơ trình duyệt của cùng tài khoản, cả hai JWT cũ phải nhận 401 `SESSION_REVOKED` trên `GET /api/v1/users/me` và cả hai phiên đều không refresh được. Phiên của người khác vẫn dùng được.
 
