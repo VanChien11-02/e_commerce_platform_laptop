@@ -408,7 +408,9 @@ public class PaymentService {
         }
 
         if (lockedOrder != null) {
-            validateOrderRefundGuard(lockedOrder, orderTxs, txId, request.refundAmount());
+            validateOrderRefundGuard(lockedOrder, orderTxs, tx, request.status(), request.refundAmount());
+        } else {
+            validateUnmatchedRefundGuard(tx, request.status(), request.refundAmount());
         }
 
         if (request.status() == RefundStatus.REFUNDED) {
@@ -605,39 +607,98 @@ public class PaymentService {
         );
     }
 
+    private void validateUnmatchedRefundGuard(
+        BankTransaction tx,
+        RefundStatus targetStatus,
+        long requestedRefundAmount
+    ) {
+        if (tx.getRefundStatus() == RefundStatus.PENDING && requestedRefundAmount < tx.getRefundAmount()) {
+            throw new AppException(
+                HttpStatus.CONFLICT,
+                "REFUND_AMOUNT_INSUFFICIENT",
+                "Không được giảm hoặc chốt thiếu số tiền đang chờ hoàn (" + tx.getRefundAmount() + " đ)."
+            );
+        }
+        if (targetStatus == RefundStatus.REFUNDED && requestedRefundAmount < tx.getAmount()) {
+            throw new AppException(
+                HttpStatus.CONFLICT,
+                "REFUND_AMOUNT_INSUFFICIENT",
+                "Giao dịch chưa khớp đơn phải hoàn đủ toàn bộ số tiền giao dịch (" + tx.getAmount() + " đ)."
+            );
+        }
+    }
+
     private void validateOrderRefundGuard(
         LockedQrOrder order,
         List<BankTransaction> orderTxs,
-        Long targetTxId,
+        BankTransaction targetTx,
+        RefundStatus targetStatus,
         long requestedRefundAmount
     ) {
         String status = order.status();
         if (ORDER_STATUS_PENDING.equals(status)) {
             throw new AppException(HttpStatus.CONFLICT, "ORDER_PENDING_REFUND_FORBIDDEN", "Không được hoàn tiền khi đơn hàng còn ở trạng thái PENDING.");
         }
-        if (ORDER_STATUS_CANCELLED.equals(status) || ORDER_STATUS_RETURNED.equals(status)) {
+        if (ORDER_STATUS_CANCELLED.equals(status)) {
+            if (requestedRefundAmount < targetTx.getAmount()) {
+                throw new AppException(
+                    HttpStatus.CONFLICT,
+                    "REFUND_AMOUNT_INSUFFICIENT",
+                    "Đơn đã hủy phải hoàn đủ toàn bộ số tiền giao dịch (" + targetTx.getAmount() + " đ)."
+                );
+            }
+            return;
+        }
+        if (ORDER_STATUS_RETURNED.equals(status)) {
+            if (targetTx.getRefundStatus() == RefundStatus.PENDING && requestedRefundAmount < targetTx.getRefundAmount()) {
+                throw new AppException(
+                    HttpStatus.CONFLICT,
+                    "REFUND_AMOUNT_INSUFFICIENT",
+                    "Không được giảm hoặc chốt thiếu số tiền đang chờ hoàn (" + targetTx.getRefundAmount() + " đ)."
+                );
+            }
             return;
         }
         if (ORDER_STATUS_CONFIRMED.equals(status)
             || ORDER_STATUS_SHIPPING.equals(status)
             || ORDER_STATUS_DELIVERED.equals(status)
             || ORDER_STATUS_RETURNING.equals(status)) {
-            long projectedNet = 0L;
+            long totalReceived = 0L;
+            long otherRefunds = 0L;
             for (BankTransaction candidate : orderTxs) {
                 if (candidate.getStatus() != BankTransactionStatus.VERIFIED) {
                     continue;
                 }
-                long effectiveRefund = targetTxId.equals(candidate.getId())
-                    ? requestedRefundAmount
-                    : candidate.getRefundAmount();
-                projectedNet += candidate.getAmount() - effectiveRefund;
+                totalReceived += candidate.getAmount();
+                if (!targetTx.getId().equals(candidate.getId())) {
+                    otherRefunds += candidate.getRefundAmount();
+                }
             }
+            long remainingExcess = totalReceived - order.totalDue() - otherRefunds;
+            long projectedNet = totalReceived - otherRefunds - requestedRefundAmount;
             if (projectedNet < order.totalDue()) {
                 throw new AppException(
                     HttpStatus.CONFLICT,
                     "REFUND_EXCEEDS_OVERPAYMENT",
                     "Số tiền hoàn vượt quá phần chuyển thừa; không thể làm hụt giá trị phải thu của đơn."
                 );
+            }
+            if (targetTx.getRefundStatus() == RefundStatus.PENDING && requestedRefundAmount < targetTx.getRefundAmount()) {
+                throw new AppException(
+                    HttpStatus.CONFLICT,
+                    "REFUND_AMOUNT_INSUFFICIENT",
+                    "Không được giảm hoặc chốt thiếu số tiền đang chờ hoàn (" + targetTx.getRefundAmount() + " đ)."
+                );
+            }
+            if (targetStatus == RefundStatus.REFUNDED) {
+                long requiredRefund = Math.min(targetTx.getAmount(), Math.max(0L, remainingExcess));
+                if (requestedRefundAmount < requiredRefund) {
+                    throw new AppException(
+                        HttpStatus.CONFLICT,
+                        "REFUND_AMOUNT_INSUFFICIENT",
+                        "Số tiền chốt hoàn chưa đủ phần còn phải hoàn đã xác định (" + requiredRefund + " đ)."
+                    );
+                }
             }
         }
     }

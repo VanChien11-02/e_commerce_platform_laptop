@@ -751,6 +751,75 @@ class PaymentPostgresTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("REFUND_EXCEEDS_OVERPAYMENT"));
 
+        // Chặn giảm PENDING hoặc chốt thiếu (100.000 đ < 400.000 đ) trên đơn CONFIRMED nhiều khoản thu và giữ nguyên PENDING 400.000 đ.
+        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txPartialExcess)
+                .with(user(f.adminEmail()).roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.PENDING, 100_000L, null, "Giam cho hoan"))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
+
+        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txPartialExcess)
+                .with(user(f.adminEmail()).roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 100_000L, "RF-SHORT-M" + shortSuffix(), "Chot thieu"))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
+
+        Map<String, Object> stillPendingExcess = readBankTransaction(txPartialExcess);
+        assertThat(stillPendingExcess.get("refund_status")).isEqualTo("PENDING");
+        assertThat(((Number) stillPendingExcess.get("refund_amount")).longValue()).isEqualTo(400_000L);
+
+        // 2b. Đơn 17.600.000đ thu 1 khoản 18.000.000đ (PENDING 400.000đ): chốt 100.000đ bị từ chối và giữ PENDING 400.000đ, chốt đúng 400.000đ thành công.
+        long singleOverpayOrderId = insertQrOrder(
+            f.buyer2Id(),
+            f.variantId(),
+            SUBTOTAL,
+            tomorrowAtVn(8, 12),
+            "DH11S" + shortSuffix(),
+            "LT11S" + shortSuffix(),
+            "PENDING",
+            "UNPAID",
+            null,
+            null,
+            null
+        );
+        long singleOverpayTx = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "S11" + shortSuffix(), 18_000_000L, tomorrowAtVn(8, 13), "LT11S");
+        paymentService.verifyQrOrder(singleOverpayOrderId, f.adminId(), new VerifyQrOrderRequest(List.of(singleOverpayTx)));
+
+        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", singleOverpayTx)
+                .with(user(f.adminEmail()).roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.PENDING, 100_000L, null, "Giam cho hoan 1 khoan"))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
+
+        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", singleOverpayTx)
+                .with(user(f.adminEmail()).roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 100_000L, "RF-SHORT-S" + shortSuffix(), "Chot thieu 1 khoan"))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
+
+        Map<String, Object> singleStillPending = readBankTransaction(singleOverpayTx);
+        assertThat(singleStillPending.get("refund_status")).isEqualTo("PENDING");
+        assertThat(((Number) singleStillPending.get("refund_amount")).longValue()).isEqualTo(400_000L);
+
+        String exactExcessRef = "RF-400K-" + shortSuffix();
+        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", singleOverpayTx)
+                .with(user(f.adminEmail()).roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 400_000L, exactExcessRef, "Hoan dung phan thua 400k"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.refundStatus").value("REFUNDED"))
+            .andExpect(jsonPath("$.refundAmount").value(400_000L))
+            .andExpect(jsonPath("$.refundReference").value(exactExcessRef));
+
         // Thêm 1 giao dịch trùng và hoàn trước bằng mã RF01.
         long txAlreadyRefunded = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "R11" + shortSuffix(), 500_000L, tomorrowAtVn(8, 13), "LT11P");
         paymentService.verifyQrOrder(paidOrderId, f.adminId(), new VerifyQrOrderRequest(List.of(txAlreadyRefunded)));
@@ -781,6 +850,27 @@ class PaymentPostgresTest {
         assertThat(((Number) txRefundedRow.get("refund_amount")).longValue()).isEqualTo(500_000L);
         assertThat(txRefundedRow.get("refund_reference")).isEqualTo("RF01");
 
+        // Chặn giảm PENDING hoặc chốt thiếu trên đơn CANCELLED (nhiều khoản thu).
+        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txFull)
+                .with(user(f.adminEmail()).roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.PENDING, 5_000_000L, null, "Giam cho hoan don huy"))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
+
+        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txFull)
+                .with(user(f.adminEmail()).roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 5_000_000L, "RF-C-SHORT" + shortSuffix(), "Chot thieu don huy"))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
+
+        Map<String, Object> txFullStillPending = readBankTransaction(txFull);
+        assertThat(txFullStillPending.get("refund_status")).isEqualTo("PENDING");
+        assertThat(((Number) txFullStillPending.get("refund_amount")).longValue()).isEqualTo(10_000_000L);
+
         // Chặn trùng refund_reference sau chuẩn hóa (" rf01 " vs "RF01").
         mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txFull)
                 .with(user(f.adminEmail()).roles("ADMIN"))
@@ -790,7 +880,7 @@ class PaymentPostgresTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("DUPLICATE_REFUND_REF"));
 
-        // 3. Cho phép NONE -> REFUNDED trực tiếp trên đơn CANCELLED và trên giao dịch UNMATCHED.
+        // 3. Cho phép NONE -> REFUNDED trực tiếp trên đơn CANCELLED (chỉ khi đủ toàn bộ số tiền giao dịch) và trên giao dịch UNMATCHED.
         long cancelledOrderId = insertQrOrder(
             f.buyer2Id(),
             f.variantId(),
@@ -805,6 +895,13 @@ class PaymentPostgresTest {
             "Đã hủy trước đó"
         );
         long cancelledNoneTx = insertVerifiedNoneTx(f.adminId(), cancelledOrderId, "C11N" + shortSuffix(), 300_000L, tomorrowAtVn(9, 5));
+        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", cancelledNoneTx)
+                .with(user(f.adminEmail()).roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 100_000L, "RFC11S" + shortSuffix(), "Chot thieu don huy NONE"))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
         mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", cancelledNoneTx)
                 .with(user(f.adminEmail()).roles("ADMIN"))
                 .with(csrf())

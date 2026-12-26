@@ -555,6 +555,8 @@ class PaymentServiceTest {
         LockedQrOrder confirmedOrder = lockedOrder(10L, 7L, "CONFIRMED", "QR", "PAID", 20_000_000L, NOW_BEFORE_PAY_BY);
         when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(confirmedOrder));
         paid.setAmount(18_000_000L); // Total = 22M => max refundable = 2M
+        unlocked.setRefundStatus(RefundStatus.PENDING);
+        unlocked.setRefundAmount(2_000_000L);
         assertAppException(
             () -> service.updateRefund(102L, 1L, new UpdateRefundRequest(RefundStatus.PENDING, 3_000_000L, null, null)),
             HttpStatus.CONFLICT,
@@ -574,6 +576,224 @@ class PaymentServiceTest {
         assertThat(pendingResp.refundedBy()).isNull();
         assertThat(pendingResp.refundedAt()).isNull();
         assertThat(pendingResp.note()).contains("Đang kiểm tra");
+    }
+
+    @Test
+    void updateRefund_rejectsUnderRefundAndShrinkingPendingOnSingleOverpaidTxAndAllowsExactExcess() {
+        // Đơn 17.600.000đ, thu 1 khoản 18.000.000đ -> PENDING 400.000đ
+        BankTransaction overpaidTx = bankTx(
+            101L, 10L, 18_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.PENDING, 400_000L, "Chuyển thừa 400.000đ"
+        );
+        LockedQrOrder confirmed = lockedOrder(10L, 7L, "CONFIRMED", "QR", "PAID", 17_600_000L, NOW_BEFORE_PAY_BY);
+
+        when(bankTransactionRepository.findOrderRefById(101L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(101L, 10L)));
+        when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(confirmed));
+        when(bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(10L)).thenReturn(List.of(overpaidTx));
+
+        // Chốt thiếu 100.000đ phải bị từ chối và giữ nguyên PENDING 400.000đ
+        assertAppException(
+            () -> service.updateRefund(101L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 100_000L, "RF-SHORT", "Chốt thiếu")),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertThat(overpaidTx.getRefundStatus()).isEqualTo(RefundStatus.PENDING);
+        assertThat(overpaidTx.getRefundAmount()).isEqualTo(400_000L);
+        assertThat(overpaidTx.getRefundReference()).isNull();
+
+        // Không cho giảm phần đang chờ từ 400.000đ xuống 100.000đ rồi chốt thiếu
+        assertAppException(
+            () -> service.updateRefund(101L, 1L, new UpdateRefundRequest(RefundStatus.PENDING, 100_000L, null, "Giảm chờ hoàn")),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertThat(overpaidTx.getRefundStatus()).isEqualTo(RefundStatus.PENDING);
+        assertThat(overpaidTx.getRefundAmount()).isEqualTo(400_000L);
+
+        // Chặn hoàn vượt phần thừa
+        assertAppException(
+            () -> service.updateRefund(101L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 400_001L, "RF-OVER", null)),
+            HttpStatus.CONFLICT,
+            "REFUND_EXCEEDS_OVERPAYMENT"
+        );
+        verify(bankTransactionRepository, never()).save(any());
+
+        // Chốt đúng 400.000đ (chỉ hoàn phần chênh lệch, không bắt hoàn toàn bộ 18.000.000đ) -> thành công
+        when(bankTransactionRepository.existsByRefundReference("RF-400K")).thenReturn(false);
+        when(paymentClock.now()).thenReturn(NOW_AFTER_HOLD);
+        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BankTransactionResponse resp = service.updateRefund(
+            101L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 400_000L, "rf-400k", "Hoàn đủ phần thừa")
+        );
+        assertThat(resp.refundStatus()).isEqualTo(RefundStatus.REFUNDED);
+        assertThat(resp.refundAmount()).isEqualTo(400_000L);
+        assertThat(resp.refundReference()).isEqualTo("RF-400K");
+        assertThat(resp.refundedBy()).isEqualTo(1L);
+        assertThat(resp.refundedAt()).isEqualTo(NOW_AFTER_HOLD);
+    }
+
+    @Test
+    void updateRefund_rejectsUnderRefundAcrossMultipleTransactionsOnConfirmedOrder() {
+        // Đơn 20.000.000đ, 3 khoản: tx1=12M (NONE), tx2=9M (PENDING 1M), tx3=3M (PENDING 3M) => tổng thừa 4M
+        BankTransaction tx1 = bankTx(101L, 10L, 12_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.NONE, 0L, null);
+        BankTransaction tx2 = bankTx(102L, 10L, 9_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.PENDING, 1_000_000L, "thừa");
+        BankTransaction tx3 = bankTx(103L, 10L, 3_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.PENDING, 3_000_000L, "thừa");
+        LockedQrOrder confirmed = lockedOrder(10L, 7L, "CONFIRMED", "QR", "PAID", 20_000_000L, NOW_BEFORE_PAY_BY);
+
+        when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(confirmed));
+        when(bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(10L)).thenReturn(List.of(tx1, tx2, tx3));
+        when(paymentClock.now()).thenReturn(NOW_AFTER_HOLD);
+        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // tx3: chặn giảm PENDING hoặc chốt thiếu 1M, cho chốt đúng 3M
+        when(bankTransactionRepository.findOrderRefById(103L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(103L, 10L)));
+        assertAppException(
+            () -> service.updateRefund(103L, 1L, new UpdateRefundRequest(RefundStatus.PENDING, 1_000_000L, null, null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertAppException(
+            () -> service.updateRefund(103L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 1_000_000L, "RF-M3-BAD", null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertThat(tx3.getRefundStatus()).isEqualTo(RefundStatus.PENDING);
+        assertThat(tx3.getRefundAmount()).isEqualTo(3_000_000L);
+
+        when(bankTransactionRepository.existsByRefundReference("RF-M3")).thenReturn(false);
+        BankTransactionResponse tx3Resp = service.updateRefund(
+            103L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 3_000_000L, "RF-M3", "Hoàn tx3")
+        );
+        assertThat(tx3Resp.refundStatus()).isEqualTo(RefundStatus.REFUNDED);
+        assertThat(tx3Resp.refundAmount()).isEqualTo(3_000_000L);
+
+        // tx2: chặn giảm PENDING hoặc chốt thiếu 500k, cho chốt đúng 1M
+        when(bankTransactionRepository.findOrderRefById(102L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(102L, 10L)));
+        assertAppException(
+            () -> service.updateRefund(102L, 1L, new UpdateRefundRequest(RefundStatus.PENDING, 500_000L, null, null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertAppException(
+            () -> service.updateRefund(102L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 500_000L, "RF-M2-BAD", null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertThat(tx2.getRefundStatus()).isEqualTo(RefundStatus.PENDING);
+        assertThat(tx2.getRefundAmount()).isEqualTo(1_000_000L);
+
+        when(bankTransactionRepository.existsByRefundReference("RF-M2")).thenReturn(false);
+        BankTransactionResponse tx2Resp = service.updateRefund(
+            102L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 1_000_000L, "RF-M2", "Hoàn tx2")
+        );
+        assertThat(tx2Resp.refundStatus()).isEqualTo(RefundStatus.REFUNDED);
+        assertThat(tx2Resp.refundAmount()).isEqualTo(1_000_000L);
+    }
+
+    @Test
+    void updateRefund_rejectsUnderRefundOnNoneOverpaidConfirmedTx() {
+        // Trường hợp tx chuyển thừa đang ở NONE (chưa PENDING) vẫn không được chốt thiếu
+        BankTransaction noneOverpaid = bankTx(
+            104L, 10L, 18_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.NONE, 0L, null
+        );
+        LockedQrOrder confirmed = lockedOrder(10L, 7L, "CONFIRMED", "QR", "PAID", 17_600_000L, NOW_BEFORE_PAY_BY);
+
+        when(bankTransactionRepository.findOrderRefById(104L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(104L, 10L)));
+        when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(confirmed));
+        when(bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(10L)).thenReturn(List.of(noneOverpaid));
+
+        assertAppException(
+            () -> service.updateRefund(104L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 100_000L, "RF-N1", null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertThat(noneOverpaid.getRefundStatus()).isEqualTo(RefundStatus.NONE);
+        assertThat(noneOverpaid.getRefundAmount()).isZero();
+
+        when(bankTransactionRepository.existsByRefundReference("RF-N2")).thenReturn(false);
+        when(paymentClock.now()).thenReturn(NOW_AFTER_HOLD);
+        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+        BankTransactionResponse resp = service.updateRefund(
+            104L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 400_000L, "RF-N2", "Hoàn đúng phần thừa")
+        );
+        assertThat(resp.refundStatus()).isEqualTo(RefundStatus.REFUNDED);
+        assertThat(resp.refundAmount()).isEqualTo(400_000L);
+    }
+
+    @Test
+    void updateRefund_rejectsUnderRefundOnCancelledOrderAndUnmatchedTransactions() {
+        // Đơn đã hủy có 2 khoản thu: phải hoàn đủ từng khoản, không cho giảm PENDING hoặc chốt thiếu
+        BankTransaction cTx1 = bankTx(111L, 10L, 10_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.PENDING, 10_000_000L, null);
+        BankTransaction cTx2 = bankTx(112L, 10L, 8_000_000L, BankTransactionStatus.VERIFIED, RefundStatus.NONE, 0L, null);
+        LockedQrOrder cancelled = lockedOrder(10L, 7L, "CANCELLED", "QR", "EXPIRED", 17_600_000L, null);
+
+        when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(cancelled));
+        when(bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(10L)).thenReturn(List.of(cTx1, cTx2));
+        when(paymentClock.now()).thenReturn(NOW_AFTER_HOLD);
+        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        when(bankTransactionRepository.findOrderRefById(111L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(111L, 10L)));
+        assertAppException(
+            () -> service.updateRefund(111L, 1L, new UpdateRefundRequest(RefundStatus.PENDING, 5_000_000L, null, null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertAppException(
+            () -> service.updateRefund(111L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 5_000_000L, "RF-C1-BAD", null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertThat(cTx1.getRefundStatus()).isEqualTo(RefundStatus.PENDING);
+        assertThat(cTx1.getRefundAmount()).isEqualTo(10_000_000L);
+
+        when(bankTransactionRepository.existsByRefundReference("RF-C1")).thenReturn(false);
+        BankTransactionResponse cTx1Resp = service.updateRefund(
+            111L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 10_000_000L, "RF-C1", null)
+        );
+        assertThat(cTx1Resp.refundStatus()).isEqualTo(RefundStatus.REFUNDED);
+        assertThat(cTx1Resp.refundAmount()).isEqualTo(10_000_000L);
+
+        when(bankTransactionRepository.findOrderRefById(112L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(112L, 10L)));
+        assertAppException(
+            () -> service.updateRefund(112L, 1L, new UpdateRefundRequest(RefundStatus.PENDING, 400_000L, null, null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertAppException(
+            () -> service.updateRefund(112L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 400_000L, "RF-C2-BAD", null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        when(bankTransactionRepository.existsByRefundReference("RF-C2")).thenReturn(false);
+        BankTransactionResponse cTx2Resp = service.updateRefund(
+            112L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 8_000_000L, "RF-C2", null)
+        );
+        assertThat(cTx2Resp.refundStatus()).isEqualTo(RefundStatus.REFUNDED);
+        assertThat(cTx2Resp.refundAmount()).isEqualTo(8_000_000L);
+
+        // Giao dịch UNMATCHED: không cho giảm PENDING và không cho chốt thiếu khi REFUNDED
+        BankTransaction unmatched = bankTx(113L, null, 250_000L, BankTransactionStatus.UNMATCHED, RefundStatus.PENDING, 250_000L, null);
+        when(bankTransactionRepository.findOrderRefById(113L))
+            .thenReturn(Optional.of(new BankTransactionOrderRef(113L, null)));
+        when(bankTransactionRepository.findByIdForUpdate(113L)).thenReturn(Optional.of(unmatched));
+        assertAppException(
+            () -> service.updateRefund(113L, 1L, new UpdateRefundRequest(RefundStatus.PENDING, 100_000L, null, null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertAppException(
+            () -> service.updateRefund(113L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 100_000L, "RF-U1-BAD", null)),
+            HttpStatus.CONFLICT,
+            "REFUND_AMOUNT_INSUFFICIENT"
+        );
+        assertThat(unmatched.getRefundStatus()).isEqualTo(RefundStatus.PENDING);
+        assertThat(unmatched.getRefundAmount()).isEqualTo(250_000L);
     }
 
     @Test
