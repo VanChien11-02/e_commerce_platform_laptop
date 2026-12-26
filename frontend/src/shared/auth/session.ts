@@ -140,11 +140,15 @@ export class BrowserSession {
     })
   }
 
-  logout() {
+  async logout() {
+    this.check(this.version)
+    if (!this.state.initializing && !this.state.user) {
+      throw new Error('Phiên đã thay đổi. Vui lòng đăng nhập lại.')
+    }
+    // Other tabs and reloads must see the sign-out even if the lock or CSRF bootstrap fails.
+    this.publish('out')
     this.replace()
-    const version = this.version
-    return this.locked(version, async () => {
-      this.publish('out')
+    return this.locked(this.version, async () => {
       await this.api.request({ method: 'post', url: '/auth/logout' })
     })
   }

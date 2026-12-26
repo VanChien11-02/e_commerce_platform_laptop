@@ -19,6 +19,22 @@ function setup() {
   return { request, session }
 }
 
+function shareStorage() {
+  const storage = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  })
+}
+
+async function restoredTab() {
+  const tab = setup()
+  tab.request.mockResolvedValueOnce({}).mockResolvedValueOnce({ data: auth() })
+  await tab.session.bootstrap()
+  tab.request.mockClear()
+  return tab
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('BrowserSession', () => {
@@ -128,6 +144,59 @@ describe('BrowserSession', () => {
     expect(cache.getQueryData(['private'])).toBeUndefined()
   })
 
+  it('keeps all tabs and a reload signed out when CSRF setup fails offline during logout', async () => {
+    shareStorage()
+    const a = await restoredTab()
+    const b = await restoredTab()
+    vi.stubGlobal('document', { cookie: '' })
+    a.request.mockRejectedValueOnce(new AxiosError('offline'))
+    await expect(a.session.logout()).rejects.toThrow('offline')
+    expect(a.request.mock.calls.map(([c]) => c.url)).toEqual(['/health'])
+    expect(a.session.snapshot().user).toBeNull()
+    b.session.syncTabs()
+    expect(b.session.snapshot().user).toBeNull()
+    const reloaded = setup()
+    reloaded.request.mockResolvedValue({ data: auth() })
+    await reloaded.session.bootstrap()
+    expect(reloaded.request).not.toHaveBeenCalled()
+    expect(reloaded.session.snapshot()).toEqual({ initializing: false, user: null })
+  })
+
+  it('signals logout before waiting for a lock and refuses to revoke a replacement session', async () => {
+    shareStorage()
+    const a = await restoredTab()
+    const b = await restoredTab()
+    let release!: () => void
+    const lock = new Promise<void>(resolve => { release = resolve })
+    vi.stubGlobal('navigator', { locks: { request: (_: string, run: () => Promise<void>) => lock.then(run) } })
+    const pending = a.session.logout()
+    b.session.syncTabs()
+    expect(b.session.snapshot().user).toBeNull()
+    expect(a.request).not.toHaveBeenCalled()
+    vi.stubGlobal('navigator', {})
+    b.request.mockResolvedValueOnce({ data: auth(2) })
+    await b.session.signIn('login', {})
+    release()
+    await expect(pending).rejects.toThrow(/Phiên đã thay đổi/)
+    expect(a.request).not.toHaveBeenCalled()
+    b.session.syncTabs()
+    expect(b.session.snapshot().user?.id).toBe(2)
+  })
+
+  it.each([true, false])('never publishes logout from a stale tab (storage event processed = %s)', async synced => {
+    shareStorage()
+    const old = await restoredTab()
+    const current = await restoredTab()
+    current.request.mockResolvedValueOnce({ data: auth(2) })
+    await current.session.signIn('login', {})
+    if (synced) old.session.syncTabs()
+    old.request.mockResolvedValue({})
+    await expect(old.session.logout()).rejects.toThrow(/Phiên đã thay đổi/)
+    expect(old.request).not.toHaveBeenCalled()
+    current.session.syncTabs()
+    expect(current.session.snapshot().user?.id).toBe(2)
+  })
+
   it('logout wins over a late bootstrap and never passes the old bearer', async () => {
     const { session, request } = setup()
     let finish!: () => void
@@ -154,8 +223,7 @@ describe('BrowserSession', () => {
       lock = current.catch(() => {})
       return current
     } } })
-    const storage = new Map()
-    vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key), setItem: (key: string, v: string) => storage.set(key, v), removeItem: (key: string) => storage.delete(key) })
+    shareStorage()
     const a = setup()
     const b = setup()
     let simultaneous = 0
