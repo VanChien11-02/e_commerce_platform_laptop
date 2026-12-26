@@ -1,6 +1,6 @@
 package com.laptopstore.order.service;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.order.dto.CompleteReturnLineRequest;
 import com.laptopstore.order.dto.OrderResponse;
 import com.laptopstore.order.entity.Order;
@@ -9,6 +9,7 @@ import com.laptopstore.order.entity.OrderStatus;
 import com.laptopstore.order.entity.OrderStatusHistory;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.entity.PaymentStatus;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.port.OrderInventoryPort;
 import com.laptopstore.order.port.OrderRefundPort;
@@ -27,7 +28,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,9 +75,9 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderResponse getOrderDetail(Long orderId, OrderActor actor) {
         Order order = orderRepository.findById(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
         if (!actor.isAdmin() && !order.getUserId().equals(actor.id())) {
-            throw new AppException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền truy cập đơn hàng này.");
+            throw new AppException(OrderErrorCode.ORDER_ACCESS_DENIED);
         }
         return assembler.toResponse(order);
     }
@@ -103,7 +103,7 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderResponse getAdminOrderDetail(Long orderId) {
         Order order = orderRepository.findById(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
         return assembler.toResponse(order);
     }
 
@@ -111,18 +111,10 @@ public class OrderService {
     public OrderResponse confirmCodOrder(Long orderId, OrderActor admin) {
         Order order = lockOrderOrThrow(orderId);
         if (order.getPaymentMethod() != PaymentMethod.COD) {
-            throw new AppException(
-                HttpStatus.BAD_REQUEST,
-                "INVALID_TRANSITION",
-                "Đơn chuyển khoản QR phải được xác nhận thông qua bước đối chiếu giao dịch ngân hàng."
-            );
+            throw new AppException(OrderErrorCode.COD_CONFIRM_ONLY);
         }
         if (order.getStatus() != OrderStatus.PENDING) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "INVALID_TRANSITION",
-                "Chỉ được xác nhận đơn COD đang ở trạng thái Chờ xác nhận."
-            );
+            throw new AppException(OrderErrorCode.INVALID_TRANSITION);
         }
 
         List<OrderItem> items = requireOrderItems(orderId);
@@ -148,7 +140,7 @@ public class OrderService {
     public OrderResponse cancelOrder(Long orderId, OrderActor actor, String rawReason) {
         Order order = lockOrderOrThrow(orderId);
         if (!actor.isAdmin() && !order.getUserId().equals(actor.id())) {
-            throw new AppException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền truy cập đơn hàng này.");
+            throw new AppException(OrderErrorCode.ORDER_ACCESS_DENIED);
         }
 
         List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
@@ -159,57 +151,33 @@ public class OrderService {
 
         OrderStatus previous = order.getStatus();
         if (previous == OrderStatus.CANCELLED) {
-            throw new AppException(HttpStatus.CONFLICT, "ORDER_ALREADY_CANCELLED", "Đơn hàng đã được hủy trước đó.");
+            throw new AppException(OrderErrorCode.ORDER_ALREADY_CANCELLED);
         }
         if (previous != OrderStatus.PENDING && previous != OrderStatus.CONFIRMED) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "CANNOT_CANCEL",
-                "Không thể hủy đơn hàng sau khi đã bàn giao vận chuyển hoặc đã kết thúc."
-            );
+            throw new AppException(OrderErrorCode.CANNOT_CANCEL);
         }
 
         Instant now = orderClock.now();
         if (!actor.isAdmin()) {
             if (previous != OrderStatus.PENDING) {
-                throw new AppException(
-                    HttpStatus.FORBIDDEN,
-                    "FORBIDDEN",
-                    "Đơn hàng đã được xác nhận, vui lòng liên hệ cửa hàng để yêu cầu hủy."
-                );
+                throw new AppException(OrderErrorCode.ORDER_CANCEL_FORBIDDEN);
             }
             if (order.getPaymentMethod() == PaymentMethod.QR) {
                 if (order.getReportedAt() != null) {
-                    throw new AppException(
-                        HttpStatus.BAD_REQUEST,
-                        "QR_REPORTED",
-                        "Bạn đã báo chuyển khoản, yêu cầu hủy cần đi qua cửa hàng."
-                    );
+                    throw new AppException(OrderErrorCode.QR_REPORTED);
                 }
                 if (order.getPaymentStatus() != PaymentStatus.UNPAID) {
-                    throw new AppException(
-                        HttpStatus.BAD_REQUEST,
-                        "QR_UNDER_REVIEW",
-                        "Đơn đang được cửa hàng đối chiếu thanh toán, yêu cầu hủy cần đi qua cửa hàng."
-                    );
+                    throw new AppException(OrderErrorCode.QR_UNDER_REVIEW);
                 }
                 if (order.getPayBy() != null && !now.isBefore(order.getPayBy())) {
-                    throw new AppException(
-                        HttpStatus.BAD_REQUEST,
-                        "QR_PAYBY_EXPIRED",
-                        "Đã quá hạn chuyển khoản 15 phút, vui lòng chờ cửa hàng đối chiếu."
-                    );
+                    throw new AppException(OrderErrorCode.QR_PAYBY_EXPIRED);
                 }
             }
         }
 
         String reason = cleanOptional(rawReason);
         if (previous == OrderStatus.CONFIRMED && reason == null) {
-            throw new AppException(
-                HttpStatus.BAD_REQUEST,
-                "REASON_REQUIRED",
-                "Bắt buộc nhập lý do khi hủy đơn đã xác nhận."
-            );
+            throw OrderErrorCode.REASON_REQUIRED.forField("reason", "Bắt buộc nhập lý do khi hủy đơn đã xác nhận.");
         }
         if (reason == null) {
             reason = actor.isAdmin() ? "Quản trị viên hủy đơn" : "Khách hàng tự hủy trước xác nhận";
@@ -256,25 +224,13 @@ public class OrderService {
         inventoryPort.lockVariantsAscending(variantQtyMap.keySet());
 
         if (order.getStatus() != OrderStatus.CONFIRMED) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "INVALID_TRANSITION",
-                "Chỉ được bàn giao vận chuyển cho đơn đang ở trạng thái Đã xác nhận."
-            );
+            throw new AppException(OrderErrorCode.INVALID_TRANSITION);
         }
         if (order.getPaymentMethod() == PaymentMethod.QR && order.getPaymentStatus() != PaymentStatus.PAID) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "QR_UNPAID",
-                "Không thể bàn giao đơn QR chưa đối chiếu đủ tiền."
-            );
+            throw new AppException(OrderErrorCode.QR_UNPAID);
         }
         if (order.getPaymentMethod() == PaymentMethod.COD && order.getPaymentStatus() != PaymentStatus.UNPAID) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "INVALID_PAYMENT_STATE",
-                "Trạng thái thanh toán COD không hợp lệ trước khi bàn giao."
-            );
+            throw new AppException(OrderErrorCode.INVALID_PAYMENT_STATE);
         }
 
         inventoryPort.exportForOrder(
@@ -308,11 +264,7 @@ public class OrderService {
     public OrderResponse deliverOrder(Long orderId, OrderActor admin) {
         Order order = lockOrderOrThrow(orderId);
         if (order.getStatus() != OrderStatus.SHIPPING) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "INVALID_TRANSITION",
-                "Chỉ được xác nhận giao thành công cho đơn đang ở trạng thái Đang giao."
-            );
+            throw new AppException(OrderErrorCode.INVALID_TRANSITION);
         }
 
         Instant now = orderClock.now();
@@ -341,16 +293,12 @@ public class OrderService {
     public OrderResponse markOrderReturning(Long orderId, OrderActor admin, String rawReason) {
         String reason = cleanOptional(rawReason);
         if (reason == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "REASON_REQUIRED", "Bắt buộc nhập lý do giao hàng thất bại.");
+            throw OrderErrorCode.REASON_REQUIRED.forField("reason", "Bắt buộc nhập lý do giao hàng thất bại.");
         }
 
         Order order = lockOrderOrThrow(orderId);
         if (order.getStatus() != OrderStatus.SHIPPING) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "INVALID_TRANSITION",
-                "Chỉ chuyển Chờ hàng về từ trạng thái Đang giao."
-            );
+            throw new AppException(OrderErrorCode.INVALID_TRANSITION);
         }
 
         Instant now = orderClock.now();
@@ -369,7 +317,7 @@ public class OrderService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse completeOrderReturn(Long orderId, OrderActor admin, List<CompleteReturnLineRequest> lines) {
         if (lines == null || lines.isEmpty()) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_RETURN_REQUEST", "Cần ít nhất một dòng kiểm tra hàng hoàn.");
+            throw OrderErrorCode.INVALID_RETURN_REQUEST.forField("lines", "Cần ít nhất một dòng kiểm tra hàng hoàn.");
         }
 
         Order order = lockOrderOrThrow(orderId);
@@ -377,30 +325,22 @@ public class OrderService {
         inventoryPort.lockVariantsAscending(items.stream().map(OrderItem::getVariantId).toList());
 
         if (order.getStatus() != OrderStatus.RETURNING) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "INVALID_TRANSITION",
-                "Đơn phải ở trạng thái Chờ hàng về mới được ghi nhận nhận lại hàng."
-            );
+            throw new AppException(OrderErrorCode.INVALID_TRANSITION);
         }
 
         Map<Long, CompleteReturnLineRequest> linesByVariant = new HashMap<>();
         for (CompleteReturnLineRequest line : lines) {
             if (line == null || line.variantId() == null) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_RETURN_REQUEST", "Dòng kiểm tra hàng hoàn không hợp lệ.");
+                throw OrderErrorCode.INVALID_RETURN_REQUEST.forField("lines", "Dòng kiểm tra hàng hoàn không hợp lệ.");
             }
             if (linesByVariant.put(line.variantId(), line) != null) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_RETURN_REQUEST", "SKU bị trùng trong danh sách kiểm tra hàng hoàn.");
+                throw OrderErrorCode.INVALID_RETURN_REQUEST.forField("lines", "SKU bị trùng trong danh sách kiểm tra hàng hoàn.");
             }
         }
 
         Set<Long> expectedVariantIds = items.stream().map(OrderItem::getVariantId).collect(Collectors.toSet());
         if (!linesByVariant.keySet().equals(expectedVariantIds)) {
-            throw new AppException(
-                HttpStatus.BAD_REQUEST,
-                "RETURN_ITEMS_MISMATCH",
-                "Danh sách kiểm tra hàng hoàn phải khớp trọn bộ các SKU của đơn hàng."
-            );
+            throw new AppException(OrderErrorCode.RETURN_ITEMS_MISMATCH);
         }
 
         List<ReturnStockLineCommand> stockCommands = new ArrayList<>(items.size());
@@ -409,23 +349,20 @@ public class OrderService {
         for (OrderItem item : items) {
             CompleteReturnLineRequest reqLine = linesByVariant.get(item.getVariantId());
             if (reqLine.goodQty() < 0 || reqLine.damagedQty() < 0) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_RETURN_REQUEST", "Số lượng máy đạt và máy lỗi không được âm.");
+                throw OrderErrorCode.INVALID_RETURN_REQUEST.forField(item.getSku(), "Số lượng máy đạt và máy lỗi không được âm.");
             }
             if ((long) reqLine.goodQty() + (long) reqLine.damagedQty() != item.getQuantity()) {
-                throw new AppException(
-                    HttpStatus.BAD_REQUEST,
-                    "RETURN_QTY_MISMATCH",
-                    "SKU " + item.getSku() + ": tổng số máy đạt (" + reqLine.goodQty()
-                        + ") và máy lỗi (" + reqLine.damagedQty() + ") phải bằng đúng " + item.getQuantity()
-                        + ". Nếu chưa nhận đủ hàng, giữ đơn ở trạng thái Chờ hàng về."
+                throw OrderErrorCode.RETURN_QTY_MISMATCH.forField(
+                    item.getSku(),
+                    "Tổng số máy đạt (" + reqLine.goodQty() + ") và máy lỗi (" + reqLine.damagedQty()
+                        + ") phải bằng đúng " + item.getQuantity() + "."
                 );
             }
             String note = cleanOptional(reqLine.note());
             if (reqLine.damagedQty() > 0 && note == null) {
-                throw new AppException(
-                    HttpStatus.BAD_REQUEST,
-                    "REASON_REQUIRED",
-                    "SKU " + item.getSku() + ": bắt buộc nhập lý do / biên bản kiểm tra khi có máy lỗi."
+                throw OrderErrorCode.REASON_REQUIRED.forField(
+                    item.getSku(),
+                    "Bắt buộc nhập lý do / biên bản kiểm tra khi có máy lỗi."
                 );
             }
             String effectiveReason = note != null
@@ -474,13 +411,13 @@ public class OrderService {
 
     private Order lockOrderOrThrow(Long orderId) {
         return orderRepository.findByIdForUpdate(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
     }
 
     private List<OrderItem> requireOrderItems(Long orderId) {
         List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
         if (items.isEmpty()) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "EMPTY_ORDER_ITEMS", "Đơn hàng không có dòng sản phẩm nào.");
+            throw new AppException(OrderErrorCode.EMPTY_ORDER_ITEMS);
         }
         return items;
     }

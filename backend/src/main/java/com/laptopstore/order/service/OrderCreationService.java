@@ -1,6 +1,6 @@
 package com.laptopstore.order.service;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.order.dto.OrderResponse;
 import com.laptopstore.order.entity.Order;
 import com.laptopstore.order.entity.OrderItem;
@@ -8,11 +8,13 @@ import com.laptopstore.order.entity.OrderStatus;
 import com.laptopstore.order.entity.OrderStatusHistory;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.entity.PaymentStatus;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.CreateOrderCommand;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.repository.OrderItemRepository;
 import com.laptopstore.order.repository.OrderRepository;
 import com.laptopstore.order.repository.OrderStatusHistoryRepository;
+import com.laptopstore.user.api.UserAccountApi;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -26,9 +28,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import org.springframework.http.HttpStatus;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -49,6 +53,7 @@ public class OrderCreationService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final OrderStatusHistoryRepository historyRepository;
+    private final UserAccountApi userAccountApi;
     private final OrderClock orderClock;
     private final OrderResponseAssembler assembler;
 
@@ -56,12 +61,14 @@ public class OrderCreationService {
         OrderRepository orderRepository,
         OrderItemRepository orderItemRepository,
         OrderStatusHistoryRepository historyRepository,
+        UserAccountApi userAccountApi,
         OrderClock orderClock,
         OrderResponseAssembler assembler
     ) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.historyRepository = historyRepository;
+        this.userAccountApi = userAccountApi;
         this.orderClock = orderClock;
         this.assembler = assembler;
     }
@@ -75,66 +82,86 @@ public class OrderCreationService {
             .map(assembler::toResponse);
     }
 
+    /**
+     * Khóa bản ghi {@code users} của người mua (FOR UPDATE + kiểm tra còn hoạt động) và kiểm tra lại
+     * {@code (userId, requestKey)} trong cùng giao dịch checkout.
+     * TV2 phải gọi bước này ở đầu giao dịch đặt hàng, TRƯỚC khi áp voucher hoặc giữ kho,
+     * để hai request checkout đồng thời cùng {@code requestKey} được tuần tự hóa và cùng trả về một {@code orderId}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<OrderResponse> lockBuyerAndFindExistingOrder(Long userId, UUID requestKey) {
+        if (userId == null || requestKey == null) {
+            throw new AppException(OrderErrorCode.INVALID_ORDER_REQUEST);
+        }
+        lockActiveBuyerOrThrow(userId);
+        return orderRepository.findByUserIdAndRequestKey(userId, requestKey)
+            .map(assembler::toResponse);
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse createOrder(CreateOrderCommand command) {
         if (command == null || command.userId() == null || command.requestKey() == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_REQUEST", "Thiếu thông tin người mua hoặc requestKey.");
+            throw new AppException(OrderErrorCode.INVALID_ORDER_REQUEST);
         }
 
-        // Idempotent: gửi lặp cùng (userId, requestKey) trả đơn cũ, không tạo đơn thứ hai.
+        // Khóa bản ghi users trước khi kiểm tra (userId, requestKey) để tuần tự hóa request đồng thời cùng key.
+        // Nếu TV2 đã gọi lockBuyerAndFindExistingOrder() trong cùng giao dịch, khóa FOR UPDATE tự tái nhập an toàn.
+        lockActiveBuyerOrThrow(command.userId());
+
+        // Idempotent: gửi lặp hoặc gửi đồng thời cùng (userId, requestKey) trả đơn đã tạo, không tạo đơn thứ hai.
         Optional<Order> existing = orderRepository.findByUserIdAndRequestKey(command.userId(), command.requestKey());
         if (existing.isPresent()) {
             return assembler.toResponse(existing.get());
         }
 
-        String recipient = requireNonBlank(command.recipient(), "INVALID_ORDER_REQUEST", "Thiếu tên người nhận.");
-        String phone = requireNonBlank(command.phone(), "INVALID_ORDER_REQUEST", "Thiếu số điện thoại người nhận.");
+        String recipient = requireNonBlank(command.recipient(), OrderErrorCode.INVALID_ORDER_REQUEST, "recipient", "Thiếu tên người nhận.");
+        String phone = requireNonBlank(command.phone(), OrderErrorCode.INVALID_ORDER_REQUEST, "phone", "Thiếu số điện thoại người nhận.");
         if (phone.length() > 20) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_REQUEST", "Số điện thoại tối đa 20 ký tự.");
+            throw OrderErrorCode.INVALID_ORDER_REQUEST.forField("phone", "Số điện thoại tối đa 20 ký tự.");
         }
-        String shippingAddress = requireNonBlank(command.shippingAddress(), "INVALID_ORDER_REQUEST", "Thiếu địa chỉ giao hàng.");
+        String shippingAddress = requireNonBlank(command.shippingAddress(), OrderErrorCode.INVALID_ORDER_REQUEST, "shippingAddress", "Thiếu địa chỉ giao hàng.");
 
         if (command.paymentMethod() == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_REQUEST", "Thiếu phương thức thanh toán.");
+            throw OrderErrorCode.INVALID_ORDER_REQUEST.forField("paymentMethod", "Thiếu phương thức thanh toán.");
         }
         if (command.items() == null || command.items().isEmpty()) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "EMPTY_ORDER_ITEMS", "Đơn hàng phải có ít nhất một dòng sản phẩm.");
+            throw new AppException(OrderErrorCode.EMPTY_ORDER_ITEMS);
         }
         if (command.shippingFee() < 0) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_REQUEST", "Phí vận chuyển không được âm.");
+            throw OrderErrorCode.INVALID_ORDER_REQUEST.forField("shippingFee", "Phí vận chuyển không được âm.");
         }
 
         long subtotal = 0L;
         Set<Long> seenVariantIds = new HashSet<>();
         for (CreateOrderCommand.ItemSnapshot item : command.items()) {
             if (item == null || item.variantId() == null) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_ITEM", "Dòng sản phẩm không hợp lệ.");
+                throw new AppException(OrderErrorCode.INVALID_ORDER_ITEM);
             }
             if (!seenVariantIds.add(item.variantId())) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "DUPLICATE_ORDER_SKU", "Mỗi SKU chỉ được xuất hiện một lần trong cùng đơn hàng.");
+                throw new AppException(OrderErrorCode.DUPLICATE_ORDER_SKU);
             }
-            requireNonBlank(item.productName(), "INVALID_ORDER_ITEM", "Thiếu tên sản phẩm chụp trên dòng đơn.");
-            requireNonBlank(item.sku(), "INVALID_ORDER_ITEM", "Thiếu mã SKU trên dòng đơn.");
-            requireNonBlank(item.configuration(), "INVALID_ORDER_ITEM", "Thiếu mô tả cấu hình trên dòng đơn.");
+            requireNonBlank(item.productName(), OrderErrorCode.INVALID_ORDER_ITEM, "productName", "Thiếu tên sản phẩm chụp trên dòng đơn.");
+            requireNonBlank(item.sku(), OrderErrorCode.INVALID_ORDER_ITEM, "sku", "Thiếu mã SKU trên dòng đơn.");
+            requireNonBlank(item.configuration(), OrderErrorCode.INVALID_ORDER_ITEM, "configuration", "Thiếu mô tả cấu hình trên dòng đơn.");
             if (item.unitPrice() <= 0 || item.quantity() <= 0 || item.warrantyMonths() <= 0) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_ITEM", "Đơn giá, số lượng và số tháng bảo hành phải lớn hơn 0.");
+                throw new AppException(OrderErrorCode.INVALID_ORDER_ITEM);
             }
             try {
                 long lineTotal = Math.multiplyExact(item.unitPrice(), item.quantity());
                 subtotal = Math.addExact(subtotal, lineTotal);
             } catch (ArithmeticException ex) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_ITEM", "Giá trị dòng đơn vượt quá giới hạn cho phép.");
+                throw new AppException(OrderErrorCode.INVALID_ORDER_ITEM, ex);
             }
         }
 
         String voucherCode = cleanOptional(command.voucherCode());
         if (command.voucherId() == null) {
             if (voucherCode != null || command.discount() != 0L) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_VOUCHER_SNAPSHOT", "Thông tin voucher không nhất quán.");
+                throw new AppException(OrderErrorCode.INVALID_VOUCHER_SNAPSHOT);
             }
         } else {
             if (voucherCode == null || command.discount() <= 0L || command.discount() >= subtotal) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_VOUCHER_SNAPSHOT", "Mức giảm voucher phải lớn hơn 0 và nhỏ hơn tiền hàng.");
+                throw new AppException(OrderErrorCode.INVALID_VOUCHER_SNAPSHOT);
             }
         }
 
@@ -147,27 +174,23 @@ public class OrderCreationService {
         if (command.paymentMethod() == PaymentMethod.QR) {
             LocalTime vnTime = createdAt.atZone(VN_ZONE).toLocalTime();
             if (vnTime.isBefore(QR_OPEN_TIME) || !vnTime.isBefore(QR_CLOSE_TIME)) {
-                throw new AppException(
-                    HttpStatus.BAD_REQUEST,
-                    "QR_OUTSIDE_HOURS",
-                    "Cửa hàng nhận đơn chuyển khoản từ 08:00 đến trước 20:30 giờ Việt Nam."
-                );
+                throw new AppException(OrderErrorCode.QR_OUTSIDE_HOURS);
             }
-            String rawTransfer = requireNonBlank(command.transferCode(), "INVALID_QR_TERMS", "Thiếu mã nội dung chuyển khoản QR.");
+            String rawTransfer = requireNonBlank(command.transferCode(), OrderErrorCode.INVALID_QR_TERMS, "transferCode", "Thiếu mã nội dung chuyển khoản QR.");
             transferCode = rawTransfer.toUpperCase(Locale.ROOT);
             if (!TRANSFER_CODE_PATTERN.matcher(transferCode).matches()) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_TERMS", "Mã nội dung chuyển khoản chỉ được chứa chữ hoa và số.");
+                throw OrderErrorCode.INVALID_QR_TERMS.forField("transferCode", "Mã nội dung chuyển khoản chỉ được chứa chữ hoa và số.");
             }
             Instant expectedPayBy = createdAt.plus(QR_PAY_WINDOW);
             Instant expectedHoldUntil = createdAt.plus(QR_HOLD_WINDOW);
             payBy = command.payBy() != null ? command.payBy().truncatedTo(ChronoUnit.MICROS) : expectedPayBy;
             holdUntil = command.holdUntil() != null ? command.holdUntil().truncatedTo(ChronoUnit.MICROS) : expectedHoldUntil;
             if (!payBy.equals(expectedPayBy) || !holdUntil.equals(expectedHoldUntil)) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_TERMS", "Hạn chuyển QR phải đúng +15 phút và hạn giữ phải đúng +30 phút từ lúc tạo đơn.");
+                throw new AppException(OrderErrorCode.INVALID_QR_TERMS);
             }
         } else {
             if (cleanOptional(command.transferCode()) != null || command.payBy() != null || command.holdUntil() != null) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_COD_TERMS", "Đơn COD không có mã chuyển khoản hoặc hạn giữ QR.");
+                throw new AppException(OrderErrorCode.INVALID_COD_TERMS);
             }
         }
 
@@ -193,7 +216,21 @@ public class OrderCreationService {
         order.setPayBy(payBy);
         order.setHoldUntil(holdUntil);
 
-        Order savedOrder = orderRepository.saveAndFlush(order);
+        Order savedOrder;
+        try {
+            savedOrder = orderRepository.saveAndFlush(order);
+        } catch (DataIntegrityViolationException failure) {
+            if (failure.getCause() instanceof ConstraintViolationException violation && "23505".equals(violation.getSQLState())) {
+                String constraint = violation.getConstraintName();
+                if ("one_pending_qr".equals(constraint)) {
+                    throw new AppException(OrderErrorCode.PENDING_QR_EXISTS, failure);
+                }
+                if ("orders_order_code_key".equals(constraint)) {
+                    throw new AppException(OrderErrorCode.ORDER_CODE_EXISTS, failure);
+                }
+            }
+            throw failure;
+        }
 
         List<OrderItem> itemEntities = new ArrayList<>(command.items().size());
         for (CreateOrderCommand.ItemSnapshot snap : command.items()) {
@@ -229,10 +266,10 @@ public class OrderCreationService {
         if (cleaned != null) {
             String normalized = cleaned.toUpperCase(Locale.ROOT);
             if (normalized.length() > 40) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_CODE", "Mã đơn hàng tối đa 40 ký tự.");
+                throw OrderErrorCode.INVALID_ORDER_CODE.forField("orderCode", "Mã đơn hàng tối đa 40 ký tự.");
             }
             if (orderRepository.existsByOrderCode(normalized)) {
-                throw new AppException(HttpStatus.CONFLICT, "ORDER_CODE_EXISTS", "Mã đơn hàng đã tồn tại.");
+                throw new AppException(OrderErrorCode.ORDER_CODE_EXISTS);
             }
             return normalized;
         }
@@ -242,13 +279,18 @@ public class OrderCreationService {
                 return candidate;
             }
         }
-        throw new AppException(HttpStatus.CONFLICT, "ORDER_CODE_GENERATION_FAILED", "Không thể sinh mã đơn hàng duy nhất.");
+        throw new AppException(OrderErrorCode.ORDER_CODE_GENERATION_FAILED);
     }
 
-    private static String requireNonBlank(String raw, String code, String message) {
+    private void lockActiveBuyerOrThrow(Long userId) {
+        userAccountApi.lockForSession(userId)
+            .orElseThrow(() -> new AppException(OrderErrorCode.BUYER_ACCOUNT_UNAVAILABLE));
+    }
+
+    private static String requireNonBlank(String raw, OrderErrorCode errorCode, String field, String detail) {
         String cleaned = cleanOptional(raw);
         if (cleaned == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, code, message);
+            throw errorCode.forField(field, detail);
         }
         return cleaned;
     }

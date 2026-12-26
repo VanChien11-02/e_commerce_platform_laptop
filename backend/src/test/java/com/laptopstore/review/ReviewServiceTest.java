@@ -1,6 +1,6 @@
 package com.laptopstore.review;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.order.entity.Order;
 import com.laptopstore.order.entity.OrderItem;
 import com.laptopstore.order.entity.OrderStatus;
@@ -12,6 +12,7 @@ import com.laptopstore.review.dto.CreateReviewRequest;
 import com.laptopstore.review.dto.ProductReviewSummaryResponse;
 import com.laptopstore.review.dto.ReviewResponse;
 import com.laptopstore.review.entity.Review;
+import com.laptopstore.review.exception.ReviewErrorCode;
 import com.laptopstore.review.repository.ReviewReadRepository;
 import com.laptopstore.review.repository.ReviewRepository;
 import com.laptopstore.review.service.ReviewService;
@@ -37,9 +38,9 @@ import static org.mockito.Mockito.when;
 class ReviewServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-26T05:00:00Z");
-    private static final OrderActor OWNER = new OrderActor(10L, "owner@test.vn", "Nguyễn Văn A", "CUSTOMER", true);
-    private static final OrderActor OTHER = new OrderActor(11L, "other@test.vn", "Trần Thị B", "CUSTOMER", true);
-    private static final OrderActor ADMIN = new OrderActor(99L, "admin@test.vn", "Admin", "ADMIN", true);
+    private static final OrderActor OWNER = new OrderActor(10L, "owner@test.vn", "Nguyễn Văn A", "CUSTOMER");
+    private static final OrderActor OTHER = new OrderActor(11L, "other@test.vn", "Trần Thị B", "CUSTOMER");
+    private static final OrderActor ADMIN = new OrderActor(99L, "admin@test.vn", "Admin", "ADMIN");
 
     @Mock
     private ReviewRepository reviewRepository;
@@ -103,11 +104,19 @@ class ReviewServiceTest {
 
         assertThatThrownBy(() -> reviewService.createReview(1L, OTHER, new CreateReviewRequest(101L, 5, "Đánh giá hộ")))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+            .satisfies(ex -> {
+                AppException app = (AppException) ex;
+                assertThat(app.errorCode().status()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(app.errorCode()).isEqualTo(ReviewErrorCode.REVIEW_ACCESS_DENIED);
+            });
 
         assertThatThrownBy(() -> reviewService.createReview(1L, ADMIN, new CreateReviewRequest(101L, 5, "Admin đánh giá hộ")))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+            .satisfies(ex -> {
+                AppException app = (AppException) ex;
+                assertThat(app.errorCode().status()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(app.errorCode()).isEqualTo(ReviewErrorCode.REVIEW_ACCESS_DENIED);
+            });
 
         verify(reviewRepository, never()).saveAndFlush(any());
     }
@@ -119,7 +128,7 @@ class ReviewServiceTest {
 
         assertThatThrownBy(() -> reviewService.createReview(2L, OWNER, new CreateReviewRequest(101L, 4, "Chưa giao")))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ORDER_NOT_DELIVERED"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(ReviewErrorCode.ORDER_NOT_DELIVERED));
 
         Order delivered = order(3L, OWNER.id(), OrderStatus.DELIVERED);
         OrderItem item = item(102L, 3L, "A32");
@@ -131,8 +140,8 @@ class ReviewServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException app = (AppException) ex;
-                assertThat(app.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(app.getCode()).isEqualTo("ALREADY_REVIEWED");
+                assertThat(app.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(app.errorCode()).isEqualTo(ReviewErrorCode.ALREADY_REVIEWED);
             });
     }
 

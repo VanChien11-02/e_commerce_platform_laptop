@@ -4,8 +4,7 @@ public record OrderActor(
     Long id,
     String email,
     String fullName,
-    String role,
-    boolean active
+    String role
 ) {
     public boolean isAdmin() {
         return "ADMIN".equalsIgnoreCase(role);

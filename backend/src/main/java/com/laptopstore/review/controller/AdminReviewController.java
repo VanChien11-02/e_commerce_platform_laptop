@@ -6,7 +6,6 @@ import com.laptopstore.review.dto.UpdateReviewVisibilityRequest;
 import com.laptopstore.review.service.ReviewService;
 import jakarta.validation.Valid;
 import java.util.List;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,20 +29,18 @@ public class AdminReviewController {
     @GetMapping
     public List<ReviewResponse> listAdminReviews(
         @RequestParam(name = "productId", required = false) Long productId,
-        @RequestParam(name = "visible", required = false) Boolean visible,
-        Authentication authentication
+        @RequestParam(name = "visible", required = false) Boolean visible
     ) {
-        actorResolver.requireAdmin(authentication);
+        actorResolver.requireAdmin();
         return reviewService.listAdminReviews(productId, visible);
     }
 
     @PatchMapping("/{reviewId}/visibility")
     public ReviewResponse updateReviewVisibility(
         @PathVariable("reviewId") Long reviewId,
-        @RequestBody @Valid UpdateReviewVisibilityRequest request,
-        Authentication authentication
+        @RequestBody @Valid UpdateReviewVisibilityRequest request
     ) {
-        actorResolver.requireAdmin(authentication);
+        actorResolver.requireAdmin();
         return reviewService.updateReviewVisibility(reviewId, request.visible());
     }
 }

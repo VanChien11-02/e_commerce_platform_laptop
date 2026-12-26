@@ -1,5 +1,5 @@
 import { isModuleMockEnabled } from '../../shared/api/featureFlags'
-import { httpClient } from '../../shared/api/httpClient'
+import { AppApiError, httpClient } from '../../shared/api/httpClient'
 import { mockStore } from '../../shared/mock/mockStore'
 import { computeWarrantyStatus } from '../../shared/utils/format'
 import { getVnNow } from '../../shared/utils/vnClock'
@@ -18,6 +18,18 @@ export interface WarrantyItem {
   startsOn: string
   expiresOn: string
   active: boolean
+}
+
+function sortAdminOrders(orders: Order[]): Order[] {
+  const prio = (s: OrderStatus) => (s === 'PENDING' ? 0 : s === 'RETURNING' ? 1 : s === 'CONFIRMED' ? 2 : 3)
+  return [...orders].sort((a, b) => {
+    const diff = prio(a.status) - prio(b.status)
+    if (diff !== 0) return diff
+    if (a.status === 'PENDING' || a.status === 'RETURNING' || a.status === 'CONFIRMED') {
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  })
 }
 
 export async function fetchMyOrders(userId: number, status?: OrderStatus): Promise<Order[]> {
@@ -43,8 +55,7 @@ export async function fetchAdminOrders(filters?: {
   keyword?: string
 }): Promise<Order[]> {
   if (isModuleMockEnabled('order')) {
-    const all = [...mockStore.getState().orders]
-    return all.filter(o => {
+    const filtered = mockStore.getState().orders.filter(o => {
       if (filters?.status && o.status !== filters.status) return false
       if (filters?.paymentMethod && o.paymentMethod !== filters.paymentMethod) return false
       if (filters?.keyword?.trim()) {
@@ -58,8 +69,27 @@ export async function fetchAdminOrders(filters?: {
       }
       return true
     })
+    return sortAdminOrders(filtered)
   }
-  const res = await httpClient.get<Order[]>('/admin/orders', { params: filters })
+  const params: Record<string, string> = {}
+  if (filters?.status) params.status = filters.status
+  if (filters?.paymentMethod) params.paymentMethod = filters.paymentMethod
+  if (filters?.keyword?.trim()) params.keyword = filters.keyword.trim()
+  const res = await httpClient.get<Order[]>('/admin/orders', {
+    params: Object.keys(params).length > 0 ? params : undefined,
+  })
+  return res.data
+}
+
+export async function fetchAdminOrderById(orderId: number): Promise<Order> {
+  if (isModuleMockEnabled('order')) {
+    const found = mockStore.getState().orders.find(o => o.id === orderId)
+    if (!found) {
+      throw new AppApiError({ status: 404, code: 'ORDER_NOT_FOUND', message: 'Không tìm thấy đơn hàng.' })
+    }
+    return found
+  }
+  const res = await httpClient.get<Order>(`/admin/orders/${orderId}`)
   return res.data
 }
 

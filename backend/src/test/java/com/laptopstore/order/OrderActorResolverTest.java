@@ -1,106 +1,98 @@
 package com.laptopstore.order;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.identity.CurrentUser;
+import com.laptopstore.common.identity.CurrentUserProvider;
 import com.laptopstore.order.repository.OrderActor;
 import com.laptopstore.order.repository.OrderActorResolver;
-import java.util.List;
+import com.laptopstore.user.api.UserAccountApi;
+import com.laptopstore.user.dto.response.UserProfile;
+import com.laptopstore.user.entity.UserRole;
+import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.authentication.CredentialsExpiredException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OrderActorResolverTest {
 
-    public record FakeCurrentUser(Long userId, String role, UUID sessionId) {
-    }
+    private static final Instant CREATED = Instant.parse("2026-12-26T00:00:00Z");
 
     @Mock
-    private JdbcTemplate jdbcTemplate;
+    private CurrentUserProvider currentUserProvider;
+
+    @Mock
+    private UserAccountApi userAccountApi;
 
     private OrderActorResolver resolver;
 
     @BeforeEach
     void setUp() {
-        resolver = new OrderActorResolver(jdbcTemplate);
+        resolver = new OrderActorResolver(currentUserProvider, userAccountApi);
     }
 
     @Test
-    void rejectsNullAndAnonymousAuthentication() {
-        assertThatThrownBy(() -> resolver.resolve(null))
-            .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED));
+    void propagatesUnauthenticatedWhenCurrentUserMissing() {
+        when(currentUserProvider.require()).thenThrow(new AuthenticationCredentialsNotFoundException("Authentication required"));
 
-        AnonymousAuthenticationToken anon = new AnonymousAuthenticationToken(
-            "k", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))
-        );
-        assertThatThrownBy(() -> resolver.resolve(anon))
-            .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED));
+        assertThatThrownBy(() -> resolver.resolve())
+            .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+        verifyNoInteractions(userAccountApi);
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void resolvesByEmailAndSupportsNumericIdAndCustomPrincipalUserId() {
-        OrderActor customer = new OrderActor(10L, "buyer@test.vn", "Khách A", "CUSTOMER", true);
-        when(jdbcTemplate.query(contains("email"), any(RowMapper.class), eq("buyer@test.vn")))
-            .thenReturn(List.of(customer));
-
-        var emailAuth = UsernamePasswordAuthenticationToken.authenticated(
-            "  BUYER@TEST.VN ", null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+    void resolvesActiveCustomerAndAdminFromCurrentUserProviderAndActiveProfile() {
+        CurrentUser currentCustomer = new CurrentUser(10L, "CUSTOMER", UUID.randomUUID());
+        UserProfile customerProfile = new UserProfile(
+            10L, "buyer@test.vn", "Khách A", "0901234567", "TP.HCM", UserRole.CUSTOMER, CREATED
         );
-        assertThat(resolver.resolve(emailAuth)).isEqualTo(customer);
+        when(currentUserProvider.require()).thenReturn(currentCustomer);
+        when(userAccountApi.activeProfile(10L)).thenReturn(Optional.of(customerProfile));
 
-        when(jdbcTemplate.query(contains("WHERE id = ?"), any(RowMapper.class), eq(10L)))
-            .thenReturn(List.of(customer));
-        var currentUserAuth = UsernamePasswordAuthenticationToken.authenticated(
-            new FakeCurrentUser(10L, "CUSTOMER", UUID.randomUUID()),
-            null,
-            List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+        OrderActor actor = resolver.resolve();
+        assertThat(actor).isEqualTo(new OrderActor(10L, "buyer@test.vn", "Khách A", "CUSTOMER"));
+        assertThat(actor.isAdmin()).isFalse();
+
+        CurrentUser currentAdmin = new CurrentUser(99L, "ADMIN", UUID.randomUUID());
+        UserProfile adminProfile = new UserProfile(
+            99L, "admin@test.vn", "Admin", "0909999999", null, UserRole.ADMIN, CREATED
         );
-        assertThat(resolver.resolve(currentUserAuth)).isEqualTo(customer);
+        when(currentUserProvider.require()).thenReturn(currentAdmin);
+        when(userAccountApi.activeProfile(99L)).thenReturn(Optional.of(adminProfile));
+
+        OrderActor admin = resolver.requireAdmin();
+        assertThat(admin).isEqualTo(new OrderActor(99L, "admin@test.vn", "Admin", "ADMIN"));
+        assertThat(admin.isAdmin()).isTrue();
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void blocksInactiveUserAndNonAdminOnRequireAdmin() {
-        OrderActor inactive = new OrderActor(12L, "locked@test.vn", "Bị khóa", "CUSTOMER", false);
-        when(jdbcTemplate.query(contains("email"), any(RowMapper.class), eq("locked@test.vn")))
-            .thenReturn(List.of(inactive));
-        var lockedAuth = UsernamePasswordAuthenticationToken.authenticated(
-            "locked@test.vn", null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
-        );
-        assertThatThrownBy(() -> resolver.resolve(lockedAuth))
-            .isInstanceOf(AppException.class)
-            .satisfies(ex -> {
-                AppException app = (AppException) ex;
-                assertThat(app.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
-                assertThat(app.getCode()).isEqualTo("ACCOUNT_DISABLED");
-            });
+    void rejectsInactiveAccountAndNonAdminOnRequireAdmin() {
+        CurrentUser softDeleted = new CurrentUser(12L, "CUSTOMER", UUID.randomUUID());
+        when(currentUserProvider.require()).thenReturn(softDeleted);
+        when(userAccountApi.activeProfile(12L)).thenReturn(Optional.empty());
 
-        OrderActor activeCustomer = new OrderActor(10L, "buyer@test.vn", "Khách A", "CUSTOMER", true);
-        when(jdbcTemplate.query(contains("email"), any(RowMapper.class), eq("buyer@test.vn")))
-            .thenReturn(List.of(activeCustomer));
-        var customerAuth = UsernamePasswordAuthenticationToken.authenticated(
-            "buyer@test.vn", null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+        assertThatThrownBy(() -> resolver.resolve())
+            .isInstanceOf(CredentialsExpiredException.class);
+
+        CurrentUser activeCustomer = new CurrentUser(10L, "CUSTOMER", UUID.randomUUID());
+        UserProfile customerProfile = new UserProfile(
+            10L, "buyer@test.vn", "Khách A", "0901234567", null, UserRole.CUSTOMER, CREATED
         );
-        assertThatThrownBy(() -> resolver.requireAdmin(customerAuth))
-            .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        when(currentUserProvider.require()).thenReturn(activeCustomer);
+        when(userAccountApi.activeProfile(10L)).thenReturn(Optional.of(customerProfile));
+
+        assertThatThrownBy(() -> resolver.requireAdmin())
+            .isInstanceOf(AccessDeniedException.class);
     }
 }

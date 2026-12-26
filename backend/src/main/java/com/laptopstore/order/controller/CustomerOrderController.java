@@ -10,7 +10,6 @@ import com.laptopstore.order.service.OrderService;
 import com.laptopstore.order.service.OrderWarrantyService;
 import jakarta.validation.Valid;
 import java.util.List;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,45 +38,37 @@ public class CustomerOrderController {
 
     @GetMapping("/orders")
     public List<OrderResponse> listMyOrders(
-        @RequestParam(name = "status", required = false) OrderStatus status,
-        Authentication authentication
+        @RequestParam(name = "status", required = false) OrderStatus status
     ) {
-        OrderActor actor = actorResolver.resolve(authentication);
+        OrderActor actor = actorResolver.resolve();
         return orderService.listMyOrders(actor, status);
     }
 
     @GetMapping("/orders/{orderId}")
-    public OrderResponse getOrderDetail(
-        @PathVariable("orderId") Long orderId,
-        Authentication authentication
-    ) {
-        OrderActor actor = actorResolver.resolve(authentication);
+    public OrderResponse getOrderDetail(@PathVariable("orderId") Long orderId) {
+        OrderActor actor = actorResolver.resolve();
         return orderService.getOrderDetail(orderId, actor);
     }
 
     @PostMapping("/orders/{orderId}/cancel")
     public OrderResponse cancelOrder(
         @PathVariable("orderId") Long orderId,
-        @RequestBody(required = false) @Valid CancelOrderRequest request,
-        Authentication authentication
+        @RequestBody(required = false) @Valid CancelOrderRequest request
     ) {
-        OrderActor actor = actorResolver.resolve(authentication);
+        OrderActor actor = actorResolver.resolve();
         String reason = request == null ? null : request.reason();
         return orderService.cancelOrder(orderId, actor, reason);
     }
 
     @GetMapping("/orders/{orderId}/warranties")
-    public List<WarrantyItemResponse> listOrderWarranties(
-        @PathVariable("orderId") Long orderId,
-        Authentication authentication
-    ) {
-        OrderActor actor = actorResolver.resolve(authentication);
+    public List<WarrantyItemResponse> listOrderWarranties(@PathVariable("orderId") Long orderId) {
+        OrderActor actor = actorResolver.resolve();
         return warrantyService.listWarrantiesForOrder(orderId, actor);
     }
 
     @GetMapping("/warranties")
-    public List<WarrantyItemResponse> listMyWarranties(Authentication authentication) {
-        OrderActor actor = actorResolver.resolve(authentication);
+    public List<WarrantyItemResponse> listMyWarranties() {
+        OrderActor actor = actorResolver.resolve();
         return warrantyService.listMyWarranties(actor);
     }
 }

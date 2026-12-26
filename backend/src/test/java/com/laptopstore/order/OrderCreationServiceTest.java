@@ -1,11 +1,12 @@
 package com.laptopstore.order;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.order.dto.OrderResponse;
 import com.laptopstore.order.entity.Order;
 import com.laptopstore.order.entity.OrderStatus;
 import com.laptopstore.order.entity.OrderStatusHistory;
 import com.laptopstore.order.entity.PaymentMethod;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.CreateOrderCommand;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.repository.OrderItemRepository;
@@ -15,6 +16,9 @@ import com.laptopstore.order.repository.OrderStatusHistoryRepository;
 import com.laptopstore.order.service.OrderCreationService;
 import com.laptopstore.order.service.OrderResponseAssembler;
 import com.laptopstore.review.repository.ReviewRepository;
+import com.laptopstore.user.api.UserAccountApi;
+import com.laptopstore.user.dto.response.UserProfile;
+import com.laptopstore.user.entity.UserRole;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -26,6 +30,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -34,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -60,6 +66,9 @@ class OrderCreationServiceTest {
     private ReviewRepository reviewRepository;
 
     @Mock
+    private UserAccountApi userAccountApi;
+
+    @Mock
     private OrderClock orderClock;
 
     private OrderCreationService creationService;
@@ -77,9 +86,14 @@ class OrderCreationServiceTest {
             orderRepository,
             orderItemRepository,
             historyRepository,
+            userAccountApi,
             orderClock,
             assembler
         );
+        lenient().when(userAccountApi.lockForSession(10L)).thenReturn(Optional.of(
+            new UserProfile(10L, "buyer@test.vn", "Khách A", "0901234567", "TP.HCM", UserRole.CUSTOMER,
+                vnInstant(2026, 12, 26, 8, 0, 0))
+        ));
         lenient().when(orderClock.now()).thenReturn(vnInstant(2026, 12, 26, 10, 0, 0));
         lenient().when(orderRepository.saveAndFlush(any(Order.class))).thenAnswer(inv -> {
             Order o = inv.getArgument(0);
@@ -97,7 +111,7 @@ class OrderCreationServiceTest {
     }
 
     @Test
-    void returnsExistingOrderWhenRequestKeyReplayed() {
+    void locksBuyerBeforeCheckingRequestKeyAndReturnsExistingOrder() {
         UUID key = UUID.randomUUID();
         Order existing = new Order();
         existing.setId(77L);
@@ -116,6 +130,10 @@ class OrderCreationServiceTest {
 
         when(orderRepository.findByUserIdAndRequestKey(10L, key)).thenReturn(Optional.of(existing));
 
+        Optional<OrderResponse> prechecked = creationService.lockBuyerAndFindExistingOrder(10L, key);
+        assertThat(prechecked).isPresent();
+        assertThat(prechecked.get().id()).isEqualTo(77L);
+
         CreateOrderCommand cmd = new CreateOrderCommand(
             10L, key, "DHNEW", "Khách A", "0901234567", "TP.HCM",
             PaymentMethod.COD, null, null, 0L, 0L, null, null, null, null,
@@ -126,6 +144,20 @@ class OrderCreationServiceTest {
         assertThat(response.id()).isEqualTo(77L);
         assertThat(response.orderCode()).isEqualTo("DH77");
         verify(orderRepository, never()).saveAndFlush(any());
+
+        InOrder order = inOrder(userAccountApi, orderRepository);
+        order.verify(userAccountApi).lockForSession(10L);
+        order.verify(orderRepository).findByUserIdAndRequestKey(10L, key);
+    }
+
+    @Test
+    void rejectsOrderCreationWhenBuyerAccountUnavailable() {
+        UUID key = UUID.randomUUID();
+        when(userAccountApi.lockForSession(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> creationService.lockBuyerAndFindExistingOrder(99L, key))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.BUYER_ACCOUNT_UNAVAILABLE));
     }
 
     @Test
@@ -158,12 +190,12 @@ class OrderCreationServiceTest {
         Instant beforeOpen = vnInstant(2026, 12, 26, 7, 59, 59);
         assertThatThrownBy(() -> creationService.createOrder(qrCommand(key, beforeOpen)))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("QR_OUTSIDE_HOURS"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_OUTSIDE_HOURS));
 
         Instant atClose = vnInstant(2026, 12, 26, 20, 30, 0);
         assertThatThrownBy(() -> creationService.createOrder(qrCommand(key, atClose)))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("QR_OUTSIDE_HOURS"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_OUTSIDE_HOURS));
 
         Instant lastValidSecond = vnInstant(2026, 12, 26, 20, 29, 59);
         OrderResponse ok = creationService.createOrder(qrCommand(key, lastValidSecond));
@@ -188,7 +220,7 @@ class OrderCreationServiceTest {
         );
         assertThatThrownBy(() -> creationService.createOrder(dupSku))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("DUPLICATE_ORDER_SKU"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.DUPLICATE_ORDER_SKU));
 
         CreateOrderCommand badVoucher = new CreateOrderCommand(
             10L, key, null, "Khách A", "0901234567", "TP.HCM",
@@ -197,7 +229,7 @@ class OrderCreationServiceTest {
         );
         assertThatThrownBy(() -> creationService.createOrder(badVoucher))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("INVALID_VOUCHER_SNAPSHOT"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.INVALID_VOUCHER_SNAPSHOT));
     }
 
     private static CreateOrderCommand qrCommand(UUID key, Instant createdAt) {

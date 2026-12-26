@@ -1,23 +1,15 @@
 package com.laptopstore.user;
 
-import com.laptopstore.config.AccountClosureChecksAdapter.OrderReader;
 import com.laptopstore.config.AccountClosureChecksAdapter.RefundReader;
 import java.util.UUID;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// Exercise the proposed cross-module contract against V1 without shipping SQL owned by TV3/TV4.
+// TV3 provides the production OrderReader bean (OrderAccountClosureQuery).
+// Keep RefundReader as a test fixture until TV4 merges into main.
 @TestConfiguration(proxyBeanMethods = false)
 class ClosureFixtures {
-    @Bean
-    OrderReader orders(JdbcTemplate db) {
-        return id -> db.queryForObject("""
-                select exists(select 1 from orders where user_id = ?
-                        and status in ('PENDING', 'CONFIRMED', 'SHIPPING', 'RETURNING'))
-                """, Boolean.class, id);
-    }
-
     @Bean
     RefundReader refunds(JdbcTemplate db) {
         return id -> db.queryForObject("""

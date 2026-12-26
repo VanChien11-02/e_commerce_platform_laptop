@@ -1,11 +1,12 @@
 package com.laptopstore.order.service;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.order.entity.Order;
 import com.laptopstore.order.entity.OrderStatus;
 import com.laptopstore.order.entity.OrderStatusHistory;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.entity.PaymentStatus;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.LockedOrderPaymentView;
 import com.laptopstore.order.port.OrderPaymentDetailProjection;
 import com.laptopstore.order.port.QrOrderQueueProjection;
@@ -15,7 +16,6 @@ import com.laptopstore.order.repository.OrderStatusHistoryRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,17 +70,17 @@ public class OrderPaymentFacade {
     @Transactional(propagation = Propagation.MANDATORY)
     public void markReported(Long orderId, Instant reportedAt) {
         if (reportedAt == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_REPORT_TIME", "Thiếu thời điểm khách báo chuyển khoản.");
+            throw new AppException(OrderErrorCode.INVALID_REPORT_TIME);
         }
         Order order = lockOrderOrThrow(orderId);
         if (order.getPaymentMethod() != PaymentMethod.QR || order.getStatus() != OrderStatus.PENDING) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_STATE", "Đơn không ở trạng thái chờ thanh toán QR.");
+            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
         }
         if (order.getPaymentStatus() != PaymentStatus.UNPAID || order.getReportedAt() != null) {
-            throw new AppException(HttpStatus.CONFLICT, "INVALID_QR_STATE", "Trạng thái báo chuyển khoản của đơn không hợp lệ.");
+            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
         }
         if (reportedAt.isBefore(order.getCreatedAt()) || !reportedAt.isBefore(order.getPayBy())) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "QR_PAYBY_EXPIRED", "Thời điểm báo chuyển khoản nằm ngoài hạn chuyển 15 phút.");
+            throw new AppException(OrderErrorCode.QR_PAYBY_EXPIRED);
         }
         order.setReportedAt(reportedAt);
         order.setPaymentStatus(PaymentStatus.PENDING_VERIFICATION);
@@ -91,7 +91,7 @@ public class OrderPaymentFacade {
     public void markReviewRequired(Long orderId) {
         Order order = lockOrderOrThrow(orderId);
         if (order.getPaymentMethod() != PaymentMethod.QR || order.getStatus() != OrderStatus.PENDING) {
-            throw new AppException(HttpStatus.CONFLICT, "INVALID_QR_STATE", "Không thể đánh dấu cần đối soát lại cho đơn không ở trạng thái QR PENDING.");
+            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
         }
         if (order.getPaymentStatus() != PaymentStatus.REVIEW_REQUIRED) {
             order.setPaymentStatus(PaymentStatus.REVIEW_REQUIRED);
@@ -102,11 +102,11 @@ public class OrderPaymentFacade {
     @Transactional(propagation = Propagation.MANDATORY)
     public void confirmQrOrderPaid(Long orderId, Instant paidAt, Long adminId, String reason) {
         if (paidAt == null || adminId == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_CONFIRM", "Thiếu thời điểm hoặc quản trị viên xác nhận thanh toán QR.");
+            throw new AppException(OrderErrorCode.INVALID_QR_CONFIRM);
         }
         Order order = lockOrderOrThrow(orderId);
         if (order.getPaymentMethod() != PaymentMethod.QR || order.getStatus() != OrderStatus.PENDING) {
-            throw new AppException(HttpStatus.CONFLICT, "INVALID_QR_STATE", "Chỉ xác nhận thanh toán cho đơn QR đang ở trạng thái Chờ xác nhận.");
+            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
         }
         order.setStatus(OrderStatus.CONFIRMED);
         order.setPaymentStatus(PaymentStatus.PAID);
@@ -128,11 +128,11 @@ public class OrderPaymentFacade {
     @Transactional(propagation = Propagation.MANDATORY)
     public void expireQrOrder(Long orderId, Instant expiredAt, Long actorId, String reason) {
         if (expiredAt == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_EXPIRE", "Thiếu thời điểm hết hạn đơn QR.");
+            throw new AppException(OrderErrorCode.INVALID_QR_EXPIRE);
         }
         Order order = lockOrderOrThrow(orderId);
         if (order.getPaymentMethod() != PaymentMethod.QR || order.getStatus() != OrderStatus.PENDING) {
-            throw new AppException(HttpStatus.CONFLICT, "INVALID_QR_STATE", "Chỉ đóng hết hạn đơn QR đang ở trạng thái Chờ xác nhận.");
+            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
         }
         String cancelReason = (reason == null || reason.isBlank())
             ? "Hết hạn giữ hàng QR (30 phút)"
@@ -164,6 +164,6 @@ public class OrderPaymentFacade {
 
     private Order lockOrderOrThrow(Long orderId) {
         return orderRepository.findByIdForUpdate(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
     }
 }

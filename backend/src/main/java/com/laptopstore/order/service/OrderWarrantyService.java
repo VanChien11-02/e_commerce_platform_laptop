@@ -1,15 +1,15 @@
 package com.laptopstore.order.service;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.order.dto.WarrantyItemResponse;
 import com.laptopstore.order.entity.Order;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.repository.OrderActor;
 import com.laptopstore.order.repository.OrderReadRepository;
 import com.laptopstore.order.repository.OrderRepository;
 import java.time.LocalDate;
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,9 +33,9 @@ public class OrderWarrantyService {
     @Transactional(readOnly = true)
     public List<WarrantyItemResponse> listWarrantiesForOrder(Long orderId, OrderActor actor) {
         Order order = orderRepository.findById(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
         if (!actor.isAdmin() && !order.getUserId().equals(actor.id())) {
-            throw new AppException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền truy cập thông tin bảo hành của đơn này.");
+            throw new AppException(OrderErrorCode.ORDER_ACCESS_DENIED);
         }
         LocalDate todayVn = orderClock.now().atZone(OrderResponseAssembler.VN_ZONE).toLocalDate();
         return orderReadRepository.findWarrantiesByOrderId(orderId).stream()

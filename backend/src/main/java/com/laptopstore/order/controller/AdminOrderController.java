@@ -14,7 +14,6 @@ import com.laptopstore.order.service.OrderService;
 import com.laptopstore.order.service.OrderWarrantyService;
 import jakarta.validation.Valid;
 import java.util.List;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,38 +44,30 @@ public class AdminOrderController {
     public List<OrderResponse> listAdminOrders(
         @RequestParam(name = "status", required = false) OrderStatus status,
         @RequestParam(name = "paymentMethod", required = false) PaymentMethod paymentMethod,
-        @RequestParam(name = "keyword", required = false) String keyword,
-        Authentication authentication
+        @RequestParam(name = "keyword", required = false) String keyword
     ) {
-        actorResolver.requireAdmin(authentication);
+        actorResolver.requireAdmin();
         return orderService.listAdminOrders(status, paymentMethod, keyword);
     }
 
     @GetMapping("/orders/{orderId}")
-    public OrderResponse getAdminOrderDetail(
-        @PathVariable("orderId") Long orderId,
-        Authentication authentication
-    ) {
-        actorResolver.requireAdmin(authentication);
+    public OrderResponse getAdminOrderDetail(@PathVariable("orderId") Long orderId) {
+        actorResolver.requireAdmin();
         return orderService.getAdminOrderDetail(orderId);
     }
 
     @PostMapping("/orders/{orderId}/confirm")
-    public OrderResponse confirmCodOrder(
-        @PathVariable("orderId") Long orderId,
-        Authentication authentication
-    ) {
-        OrderActor admin = actorResolver.requireAdmin(authentication);
+    public OrderResponse confirmCodOrder(@PathVariable("orderId") Long orderId) {
+        OrderActor admin = actorResolver.requireAdmin();
         return orderService.confirmCodOrder(orderId, admin);
     }
 
     @PostMapping("/orders/{orderId}/cancel")
     public OrderResponse cancelOrderByAdmin(
         @PathVariable("orderId") Long orderId,
-        @RequestBody(required = false) @Valid CancelOrderRequest request,
-        Authentication authentication
+        @RequestBody(required = false) @Valid CancelOrderRequest request
     ) {
-        OrderActor admin = actorResolver.requireAdmin(authentication);
+        OrderActor admin = actorResolver.requireAdmin();
         String reason = request == null ? null : request.reason();
         return orderService.cancelOrder(orderId, admin, reason);
     }
@@ -84,50 +75,43 @@ public class AdminOrderController {
     @PostMapping("/orders/{orderId}/ship")
     public OrderResponse shipOrder(
         @PathVariable("orderId") Long orderId,
-        @RequestBody(required = false) @Valid ShipOrderRequest request,
-        Authentication authentication
+        @RequestBody(required = false) @Valid ShipOrderRequest request
     ) {
-        OrderActor admin = actorResolver.requireAdmin(authentication);
+        OrderActor admin = actorResolver.requireAdmin();
         String trackingCode = request == null ? null : request.trackingCode();
         return orderService.shipOrder(orderId, admin, trackingCode);
     }
 
     @PostMapping("/orders/{orderId}/deliver")
-    public OrderResponse deliverOrder(
-        @PathVariable("orderId") Long orderId,
-        Authentication authentication
-    ) {
-        OrderActor admin = actorResolver.requireAdmin(authentication);
+    public OrderResponse deliverOrder(@PathVariable("orderId") Long orderId) {
+        OrderActor admin = actorResolver.requireAdmin();
         return orderService.deliverOrder(orderId, admin);
     }
 
     @PostMapping("/orders/{orderId}/returning")
     public OrderResponse markOrderReturning(
         @PathVariable("orderId") Long orderId,
-        @RequestBody @Valid MarkReturningRequest request,
-        Authentication authentication
+        @RequestBody @Valid MarkReturningRequest request
     ) {
-        OrderActor admin = actorResolver.requireAdmin(authentication);
+        OrderActor admin = actorResolver.requireAdmin();
         return orderService.markOrderReturning(orderId, admin, request.reason());
     }
 
     @PostMapping("/orders/{orderId}/returned")
     public OrderResponse completeOrderReturn(
         @PathVariable("orderId") Long orderId,
-        @RequestBody @Valid CompleteReturnRequest request,
-        Authentication authentication
+        @RequestBody @Valid CompleteReturnRequest request
     ) {
-        OrderActor admin = actorResolver.requireAdmin(authentication);
+        OrderActor admin = actorResolver.requireAdmin();
         return orderService.completeOrderReturn(orderId, admin, request.lines());
     }
 
     @GetMapping("/warranties")
     public List<WarrantyItemResponse> listAdminWarranties(
         @RequestParam(name = "orderCode", required = false) String orderCode,
-        @RequestParam(name = "sku", required = false) String sku,
-        Authentication authentication
+        @RequestParam(name = "sku", required = false) String sku
     ) {
-        actorResolver.requireAdmin(authentication);
+        actorResolver.requireAdmin();
         return warrantyService.listAdminWarranties(orderCode, sku);
     }
 }

@@ -1,9 +1,8 @@
 package com.laptopstore;
 
-import com.laptopstore.common.HealthController;
-import com.laptopstore.config.SecurityConfig;
 import com.laptopstore.auth.api.SessionValidationApi;
 import com.laptopstore.common.HealthController;
+import com.laptopstore.config.SecurityConfig;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;

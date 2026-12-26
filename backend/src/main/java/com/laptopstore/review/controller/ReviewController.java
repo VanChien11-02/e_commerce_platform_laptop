@@ -9,7 +9,6 @@ import com.laptopstore.review.service.ReviewService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,11 +40,8 @@ public class ReviewController {
     }
 
     @GetMapping("/orders/{orderId}/reviews")
-    public List<ReviewResponse> listOrderReviews(
-        @PathVariable("orderId") Long orderId,
-        Authentication authentication
-    ) {
-        OrderActor actor = actorResolver.resolve(authentication);
+    public List<ReviewResponse> listOrderReviews(@PathVariable("orderId") Long orderId) {
+        OrderActor actor = actorResolver.resolve();
         return reviewService.listOrderReviews(orderId, actor);
     }
 
@@ -53,10 +49,9 @@ public class ReviewController {
     @ResponseStatus(HttpStatus.CREATED)
     public ReviewResponse createReview(
         @PathVariable("orderId") Long orderId,
-        @RequestBody @Valid CreateReviewRequest request,
-        Authentication authentication
+        @RequestBody @Valid CreateReviewRequest request
     ) {
-        OrderActor actor = actorResolver.resolve(authentication);
+        OrderActor actor = actorResolver.resolve();
         return reviewService.createReview(orderId, actor, request);
     }
 }

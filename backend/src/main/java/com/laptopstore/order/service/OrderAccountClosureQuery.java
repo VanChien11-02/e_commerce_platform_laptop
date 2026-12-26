@@ -1,5 +1,6 @@
 package com.laptopstore.order.service;
 
+import com.laptopstore.config.AccountClosureChecksAdapter;
 import com.laptopstore.order.entity.OrderStatus;
 import com.laptopstore.order.repository.OrderRepository;
 import java.util.Set;
@@ -7,11 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Truy vấn điều kiện ngừng tài khoản khách hàng cho TV1 ({@code AccountClosureChecksAdapter.OrderReader}).
+ * Truy vấn điều kiện ngừng tài khoản khách hàng cho TV1 ({@link AccountClosureChecksAdapter.OrderReader}).
  * Chặn đóng tài khoản nếu khách còn đơn ở các trạng thái đang xử lý: PENDING, CONFIRMED, SHIPPING, RETURNING.
  */
 @Service
-public class OrderAccountClosureQuery {
+public class OrderAccountClosureQuery implements AccountClosureChecksAdapter.OrderReader {
 
     public static final Set<OrderStatus> BLOCKING_STATUSES = Set.of(
         OrderStatus.PENDING,
@@ -26,6 +27,7 @@ public class OrderAccountClosureQuery {
         this.orderRepository = orderRepository;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public boolean hasPendingOrders(Long userId) {
         if (userId == null) {

@@ -1,12 +1,14 @@
 package com.laptopstore.order;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
+import com.laptopstore.config.AccountClosureChecksAdapter;
 import com.laptopstore.order.dto.WarrantyItemResponse;
 import com.laptopstore.order.entity.Order;
 import com.laptopstore.order.entity.OrderStatus;
 import com.laptopstore.order.entity.OrderStatusHistory;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.entity.PaymentStatus;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.repository.OrderActor;
 import com.laptopstore.order.repository.OrderReadRepository;
@@ -15,6 +17,7 @@ import com.laptopstore.order.repository.OrderStatusHistoryRepository;
 import com.laptopstore.order.service.OrderAccountClosureQuery;
 import com.laptopstore.order.service.OrderPaymentFacade;
 import com.laptopstore.order.service.OrderWarrantyService;
+import com.laptopstore.user.exception.UserErrorCode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -74,7 +77,7 @@ class OrderPaymentFacadeAndClosureTest {
         // Quá hạn payBy -> từ chối
         assertThatThrownBy(() -> paymentFacade.markReported(10L, PAY_BY))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("QR_PAYBY_EXPIRED"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_PAYBY_EXPIRED));
 
         // Trong hạn -> ghi nhận lần đầu
         Instant reportAt = CREATED.plusSeconds(300);
@@ -85,7 +88,7 @@ class OrderPaymentFacadeAndClosureTest {
         // Gọi lại lần 2 khi đã báo -> 409
         assertThatThrownBy(() -> paymentFacade.markReported(10L, reportAt.plusSeconds(10)))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("INVALID_QR_STATE"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.INVALID_QR_STATE));
     }
 
     @Test
@@ -124,15 +127,26 @@ class OrderPaymentFacadeAndClosureTest {
     }
 
     @Test
-    void accountClosureQueryChecksFourBlockingStatusesAndRejectsNull() {
+    void accountClosureQueryImplementsOrderReaderAndWorksWithAdapter() {
+        assertThat(closureQuery).isInstanceOf(AccountClosureChecksAdapter.OrderReader.class);
         assertThatThrownBy(() -> closureQuery.hasPendingOrders(null))
             .isInstanceOf(IllegalArgumentException.class);
 
         when(orderRepository.existsByUserIdAndStatusIn(10L, Set.of(
             OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.SHIPPING, OrderStatus.RETURNING
-        ))).thenReturn(true);
+        ))).thenReturn(true, false);
 
-        assertThat(closureQuery.hasPendingOrders(10L)).isTrue();
+        var adapterWithRefundReader = new AccountClosureChecksAdapter(Optional.of(closureQuery), Optional.of(id -> false));
+        assertThatThrownBy(() -> adapterWithRefundReader.requireClear(10L))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(UserErrorCode.USER_HAS_PENDING_ORDERS));
+
+        adapterWithRefundReader.requireClear(10L);
+
+        var adapterMissingRefundReader = new AccountClosureChecksAdapter(Optional.of(closureQuery), Optional.empty());
+        assertThatThrownBy(() -> adapterMissingRefundReader.requireClear(10L))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(UserErrorCode.ACCOUNT_CHECK_UNAVAILABLE));
     }
 
     @Test
@@ -142,12 +156,12 @@ class OrderPaymentFacadeAndClosureTest {
         order.setUserId(10L);
         when(orderRepository.findById(50L)).thenReturn(Optional.of(order));
 
-        OrderActor owner = new OrderActor(10L, "a@test.vn", "Khách A", "CUSTOMER", true);
-        OrderActor stranger = new OrderActor(11L, "b@test.vn", "Khách B", "CUSTOMER", true);
+        OrderActor owner = new OrderActor(10L, "a@test.vn", "Khách A", "CUSTOMER");
+        OrderActor stranger = new OrderActor(11L, "b@test.vn", "Khách B", "CUSTOMER");
 
         assertThatThrownBy(() -> warrantyService.listWarrantiesForOrder(50L, stranger))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("FORBIDDEN"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.ORDER_ACCESS_DENIED));
 
         OrderReadRepository.WarrantyRow row = new OrderReadRepository.WarrantyRow(
             501L, 50L, "DH50", 10L, 100L, "A32", "Mẫu A15", "i5 / 32 / 512", 1, 12,

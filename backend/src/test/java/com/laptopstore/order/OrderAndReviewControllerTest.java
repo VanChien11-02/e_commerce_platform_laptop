@@ -1,7 +1,8 @@
 package com.laptopstore.order;
 
-import com.laptopstore.common.AppException;
-import com.laptopstore.common.GlobalExceptionHandler;
+import com.laptopstore.auth.api.SessionValidationApi;
+import com.laptopstore.common.exception.AppException;
+import com.laptopstore.common.exception.GlobalExceptionHandler;
 import com.laptopstore.config.SecurityConfig;
 import com.laptopstore.order.controller.AdminOrderController;
 import com.laptopstore.order.controller.CustomerOrderController;
@@ -13,6 +14,7 @@ import com.laptopstore.order.dto.WarrantyItemResponse;
 import com.laptopstore.order.entity.OrderStatus;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.entity.PaymentStatus;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.repository.OrderActor;
 import com.laptopstore.order.repository.OrderActorResolver;
 import com.laptopstore.order.service.OrderService;
@@ -21,6 +23,7 @@ import com.laptopstore.review.controller.AdminReviewController;
 import com.laptopstore.review.controller.ReviewController;
 import com.laptopstore.review.dto.ProductReviewSummaryResponse;
 import com.laptopstore.review.dto.ReviewResponse;
+import com.laptopstore.review.exception.ReviewErrorCode;
 import com.laptopstore.review.service.ReviewService;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,9 +34,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -60,11 +62,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OrderAndReviewControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-12-26T04:00:00Z");
-    private static final OrderActor CUSTOMER = new OrderActor(10L, "buyer@laptopstore.vn", "Khách A", "CUSTOMER", true);
-    private static final OrderActor ADMIN = new OrderActor(99L, "admin@laptopstore.vn", "Admin", "ADMIN", true);
+    private static final OrderActor CUSTOMER = new OrderActor(10L, "buyer@laptopstore.vn", "Khách A", "CUSTOMER");
+    private static final OrderActor ADMIN = new OrderActor(99L, "admin@laptopstore.vn", "Admin", "ADMIN");
 
     @Autowired
     private MockMvc mvc;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private SessionValidationApi sessionValidationApi;
 
     @MockitoBean
     private OrderService orderService;
@@ -79,34 +87,101 @@ class OrderAndReviewControllerTest {
     private OrderActorResolver actorResolver;
 
     @Test
-    void anonymousRequestsReturnUnauthorized() throws Exception {
-        mvc.perform(get("/api/v1/orders")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/warranties")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/admin/orders")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/admin/reviews")).andExpect(status().isUnauthorized());
+    void anonymousRequestsReturnUnauthorizedForPrivateRoutes() throws Exception {
+        mvc.perform(get("/api/v1/orders")).andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/warranties")).andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/orders/1/reviews")).andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(post("/api/v1/orders/1/reviews")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"orderItemId\":100,\"rating\":5,\"body\":\"Tốt\"}"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/admin/orders")).andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/admin/reviews")).andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         verifyNoInteractions(orderService, warrantyService, reviewService, actorResolver);
     }
 
     @Test
-    void customerIsForbiddenFromAdminEndpoints() throws Exception {
+    void anonymousVisitorCanReadPublicProductReviewsAndSummary() throws Exception {
+        ReviewResponse review = new ReviewResponse(
+            50L, 100L, 1L, 10L, 10L, "Khách A", "A32", "i5 / 32 / 512", 5, "Rất tốt", true, NOW
+        );
+        when(reviewService.listProductReviews(10L)).thenReturn(List.of(review));
+        when(reviewService.getProductReviewSummary(10L)).thenReturn(
+            new ProductReviewSummaryResponse(10L, 1L, 5.0, Map.of(5, 1L, 4, 0L, 3, 0L, 2, 0L, 1, 0L))
+        );
+
+        mvc.perform(get("/api/v1/products/10/reviews"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].sku").value("A32"))
+            .andExpect(jsonPath("$[0].rating").value(5));
+
+        mvc.perform(get("/api/v1/products/10/reviews/summary"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.reviewCount").value(1))
+            .andExpect(jsonPath("$.averageRating").value(5.0));
+
+        verifyNoInteractions(actorResolver);
+    }
+
+    @Test
+    void customerIsForbiddenFromAdminEndpointsAndWriteRequiresCsrf() throws Exception {
         mvc.perform(get("/api/v1/admin/orders").with(user("buyer@laptopstore.vn").roles("CUSTOMER")))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         mvc.perform(post("/api/v1/admin/orders/1/confirm").with(csrf()).with(user("buyer@laptopstore.vn").roles("CUSTOMER")))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        mvc.perform(post("/api/v1/admin/orders/1/cancel").with(csrf()).with(user("buyer@laptopstore.vn").roles("CUSTOMER")))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         mvc.perform(get("/api/v1/admin/warranties").with(user("buyer@laptopstore.vn").roles("CUSTOMER")))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         mvc.perform(patch("/api/v1/admin/reviews/1/visibility")
                 .with(csrf())
                 .with(user("buyer@laptopstore.vn").roles("CUSTOMER"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"visible\":false}"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        mvc.perform(post("/api/v1/orders/1/reviews")
+                .with(user("buyer@laptopstore.vn").roles("CUSTOMER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"orderItemId\":100,\"rating\":5,\"body\":\"Thiếu CSRF\"}"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mvc.perform(post("/api/v1/orders/1/reviews")
+                .with(csrf())
+                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"orderItemId\":100,\"rating\":5,\"body\":\"Admin không được viết review\"}"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        mvc.perform(post("/api/v1/admin/orders/1/cancel")
+                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Thiếu CSRF\"}"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mvc.perform(patch("/api/v1/admin/reviews/1/visibility")
+                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"visible\":false}"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         verifyNoInteractions(orderService, warrantyService, reviewService);
     }
 
     @Test
     void customerCanListViewCancelOrdersAndReadWarranties() throws Exception {
-        when(actorResolver.resolve(any(Authentication.class))).thenReturn(CUSTOMER);
+        when(actorResolver.resolve()).thenReturn(CUSTOMER);
         OrderResponse sample = sampleOrder(1L, OrderStatus.PENDING);
         when(orderService.listMyOrders(CUSTOMER, null)).thenReturn(List.of(sample));
         when(orderService.getOrderDetail(1L, CUSTOMER)).thenReturn(sample);
@@ -142,16 +217,14 @@ class OrderAndReviewControllerTest {
     }
 
     @Test
-    void customerCreatesReviewAndReadsProductReviews() throws Exception {
-        when(actorResolver.resolve(any(Authentication.class))).thenReturn(CUSTOMER);
+    void customerReviewWriteEnforcesValidationAndOwnership() throws Exception {
+        when(actorResolver.resolve()).thenReturn(CUSTOMER);
         ReviewResponse review = new ReviewResponse(
             50L, 100L, 1L, 10L, 10L, "Khách A", "A32", "i5 / 32 / 512", 5, "Rất tốt", true, NOW
         );
         when(reviewService.createReview(eq(1L), eq(CUSTOMER), any())).thenReturn(review);
-        when(reviewService.listProductReviews(10L)).thenReturn(List.of(review));
-        when(reviewService.getProductReviewSummary(10L)).thenReturn(
-            new ProductReviewSummaryResponse(10L, 1L, 5.0, Map.of(5, 1L, 4, 0L, 3, 0L, 2, 0L, 1, 0L))
-        );
+        when(reviewService.createReview(eq(2L), eq(CUSTOMER), any()))
+            .thenThrow(new AppException(ReviewErrorCode.REVIEW_ACCESS_DENIED));
 
         mvc.perform(post("/api/v1/orders/1/reviews")
                 .with(csrf())
@@ -161,6 +234,14 @@ class OrderAndReviewControllerTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.id").value(50))
             .andExpect(jsonPath("$.rating").value(5));
+
+        mvc.perform(post("/api/v1/orders/2/reviews")
+                .with(csrf())
+                .with(user("buyer@laptopstore.vn").roles("CUSTOMER"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"orderItemId\":100,\"rating\":5,\"body\":\"Đánh giá đơn người khác\"}"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("REVIEW_ACCESS_DENIED"));
 
         // Validation error khi rating vượt 5 hoặc body trống
         mvc.perform(post("/api/v1/orders/1/reviews")
@@ -172,21 +253,13 @@ class OrderAndReviewControllerTest {
             .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.fieldErrors.rating").exists())
             .andExpect(jsonPath("$.fieldErrors.body").exists());
-
-        mvc.perform(get("/api/v1/products/10/reviews").with(user("buyer@laptopstore.vn").roles("CUSTOMER")))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].sku").value("A32"));
-
-        mvc.perform(get("/api/v1/products/10/reviews/summary").with(user("buyer@laptopstore.vn").roles("CUSTOMER")))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.reviewCount").value(1))
-            .andExpect(jsonPath("$.averageRating").value(5.0));
     }
 
     @Test
-    void adminExecutesLifecycleTransitionsAndAcceptsReasonAliasOnReturnedLines() throws Exception {
-        when(actorResolver.requireAdmin(any(Authentication.class))).thenReturn(ADMIN);
+    void adminExecutesLifecycleTransitionsAndCancelWithCsrf() throws Exception {
+        when(actorResolver.requireAdmin()).thenReturn(ADMIN);
         when(orderService.confirmCodOrder(1L, ADMIN)).thenReturn(sampleOrder(1L, OrderStatus.CONFIRMED));
+        when(orderService.cancelOrder(1L, ADMIN, "Hết hàng")).thenReturn(sampleOrder(1L, OrderStatus.CANCELLED));
         when(orderService.shipOrder(1L, ADMIN, "VN-100")).thenReturn(sampleOrder(1L, OrderStatus.SHIPPING));
         when(orderService.deliverOrder(1L, ADMIN)).thenReturn(sampleOrder(1L, OrderStatus.DELIVERED));
         when(orderService.markOrderReturning(1L, ADMIN, "Khách từ chối nhận")).thenReturn(sampleOrder(1L, OrderStatus.RETURNING));
@@ -200,6 +273,14 @@ class OrderAndReviewControllerTest {
                 .with(user("admin@laptopstore.vn").roles("ADMIN")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("CONFIRMED"));
+
+        mvc.perform(post("/api/v1/admin/orders/1/cancel")
+                .with(csrf())
+                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Hết hàng\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("CANCELLED"));
 
         mvc.perform(post("/api/v1/admin/orders/1/ship")
                 .with(csrf())
@@ -245,9 +326,9 @@ class OrderAndReviewControllerTest {
 
     @Test
     void mapsAppExceptionToStandardApiErrorJson() throws Exception {
-        when(actorResolver.requireAdmin(any(Authentication.class))).thenReturn(ADMIN);
+        when(actorResolver.requireAdmin()).thenReturn(ADMIN);
         when(orderService.confirmCodOrder(2L, ADMIN))
-            .thenThrow(new AppException(HttpStatus.CONFLICT, "STOCK_UNAVAILABLE", "Không đủ tồn khả dụng cho SKU: A32."));
+            .thenThrow(OrderErrorCode.STOCK_UNAVAILABLE.forField("A32", "Cần 1, còn bán 0."));
 
         mvc.perform(post("/api/v1/admin/orders/2/confirm")
                 .with(csrf())
@@ -255,7 +336,8 @@ class OrderAndReviewControllerTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.status").value(409))
             .andExpect(jsonPath("$.code").value("STOCK_UNAVAILABLE"))
-            .andExpect(jsonPath("$.message").value("Không đủ tồn khả dụng cho SKU: A32."));
+            .andExpect(jsonPath("$.message").value(OrderErrorCode.STOCK_UNAVAILABLE.message()))
+            .andExpect(jsonPath("$.fieldErrors.A32").value("Cần 1, còn bán 0."));
     }
 
     private static OrderResponse sampleOrder(Long id, OrderStatus status) {

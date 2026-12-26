@@ -1,9 +1,10 @@
 package com.laptopstore.review.service;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.order.entity.Order;
 import com.laptopstore.order.entity.OrderItem;
 import com.laptopstore.order.entity.OrderStatus;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.repository.OrderActor;
 import com.laptopstore.order.repository.OrderItemRepository;
@@ -12,6 +13,7 @@ import com.laptopstore.review.dto.CreateReviewRequest;
 import com.laptopstore.review.dto.ProductReviewSummaryResponse;
 import com.laptopstore.review.dto.ReviewResponse;
 import com.laptopstore.review.entity.Review;
+import com.laptopstore.review.exception.ReviewErrorCode;
 import com.laptopstore.review.repository.ReviewReadRepository;
 import com.laptopstore.review.repository.ReviewRepository;
 import java.math.BigDecimal;
@@ -19,7 +21,8 @@ import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,9 +78,9 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public List<ReviewResponse> listOrderReviews(Long orderId, OrderActor actor) {
         Order order = orderRepository.findById(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
         if (!actor.isAdmin() && !order.getUserId().equals(actor.id())) {
-            throw new AppException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền xem đánh giá của đơn hàng này.");
+            throw new AppException(ReviewErrorCode.REVIEW_ACCESS_DENIED);
         }
         return reviewReadRepository.findByOrderId(orderId).stream()
             .map(ReviewService::toResponse)
@@ -87,43 +90,49 @@ public class ReviewService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReviewResponse createReview(Long orderId, OrderActor actor, CreateReviewRequest req) {
         if (req == null || req.orderItemId() == null || req.rating() == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_REVIEW", "Thiếu thông tin đánh giá.");
+            throw new AppException(ReviewErrorCode.INVALID_REVIEW);
         }
         if (req.rating() < 1 || req.rating() > 5) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_RATING", "Điểm đánh giá từ 1 đến 5 sao.");
+            throw ReviewErrorCode.INVALID_RATING.forField("rating");
         }
         String body = req.body() == null ? "" : req.body().trim();
         if (body.isEmpty()) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "REVIEW_BODY_REQUIRED", "Vui lòng nhập nội dung nhận xét.");
+            throw ReviewErrorCode.REVIEW_BODY_REQUIRED.forField("body");
         }
 
         Order order = orderRepository.findByIdForUpdate(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
         if (!order.getUserId().equals(actor.id())) {
-            throw new AppException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Chỉ chủ đơn hàng mới được gửi đánh giá cho đơn này.");
+            throw new AppException(ReviewErrorCode.REVIEW_ACCESS_DENIED);
         }
         if (order.getStatus() != OrderStatus.DELIVERED) {
-            throw new AppException(
-                HttpStatus.BAD_REQUEST,
-                "ORDER_NOT_DELIVERED",
-                "Chỉ đơn hàng đã giao thành công mới được phép gửi đánh giá."
-            );
+            throw new AppException(ReviewErrorCode.ORDER_NOT_DELIVERED);
         }
 
         OrderItem item = orderItemRepository.findByIdAndOrderId(req.orderItemId(), orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_ITEM_NOT_FOUND", "Không tìm thấy dòng sản phẩm trong đơn hàng."));
+            .orElseThrow(() -> new AppException(ReviewErrorCode.ORDER_ITEM_NOT_FOUND));
 
         if (reviewRepository.existsByOrderItemId(item.getId())) {
-            throw new AppException(HttpStatus.CONFLICT, "ALREADY_REVIEWED", "Mỗi dòng đơn hàng chỉ được đánh giá một lần.");
+            throw new AppException(ReviewErrorCode.ALREADY_REVIEWED);
         }
 
-        Review saved = reviewRepository.saveAndFlush(new Review(
-            item.getId(),
-            req.rating().shortValue(),
-            body,
-            true,
-            orderClock.now()
-        ));
+        Review saved;
+        try {
+            saved = reviewRepository.saveAndFlush(new Review(
+                item.getId(),
+                req.rating().shortValue(),
+                body,
+                true,
+                orderClock.now()
+            ));
+        } catch (DataIntegrityViolationException failure) {
+            if (failure.getCause() instanceof ConstraintViolationException violation
+                    && "23505".equals(violation.getSQLState())
+                    && "reviews_order_item_id_key".equals(violation.getConstraintName())) {
+                throw new AppException(ReviewErrorCode.ALREADY_REVIEWED, failure);
+            }
+            throw failure;
+        }
 
         return reviewReadRepository.findByIdDetailed(saved.getId())
             .map(ReviewService::toResponse)
@@ -153,12 +162,12 @@ public class ReviewService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReviewResponse updateReviewVisibility(Long reviewId, boolean visible) {
         Review review = reviewRepository.findById(reviewId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "REVIEW_NOT_FOUND", "Không tìm thấy đánh giá."));
+            .orElseThrow(() -> new AppException(ReviewErrorCode.REVIEW_NOT_FOUND));
         review.setVisible(visible);
         reviewRepository.saveAndFlush(review);
         return reviewReadRepository.findByIdDetailed(reviewId)
             .map(ReviewService::toResponse)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "REVIEW_NOT_FOUND", "Không tìm thấy đánh giá."));
+            .orElseThrow(() -> new AppException(ReviewErrorCode.REVIEW_NOT_FOUND));
     }
 
     private static ReviewResponse toResponse(ReviewReadRepository.ReviewDetailRow row) {

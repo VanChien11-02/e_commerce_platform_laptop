@@ -1,6 +1,6 @@
 package com.laptopstore.order;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.order.dto.CompleteReturnLineRequest;
 import com.laptopstore.order.dto.OrderResponse;
 import com.laptopstore.order.entity.Order;
@@ -9,6 +9,7 @@ import com.laptopstore.order.entity.OrderStatus;
 import com.laptopstore.order.entity.OrderStatusHistory;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.entity.PaymentStatus;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.port.OrderInventoryPort;
 import com.laptopstore.order.port.OrderRefundPort;
@@ -55,9 +56,9 @@ class OrderServiceTest {
     private static final Instant PAY_BY = Instant.parse("2026-12-26T03:15:00Z");
     private static final Instant HOLD_UNTIL = Instant.parse("2026-12-26T03:30:00Z");
 
-    private static final OrderActor CUSTOMER = new OrderActor(10L, "buyer@test.vn", "Khách A", "CUSTOMER", true);
-    private static final OrderActor OTHER_CUSTOMER = new OrderActor(11L, "other@test.vn", "Khách B", "CUSTOMER", true);
-    private static final OrderActor ADMIN = new OrderActor(99L, "admin@test.vn", "Admin", "ADMIN", true);
+    private static final OrderActor CUSTOMER = new OrderActor(10L, "buyer@test.vn", "Khách A", "CUSTOMER");
+    private static final OrderActor OTHER_CUSTOMER = new OrderActor(11L, "other@test.vn", "Khách B", "CUSTOMER");
+    private static final OrderActor ADMIN = new OrderActor(99L, "admin@test.vn", "Admin", "ADMIN");
 
     @Mock
     private OrderRepository orderRepository;
@@ -124,8 +125,8 @@ class OrderServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException app = (AppException) ex;
-                assertThat(app.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
-                assertThat(app.getCode()).isEqualTo("FORBIDDEN");
+                assertThat(app.errorCode().status()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(app.errorCode()).isEqualTo(OrderErrorCode.ORDER_ACCESS_DENIED);
             });
     }
 
@@ -153,7 +154,11 @@ class OrderServiceTest {
 
         assertThatThrownBy(() -> orderService.confirmCodOrder(2L, ADMIN))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+            .satisfies(ex -> {
+                AppException app = (AppException) ex;
+                assertThat(app.errorCode()).isEqualTo(OrderErrorCode.COD_CONFIRM_ONLY);
+                assertThat(app.errorCode().status()).isEqualTo(HttpStatus.BAD_REQUEST);
+            });
         verifyNoInteractions(inventoryPort);
     }
 
@@ -163,12 +168,12 @@ class OrderServiceTest {
         OrderItem item = orderItem(1001L, 1L, 100L, "A32", 1, 17_900_000L);
         when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
         when(orderItemRepository.findByOrderIdOrderByIdAsc(1L)).thenReturn(List.of(item));
-        doThrow(new AppException(HttpStatus.CONFLICT, "STOCK_UNAVAILABLE", "Thiếu A32"))
+        doThrow(OrderErrorCode.STOCK_UNAVAILABLE.forField("A32", "Cần 1, còn bán 0."))
             .when(inventoryPort).requireStock(anyMap());
 
         assertThatThrownBy(() -> orderService.confirmCodOrder(1L, ADMIN))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("STOCK_UNAVAILABLE"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.STOCK_UNAVAILABLE));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
         verify(orderRepository, never()).saveAndFlush(any());
@@ -196,14 +201,14 @@ class OrderServiceTest {
         when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(pending));
         assertThatThrownBy(() -> orderService.cancelOrder(1L, OTHER_CUSTOMER, "Hủy hộ"))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.ORDER_ACCESS_DENIED));
 
         Order confirmed = codOrder(2L, OrderStatus.CONFIRMED);
         when(orderRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(confirmed));
         when(orderItemRepository.findByOrderIdOrderByIdAsc(2L)).thenReturn(List.of());
         assertThatThrownBy(() -> orderService.cancelOrder(2L, CUSTOMER, "Đổi ý"))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.ORDER_CANCEL_FORBIDDEN));
     }
 
     @Test
@@ -214,14 +219,14 @@ class OrderServiceTest {
         when(orderItemRepository.findByOrderIdOrderByIdAsc(10L)).thenReturn(List.of());
         assertThatThrownBy(() -> orderService.cancelOrder(10L, CUSTOMER, "Hủy"))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("QR_REPORTED"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_REPORTED));
 
         Order reviewRequired = qrOrder(11L, OrderStatus.PENDING, PaymentStatus.REVIEW_REQUIRED);
         when(orderRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(reviewRequired));
         when(orderItemRepository.findByOrderIdOrderByIdAsc(11L)).thenReturn(List.of());
         assertThatThrownBy(() -> orderService.cancelOrder(11L, CUSTOMER, "Hủy"))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("QR_UNDER_REVIEW"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_UNDER_REVIEW));
 
         Order afterPayBy = qrOrder(12L, OrderStatus.PENDING, PaymentStatus.UNPAID);
         when(orderRepository.findByIdForUpdate(12L)).thenReturn(Optional.of(afterPayBy));
@@ -229,7 +234,7 @@ class OrderServiceTest {
         when(orderClock.now()).thenReturn(PAY_BY);
         assertThatThrownBy(() -> orderService.cancelOrder(12L, CUSTOMER, "Hủy"))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("QR_PAYBY_EXPIRED"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_PAYBY_EXPIRED));
     }
 
     @Test
@@ -242,7 +247,7 @@ class OrderServiceTest {
 
         assertThatThrownBy(() -> orderService.cancelOrder(20L, ADMIN, " "))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("REASON_REQUIRED"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.REASON_REQUIRED));
 
         when(refundPort.markOrderTransactionsPendingRefund(eq(20L), any())).thenReturn(1);
         OrderResponse res = orderService.cancelOrder(20L, ADMIN, "Khách yêu cầu hủy trước giao");
@@ -263,8 +268,8 @@ class OrderServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException app = (AppException) ex;
-                assertThat(app.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(app.getCode()).isEqualTo("ORDER_ALREADY_CANCELLED");
+                assertThat(app.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(app.errorCode()).isEqualTo(OrderErrorCode.ORDER_ALREADY_CANCELLED);
             });
     }
 
@@ -277,7 +282,7 @@ class OrderServiceTest {
 
         assertThatThrownBy(() -> orderService.shipOrder(30L, ADMIN, "VN-123"))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("QR_UNPAID"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_UNPAID));
         verify(inventoryPort, never()).exportForOrder(anyLong(), anyMap(), anyLong(), any());
 
         Order codConfirmed = codOrder(31L, OrderStatus.CONFIRMED);
@@ -318,7 +323,7 @@ class OrderServiceTest {
     void markReturningRequiresReasonAndPreservesUnpaidCod() {
         assertThatThrownBy(() -> orderService.markOrderReturning(50L, ADMIN, " "))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("REASON_REQUIRED"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.REASON_REQUIRED));
 
         Order shipping = codOrder(50L, OrderStatus.SHIPPING);
         when(orderRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(shipping));
@@ -341,21 +346,21 @@ class OrderServiceTest {
         assertThatThrownBy(() -> orderService.completeOrderReturn(60L, ADMIN, List.of(
             new CompleteReturnLineRequest(100L, 1, 0, null)
         ))).isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("RETURN_ITEMS_MISMATCH"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.RETURN_ITEMS_MISMATCH));
 
         // Chưa nhận đủ số lượng (A32: 0+0 != 1) -> giữ RETURNING
         assertThatThrownBy(() -> orderService.completeOrderReturn(60L, ADMIN, List.of(
             new CompleteReturnLineRequest(100L, 1, 0, null),
             new CompleteReturnLineRequest(101L, 0, 0, null)
         ))).isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("RETURN_QTY_MISMATCH"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.RETURN_QTY_MISMATCH));
 
         // Có máy lỗi nhưng thiếu lý do
         assertThatThrownBy(() -> orderService.completeOrderReturn(60L, ADMIN, List.of(
             new CompleteReturnLineRequest(100L, 1, 0, null),
             new CompleteReturnLineRequest(101L, 0, 1, "  ")
         ))).isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("REASON_REQUIRED"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.REASON_REQUIRED));
 
         // Đủ máy: 1 A16 đạt, 1 A32 lỗi có biên bản
         when(refundPort.markOrderTransactionsPendingRefund(eq(60L), any())).thenReturn(1);
