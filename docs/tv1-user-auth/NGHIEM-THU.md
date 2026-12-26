@@ -8,6 +8,16 @@
 
 Trên máy phát triển, 43/43 ca Java đạt trong lượt chạy tập trung với PostgreSQL `laptop_store_test`. Gồm 12 ca [PasswordResetIT](../../backend/src/test/java/com/laptopstore/auth/PasswordResetIT.java), 5 ca cấu hình và giới hạn, 4 ca hợp đồng TV1 và 22 ca đăng ký. Các ca mới kiểm tra 14 thao tác OpenAPI, hai lượt xác minh và đặt lại đồng thời, hoàn tác khi thu hồi thất bại, mã hết hạn, lỗi gửi đến muộn và khôi phục tài khoản. Bộ gửi thử chỉ nhận thư trong bộ nhớ. Hai tệp Vitest cho khôi phục và phiên đạt 18/18 ca.
 
+Lượt kiểm tra độc lập dùng backend đang chạy và máy chủ SMTP thử cô lập.
+
+| Thử nghiệm | Kết quả |
+|---|---|
+| Nâng cấp V4 → V5 | Giữ nguyên khách hàng và phiên đăng nhập hiện có. |
+| Cài mới trên PostgreSQL | Smoke SQL đạt. Có 21 bảng và 59 index, bỏ qua lịch sử Flyway. |
+| OpenAPI | Xác nhận 14 thao tác TV1. |
+| JavaMail qua STARTTLS, xác thực SMTP | Đặt lại mật khẩu cho cả CUSTOMER và ADMIN. Khi SMTP từ chối gửi, mã tương ứng mất hiệu lực. |
+| Hai yêu cầu đồng thời | Hai lượt xác minh cùng OTP nhận 204 và 400. Hai lượt đặt mật khẩu bằng cùng quyền cũng nhận 204 và 400. |
+
 Chưa gửi qua Gmail thật. Bộ Postman giữ 11 yêu cầu cũ. Ba API mới được kiểm tra riêng theo [hướng dẫn khôi phục mật khẩu](README.md#4-khôi-phục-mật-khẩu-qua-gmail). Các số liệu V4 và 11 API ở mục 1–2 dưới đây ghi nhận trước Task 10.
 
 ## 1. Khởi động và dữ liệu
