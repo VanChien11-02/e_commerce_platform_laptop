@@ -1,9 +1,11 @@
 package com.laptopstore.payment;
 
+import com.laptopstore.common.AppException;
 import com.laptopstore.payment.port.LockedQrOrder;
 import com.laptopstore.payment.port.OrderPaymentDetailView;
 import com.laptopstore.payment.port.QrOrderQueueItem;
 import com.laptopstore.payment.repository.JdbcOrderPaymentAdapter;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -16,10 +18,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.Fallback;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SqlParameterValue;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -150,9 +156,15 @@ class JdbcOrderPaymentAdapterTest {
     }
 
     @Test
+    void adapterUsesSpringFallbackAnnotation() {
+        assertThat(JdbcOrderPaymentAdapter.class).hasAnnotation(Fallback.class);
+    }
+
+    @Test
     void confirmQrOrderPaidUpdatesOrderAndInsertsConfirmedStatusHistory() {
         Instant paidAt = Instant.parse("2026-12-26T02:10:00Z");
         OffsetDateTime paidAtUtc = paidAt.atOffset(ZoneOffset.UTC);
+        when(jdbcTemplate.update(contains("UPDATE orders"), eq(paidAtUtc), eq(10L))).thenReturn(1);
 
         adapter.confirmQrOrderPaid(10L, paidAt, 1L, "Đã đối soát đủ tiền");
 
@@ -172,27 +184,55 @@ class JdbcOrderPaymentAdapterTest {
             .containsIgnoringCase("UPDATE orders")
             .containsIgnoringCase("status = 'CONFIRMED'")
             .containsIgnoringCase("payment_status = 'PAID'")
-            .containsIgnoringCase("paid_at = ?");
+            .containsIgnoringCase("paid_at = ?")
+            .containsIgnoringCase("WHERE id = ?")
+            .containsIgnoringCase("payment_method = 'QR'")
+            .containsIgnoringCase("status = 'PENDING'");
         assertThat(insertSql.getValue())
             .containsIgnoringCase("INSERT INTO order_status_history")
             .containsIgnoringCase("'CONFIRMED'");
     }
 
     @Test
+    void confirmQrOrderPaidThrowsConflictAndSkipsHistoryWhenOrderNotUpdated() {
+        Instant paidAt = Instant.parse("2026-12-26T02:10:00Z");
+        OffsetDateTime paidAtUtc = paidAt.atOffset(ZoneOffset.UTC);
+        when(jdbcTemplate.update(contains("UPDATE orders"), eq(paidAtUtc), eq(10L))).thenReturn(0);
+
+        assertThatThrownBy(() -> adapter.confirmQrOrderPaid(10L, paidAt, 1L, "Đã đối soát đủ tiền"))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> {
+                AppException appEx = (AppException) ex;
+                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(appEx.getCode()).isEqualTo("ORDER_STATE_CONFLICT");
+            });
+
+        verify(jdbcTemplate, never()).update(
+            contains("INSERT INTO order_status_history"),
+            any(),
+            any(),
+            any(),
+            any()
+        );
+    }
+
+    @Test
     void expireQrOrderCancelsOrderWithExpiredStatusAndNullableActorHistory() {
         Instant expiredAt = Instant.parse("2026-12-26T02:35:00Z");
         OffsetDateTime expiredAtUtc = expiredAt.atOffset(ZoneOffset.UTC);
+        when(jdbcTemplate.update(contains("UPDATE orders"), eq("Quá hạn giữ chỗ QR"), eq(10L))).thenReturn(1);
 
         adapter.expireQrOrder(10L, expiredAt, null, "Quá hạn giữ chỗ QR");
 
         ArgumentCaptor<String> updateSql = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> insertSql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<SqlParameterValue> actorParam = ArgumentCaptor.forClass(SqlParameterValue.class);
         InOrder order = inOrder(jdbcTemplate);
         order.verify(jdbcTemplate).update(updateSql.capture(), eq("Quá hạn giữ chỗ QR"), eq(10L));
         order.verify(jdbcTemplate).update(
             insertSql.capture(),
             eq(10L),
-            eq((Long) null),
+            actorParam.capture(),
             eq("Quá hạn giữ chỗ QR"),
             eq(expiredAtUtc)
         );
@@ -201,10 +241,37 @@ class JdbcOrderPaymentAdapterTest {
             .containsIgnoringCase("UPDATE orders")
             .containsIgnoringCase("status = 'CANCELLED'")
             .containsIgnoringCase("payment_status = 'EXPIRED'")
-            .containsIgnoringCase("cancel_reason = ?");
+            .containsIgnoringCase("cancel_reason = ?")
+            .containsIgnoringCase("WHERE id = ?")
+            .containsIgnoringCase("payment_method = 'QR'")
+            .containsIgnoringCase("status = 'PENDING'");
         assertThat(insertSql.getValue())
             .containsIgnoringCase("INSERT INTO order_status_history")
             .containsIgnoringCase("'CANCELLED'");
+        assertThat(actorParam.getValue().getSqlType()).isEqualTo(Types.BIGINT);
+        assertThat(actorParam.getValue().getValue()).isNull();
+    }
+
+    @Test
+    void expireQrOrderThrowsConflictAndSkipsHistoryWhenOrderNotUpdated() {
+        Instant expiredAt = Instant.parse("2026-12-26T02:35:00Z");
+        when(jdbcTemplate.update(contains("UPDATE orders"), eq("Quá hạn giữ chỗ QR"), eq(10L))).thenReturn(0);
+
+        assertThatThrownBy(() -> adapter.expireQrOrder(10L, expiredAt, null, "Quá hạn giữ chỗ QR"))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> {
+                AppException appEx = (AppException) ex;
+                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(appEx.getCode()).isEqualTo("ORDER_STATE_CONFLICT");
+            });
+
+        verify(jdbcTemplate, never()).update(
+            contains("INSERT INTO order_status_history"),
+            any(),
+            any(),
+            any(),
+            any()
+        );
     }
 
     @Test
@@ -221,6 +288,8 @@ class JdbcOrderPaymentAdapterTest {
             .containsIgnoringCase("reported_at = ?")
             .containsIgnoringCase("payment_status = 'PENDING_VERIFICATION'")
             .containsIgnoringCase("WHERE id = ?")
+            .containsIgnoringCase("payment_method = 'QR'")
+            .containsIgnoringCase("status = 'PENDING'")
             .containsIgnoringCase("payment_status = 'UNPAID'")
             .containsIgnoringCase("reported_at IS NULL");
     }

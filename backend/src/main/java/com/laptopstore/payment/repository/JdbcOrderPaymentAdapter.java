@@ -1,11 +1,13 @@
 package com.laptopstore.payment.repository;
 
+import com.laptopstore.common.AppException;
 import com.laptopstore.payment.port.LockedQrOrder;
 import com.laptopstore.payment.port.OrderPaymentDetailView;
 import com.laptopstore.payment.port.OrderPaymentPort;
 import com.laptopstore.payment.port.QrOrderQueueItem;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -15,13 +17,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Fallback;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.stereotype.Repository;
 
 @Repository
-@ConditionalOnMissingBean(OrderPaymentPort.class)
+@Fallback
 public class JdbcOrderPaymentAdapter implements OrderPaymentPort {
 
     private static final String FIND_PENDING_QR_ORDER_BY_USER_SQL = """
@@ -81,6 +85,8 @@ public class JdbcOrderPaymentAdapter implements OrderPaymentPort {
         UPDATE orders
         SET reported_at = ?, payment_status = 'PENDING_VERIFICATION'
         WHERE id = ?
+          AND payment_method = 'QR'
+          AND status = 'PENDING'
           AND payment_status = 'UNPAID'
           AND reported_at IS NULL
         """;
@@ -98,6 +104,8 @@ public class JdbcOrderPaymentAdapter implements OrderPaymentPort {
         UPDATE orders
         SET status = 'CONFIRMED', payment_status = 'PAID', paid_at = ?
         WHERE id = ?
+          AND payment_method = 'QR'
+          AND status = 'PENDING'
         """;
 
     private static final String INSERT_CONFIRMED_HISTORY_SQL = """
@@ -109,6 +117,8 @@ public class JdbcOrderPaymentAdapter implements OrderPaymentPort {
         UPDATE orders
         SET status = 'CANCELLED', payment_status = 'EXPIRED', cancel_reason = ?
         WHERE id = ?
+          AND payment_method = 'QR'
+          AND status = 'PENDING'
         """;
 
     private static final String INSERT_CANCELLED_HISTORY_SQL = """
@@ -287,15 +297,35 @@ public class JdbcOrderPaymentAdapter implements OrderPaymentPort {
     @Override
     public void confirmQrOrderPaid(Long orderId, Instant paidAt, Long adminId, String reason) {
         OffsetDateTime paidAtUtc = toOffsetDateTime(paidAt);
-        jdbcTemplate.update(CONFIRM_QR_ORDER_PAID_SQL, paidAtUtc, orderId);
+        int updated = jdbcTemplate.update(CONFIRM_QR_ORDER_PAID_SQL, paidAtUtc, orderId);
+        if (updated != 1) {
+            throw new AppException(
+                HttpStatus.CONFLICT,
+                "ORDER_STATE_CONFLICT",
+                "Đơn hàng không còn ở trạng thái chờ thanh toán QR để xác nhận."
+            );
+        }
         jdbcTemplate.update(INSERT_CONFIRMED_HISTORY_SQL, orderId, adminId, reason, paidAtUtc);
     }
 
     @Override
     public void expireQrOrder(Long orderId, Instant expiredAt, Long actorId, String reason) {
         OffsetDateTime expiredAtUtc = toOffsetDateTime(expiredAt);
-        jdbcTemplate.update(EXPIRE_QR_ORDER_SQL, reason, orderId);
-        jdbcTemplate.update(INSERT_CANCELLED_HISTORY_SQL, orderId, actorId, reason, expiredAtUtc);
+        int updated = jdbcTemplate.update(EXPIRE_QR_ORDER_SQL, reason, orderId);
+        if (updated != 1) {
+            throw new AppException(
+                HttpStatus.CONFLICT,
+                "ORDER_STATE_CONFLICT",
+                "Đơn hàng không còn ở trạng thái chờ thanh toán QR để hủy quá hạn."
+            );
+        }
+        jdbcTemplate.update(
+            INSERT_CANCELLED_HISTORY_SQL,
+            orderId,
+            new SqlParameterValue(Types.BIGINT, actorId),
+            reason,
+            expiredAtUtc
+        );
     }
 
     @Override
