@@ -1,6 +1,7 @@
 package com.laptopstore.inventory.controller;
 
 import com.laptopstore.catalog.dto.UpdateActiveRequest;
+import com.laptopstore.common.identity.CurrentUserProvider;
 import com.laptopstore.inventory.dto.AdjustStockRequest;
 import com.laptopstore.inventory.dto.ImportStockBatchRequest;
 import com.laptopstore.inventory.dto.ImportStockBatchResponse;
@@ -13,7 +14,6 @@ import com.laptopstore.inventory.service.InventoryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,9 +22,11 @@ import java.util.List;
 @RequestMapping("/api/v1/admin")
 public class AdminInventoryController {
     private final InventoryService inventoryService;
+    private final CurrentUserProvider currentUserProvider;
 
-    public AdminInventoryController(InventoryService inventoryService) {
+    public AdminInventoryController(InventoryService inventoryService, CurrentUserProvider currentUserProvider) {
         this.inventoryService = inventoryService;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @GetMapping("/inventory")
@@ -43,10 +45,9 @@ public class AdminInventoryController {
 
     @PostMapping("/inventory/imports")
     public ResponseEntity<ImportStockBatchResponse> importBatch(
-        Authentication authentication,
         @Valid @RequestBody ImportStockBatchRequest payload
     ) {
-        Long actorId = inventoryService.resolveActorId(authentication.getName());
+        Long actorId = currentUserProvider.require().userId();
         ImportStockBatchResponse response = inventoryService.importStockBatch(actorId, payload);
         HttpStatus status = response.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(response);
@@ -55,10 +56,9 @@ public class AdminInventoryController {
     @PostMapping("/inventory/adjustments")
     @ResponseStatus(HttpStatus.CREATED)
     public StockMovementResponse adjust(
-        Authentication authentication,
         @Valid @RequestBody AdjustStockRequest payload
     ) {
-        Long actorId = inventoryService.resolveActorId(authentication.getName());
+        Long actorId = currentUserProvider.require().userId();
         return inventoryService.adjustStock(actorId, payload);
     }
 

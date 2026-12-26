@@ -23,7 +23,6 @@ public record SaveProductRequest(
     Boolean active,
     @NotEmpty(message = "Cần ít nhất một danh mục.")
     List<@NotNull Long> categoryIds,
-    @Valid
-    List<ProductImageDto> images
+    List<@NotNull(message = "Ảnh không được null.") @Valid ProductImageDto> images
 ) {
 }

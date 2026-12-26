@@ -10,6 +10,8 @@ import java.util.Optional;
 public interface StockMovementRepository extends JpaRepository<StockMovement, Long> {
     List<StockMovement> findByKindAndReferenceCodeOrderByVariantIdAsc(StockMovementKind kind, String referenceCode);
 
+    List<StockMovement> findByOrderIdAndKindOrderByVariantIdAsc(Long orderId, StockMovementKind kind);
+
     Optional<StockMovement> findByOrderIdAndVariantIdAndKind(Long orderId, Long variantId, StockMovementKind kind);
 
     boolean existsByOrderIdAndVariantIdAndKind(Long orderId, Long variantId, StockMovementKind kind);

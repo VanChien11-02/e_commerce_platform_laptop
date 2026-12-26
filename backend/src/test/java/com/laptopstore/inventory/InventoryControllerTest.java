@@ -1,6 +1,10 @@
 package com.laptopstore.inventory;
 
-import com.laptopstore.common.GlobalExceptionHandler;
+import com.laptopstore.auth.api.SessionValidationApi;
+import com.laptopstore.catalog.exception.CatalogInventoryConflictAdvice;
+import com.laptopstore.common.exception.GlobalExceptionHandler;
+import com.laptopstore.common.identity.CurrentUser;
+import com.laptopstore.common.identity.CurrentUserProvider;
 import com.laptopstore.config.SecurityConfig;
 import com.laptopstore.inventory.controller.AdminInventoryController;
 import com.laptopstore.inventory.dto.ImportStockBatchResponse;
@@ -10,11 +14,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -24,10 +30,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(AdminInventoryController.class)
-@Import({SecurityConfig.class, GlobalExceptionHandler.class})
+@Import({SecurityConfig.class, GlobalExceptionHandler.class, CatalogInventoryConflictAdvice.class})
 class InventoryControllerTest {
 
     @Autowired MockMvc mvc;
+    @MockitoBean JwtDecoder decoder;
+    @MockitoBean SessionValidationApi sessions;
+    @MockitoBean CurrentUserProvider currentUserProvider;
     @MockitoBean InventoryService inventoryService;
 
     @Test
@@ -96,7 +105,7 @@ class InventoryControllerTest {
     @Test
     @WithMockUser(username = "admin@test.vn", roles = "ADMIN")
     void importReturns201WhenNewAnd200WhenReplayed() throws Exception {
-        when(inventoryService.resolveActorId("admin@test.vn")).thenReturn(9L);
+        when(currentUserProvider.require()).thenReturn(new CurrentUser(9L, "ADMIN", UUID.randomUUID()));
         String body = """
             {"supplierId":1,"referenceCode":"LO-OK","lines":[{"variantId":10,"quantity":2,"unitCost":15000000}]}
             """;

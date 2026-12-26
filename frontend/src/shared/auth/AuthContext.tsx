@@ -1,139 +1,91 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { loginRequest, registerRequest } from '../../features/auth/api'
+import { demoProfile } from '../../features/user/api'
+import type { UserProfile, UserRole } from '../../features/user/types'
 import { isModuleMockEnabled } from '../api/featureFlags'
-import { httpClient, setAuthToken } from '../api/httpClient'
 import { mockStore } from '../mock/mockStore'
 import { useStoreVersion } from '../mock/useMockStore'
-import type { User, UserRole } from '../mock/types'
+import { session } from './session'
 
 const DEMO_USER_KEY = 'laptopstore_demo_user_id_v1'
-const TOKEN_KEY = 'laptopstore_jwt_v1'
 
 interface AuthContextValue {
-  user: User | null
+  user: UserProfile | null
+  initializing: boolean
   role: UserRole | null
-  login: (email: string, password: string) => Promise<User>
-  register: (input: { email: string; password: string; fullName: string; phone: string; address?: string }) => Promise<User>
-  logout: () => void
+  login: (email: string, password: string) => Promise<UserProfile>
+  register: typeof registerRequest
+  logout: () => Promise<void>
   switchDemoAccount: (userId: number | null) => void
+  updateProfile: (user: UserProfile) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-function readSavedDemoUserId(): number | null {
-  if (typeof localStorage === 'undefined') return 1
+function readDemoId() {
   const raw = localStorage.getItem(DEMO_USER_KEY)
-  if (raw === 'null') return null
-  if (!raw) return 1 // Mặc định mở web ở Khách A để thử nhanh hành trình
-  const parsed = Number(raw)
-  return Number.isFinite(parsed) ? parsed : 1
+  return raw === 'null' ? null : Number(raw) || 1
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const demo = isModuleMockEnabled('auth')
+  const cache = useQueryClient()
   useStoreVersion()
-  const useMock = isModuleMockEnabled('auth')
-  const [userId, setUserId] = useState<number | null>(() => (useMock ? readSavedDemoUserId() : null))
-  const [realUser, setRealUser] = useState<User | null>(null)
+  const [demoId, setDemoId] = useState(() => demo ? readDemoId() : null)
+  const real = useSyncExternalStore(session.subscribe, session.snapshot)
 
   useEffect(() => {
-    if (!useMock && typeof localStorage !== 'undefined') {
-      const savedToken = localStorage.getItem(TOKEN_KEY)
-      if (savedToken) {
-        setAuthToken(savedToken)
-        void httpClient
-          .get<User>('/users/me')
-          .then(res => setRealUser(res.data))
-          .catch(() => {
-            setAuthToken(null)
-            localStorage.removeItem(TOKEN_KEY)
-          })
-      }
+    try { localStorage.removeItem('laptopstore_jwt_v1') } catch { /* Storage unavailable */ }
+    if (demo) return
+    const unsubscribe = session.onIdentityChange(() => cache.clear())
+    window.addEventListener('storage', session.syncTabs)
+    window.addEventListener('pageshow', session.syncTabs)
+    void session.bootstrap()
+    return () => {
+      unsubscribe()
+      window.removeEventListener('storage', session.syncTabs)
+      window.removeEventListener('pageshow', session.syncTabs)
     }
-  }, [useMock])
+  }, [cache, demo])
 
-  const user = useMock
-    ? userId !== null
-      ? mockStore.getState().users.find(u => u.id === userId && u.active) ?? null
-      : null
-    : realUser
+  function switchDemoAccount(id: number | null) {
+    if (!demo) return
+    cache.clear()
+    setDemoId(id)
+    localStorage.setItem(DEMO_USER_KEY, String(id))
+  }
 
-  const persistDemoId = useCallback((id: number | null) => {
-    setUserId(id)
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(DEMO_USER_KEY, id === null ? 'null' : String(id))
-    }
-  }, [])
-
-  const login = useCallback(
-    async (email: string, password: string): Promise<User> => {
-      if (useMock) {
-        const logged = mockStore.login(email, password)
-        persistDemoId(logged.id)
-        return logged
-      }
-      // TV1 cập nhật DTO phản hồi JWT khi hoàn thiện backend /api/v1/auth/login
-      const res = await httpClient.post<{ accessToken: string; user: User }>('/auth/login', { email, password })
-      setAuthToken(res.data.accessToken)
-      if (typeof localStorage !== 'undefined') localStorage.setItem(TOKEN_KEY, res.data.accessToken)
-      setRealUser(res.data.user)
-      return res.data.user
-    },
-    [useMock, persistDemoId],
-  )
-
-  const register = useCallback(
-    async (input: { email: string; password: string; fullName: string; phone: string; address?: string }): Promise<User> => {
-      if (useMock) {
-        const created = mockStore.register(input)
-        persistDemoId(created.id)
-        return created
-      }
-      const res = await httpClient.post<{ accessToken: string; user: User }>('/auth/register', input)
-      setAuthToken(res.data.accessToken)
-      if (typeof localStorage !== 'undefined') localStorage.setItem(TOKEN_KEY, res.data.accessToken)
-      setRealUser(res.data.user)
-      return res.data.user
-    },
-    [useMock, persistDemoId],
-  )
-
-  const logout = useCallback(() => {
-    if (useMock) {
-      persistDemoId(null)
-    } else {
-      setAuthToken(null)
-      if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY)
-      setRealUser(null)
-    }
-  }, [useMock, persistDemoId])
-
-  const switchDemoAccount = useCallback(
-    (id: number | null) => {
-      if (!useMock) return
-      persistDemoId(id)
-    },
-    [useMock, persistDemoId],
-  )
+  const account = demo && mockStore.getState().users.find(u => u.id === demoId && !u.deletedAt)
+  const user = demo ? (account ? demoProfile(account) : null) : real.user
+  const initializing = !demo && real.initializing
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        role: user?.role ?? null,
-        login,
-        register,
-        logout,
-        switchDemoAccount,
-      }}
-    >
-      {children}
+    <AuthContext.Provider value={{
+      user,
+      initializing,
+      role: user?.role ?? null,
+      login: async (email, password) => {
+        const profile = await loginRequest({ email, password })
+        switchDemoAccount(profile.id)
+        return profile
+      },
+      register: async input => {
+        const profile = await registerRequest(input)
+        switchDemoAccount(profile.id)
+        return profile
+      },
+      logout: async () => demo ? switchDemoAccount(null) : session.logout(),
+      switchDemoAccount,
+      updateProfile: profile => { if (!demo) session.updateProfile(profile) },
+    }}>
+      {initializing ? <p role="status" className="p-10 text-center">Đang kiểm tra phiên đăng nhập…</p> : children}
     </AuthContext.Provider>
   )
 }
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext)
-  if (!ctx) {
-    throw new Error('useAuth phải được gọi bên trong AuthProvider')
-  }
+  if (!ctx) throw new Error('useAuth phải được gọi bên trong AuthProvider')
   return ctx
 }

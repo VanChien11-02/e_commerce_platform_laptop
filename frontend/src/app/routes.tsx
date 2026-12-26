@@ -1,6 +1,7 @@
-import { Link, type RouteObject } from 'react-router-dom'
+import { Link, Navigate, type RouteObject } from 'react-router-dom'
 import { AdminLayout } from '../layouts/AdminLayout'
 import { StoreLayout } from '../layouts/StoreLayout'
+import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { RequireAdmin } from '../shared/auth/RouteGuards'
 import { HomePage } from '../features/catalog/pages/HomePage'
 import { authRoutes } from '../features/auth/routes'
@@ -61,8 +62,10 @@ export const routes: RouteObject[] = [
       </RequireAdmin>
     ),
     children: [
-      { path: '/admin', element: <AdminDashboardPage /> },
-      ...adminFeatureRoutes,
+      { path: '/admin', element: isModuleMockEnabled('auth') ? <AdminDashboardPage /> : <Navigate to="/admin/users" replace /> },
+      ...adminFeatureRoutes.map(route => isModuleMockEnabled('auth') || route.path === '/admin/users'
+        ? route
+        : { ...route, element: <Navigate to="/admin/users" replace /> }),
     ],
   },
 ]

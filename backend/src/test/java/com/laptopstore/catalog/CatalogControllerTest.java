@@ -1,21 +1,25 @@
 package com.laptopstore.catalog;
 
+import com.laptopstore.auth.api.SessionValidationApi;
 import com.laptopstore.catalog.controller.AdminCatalogController;
 import com.laptopstore.catalog.controller.CatalogController;
 import com.laptopstore.catalog.dto.AdminVariantResponse;
 import com.laptopstore.catalog.dto.CatalogMetadataResponse;
 import com.laptopstore.catalog.dto.PublicProductDetailResponse;
 import com.laptopstore.catalog.entity.GpuType;
+import com.laptopstore.catalog.exception.CatalogErrorCode;
+import com.laptopstore.catalog.exception.CatalogInventoryConflictAdvice;
 import com.laptopstore.catalog.service.CatalogService;
-import com.laptopstore.common.AppException;
-import com.laptopstore.common.GlobalExceptionHandler;
+import com.laptopstore.common.exception.AppException;
+import com.laptopstore.common.exception.GlobalExceptionHandler;
 import com.laptopstore.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -32,11 +36,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({CatalogController.class, AdminCatalogController.class})
-@Import({SecurityConfig.class, GlobalExceptionHandler.class})
+@Import({SecurityConfig.class, GlobalExceptionHandler.class, CatalogInventoryConflictAdvice.class})
 class CatalogControllerTest {
 
     @Autowired
     MockMvc mvc;
+
+    @MockitoBean
+    JwtDecoder decoder;
+
+    @MockitoBean
+    SessionValidationApi sessions;
 
     @MockitoBean
     CatalogService catalogService;
@@ -83,7 +93,7 @@ class CatalogControllerTest {
     @WithMockUser
     void missingSlugReturns404ApiError() throws Exception {
         when(catalogService.getPublicProductDetail("missing"))
-            .thenThrow(new AppException(HttpStatus.NOT_FOUND, "CATALOG_NOT_FOUND", "Không tìm thấy mẫu laptop."));
+            .thenThrow(new AppException(CatalogErrorCode.CATALOG_NOT_FOUND));
 
         mvc.perform(get("/api/v1/products/missing"))
             .andExpect(status().isNotFound())
@@ -152,5 +162,21 @@ class CatalogControllerTest {
             .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.fieldErrors.brandId").exists())
             .andExpect(jsonPath("$.fieldErrors.active").exists());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void dataIntegrityViolationReturns409DataConflict() throws Exception {
+        when(catalogService.createProduct(any()))
+            .thenThrow(new DataIntegrityViolationException("unique constraint"));
+
+        mvc.perform(post("/api/v1/admin/products")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"brandId":1,"name":"Dell","slug":"dell-dup","active":true,"categoryIds":[1],"images":[]}
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("DATA_CONFLICT"));
     }
 }

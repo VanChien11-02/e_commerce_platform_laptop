@@ -2,7 +2,7 @@ package com.laptopstore.inventory;
 
 import com.laptopstore.catalog.dto.SkuInventoryRow;
 import com.laptopstore.catalog.repository.CatalogReadRepository;
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.inventory.dto.*;
 import com.laptopstore.inventory.entity.StockMovement;
 import com.laptopstore.inventory.entity.StockMovementKind;
@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.InvalidDataAccessResourceUsageException;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -52,7 +53,7 @@ class InventoryServiceTest {
 
         assertThatThrownBy(() -> service.importStockBatch(1L, req))
             .isInstanceOf(AppException.class)
-            .satisfies(e -> assertThat(((AppException) e).getCode()).isEqualTo("INVALID_IMPORT_LINE"));
+            .satisfies(e -> assertThat(((AppException) e).errorCode().code()).isEqualTo("INVALID_IMPORT_LINE"));
     }
 
     @Test
@@ -68,7 +69,7 @@ class InventoryServiceTest {
 
         assertThatThrownBy(() -> service.importStockBatch(1L, req))
             .isInstanceOf(AppException.class)
-            .satisfies(e -> assertThat(((AppException) e).getCode()).isEqualTo("INVALID_IMPORT_LINE"));
+            .satisfies(e -> assertThat(((AppException) e).errorCode().code()).isEqualTo("INVALID_IMPORT_LINE"));
     }
 
     @Test
@@ -107,6 +108,23 @@ class InventoryServiceTest {
     }
 
     @Test
+    void createSupplierMapsUniqueCodeRaceTo409() {
+        when(supplierRepo.existsByCode("NCC-RACE")).thenReturn(false);
+        when(supplierRepo.saveAndFlush(any(Supplier.class)))
+            .thenThrow(new DataIntegrityViolationException("duplicate key violates unique constraint \"suppliers_code_key\""));
+
+        var req = new SaveSupplierRequest("ncc-race", "NCC Race", null, null, null, true);
+
+        assertThatThrownBy(() -> service.createSupplier(req))
+            .isInstanceOf(AppException.class)
+            .satisfies(e -> {
+                AppException ex = (AppException) e;
+                assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(ex.errorCode().code()).isEqualTo("SUPPLIER_CODE_EXISTS");
+            });
+    }
+
+    @Test
     void importReplayRejectsDifferentNote() {
         StockMovement oldRow = StockMovement.importMovement(10L, 2, 1L, "LO-NOTE", 15_000_000L, "Ghi chú cũ", 1L);
         when(movementRepo.findByKindAndReferenceCodeOrderByVariantIdAsc(StockMovementKind.IMPORT, "LO-NOTE"))
@@ -122,8 +140,8 @@ class InventoryServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(e -> {
                 AppException ex = (AppException) e;
-                assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(ex.getCode()).isEqualTo("BATCH_CODE_CONFLICT");
+                assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(ex.errorCode().code()).isEqualTo("BATCH_CODE_CONFLICT");
             });
     }
 
@@ -136,8 +154,8 @@ class InventoryServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(e -> {
                 AppException ex = (AppException) e;
-                assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(ex.getCode()).isEqualTo("STOCK_UNAVAILABLE");
+                assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(ex.errorCode().code()).isEqualTo("STOCK_UNAVAILABLE");
             });
 
         doThrow(new InvalidDataAccessResourceUsageException("ERROR: INVALID_STOCK_REQUEST"))
@@ -147,8 +165,8 @@ class InventoryServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(e -> {
                 AppException ex = (AppException) e;
-                assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
-                assertThat(ex.getCode()).isEqualTo("INVALID_STOCK_REQUEST");
+                assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(ex.errorCode().code()).isEqualTo("INVALID_STOCK_REQUEST");
             });
     }
 
@@ -161,7 +179,7 @@ class InventoryServiceTest {
 
         assertThatThrownBy(() -> service.exportStock(50L, Map.of(10L, 1), 1L))
             .isInstanceOf(AppException.class)
-            .extracting(e -> ((AppException) e).getCode())
+            .extracting(e -> ((AppException) e).errorCode().code())
             .isEqualTo("EXPORT_ORDER_ITEMS_MISMATCH");
 
         when(catalogReadRepo.getInventoryByVariantIds(any()))
@@ -169,7 +187,7 @@ class InventoryServiceTest {
 
         assertThatThrownBy(() -> service.exportStock(50L, Map.of(10L, 2), 1L))
             .isInstanceOf(AppException.class)
-            .extracting(e -> ((AppException) e).getCode())
+            .extracting(e -> ((AppException) e).errorCode().code())
             .isEqualTo("INSUFFICIENT_ON_HAND");
     }
 
@@ -177,25 +195,33 @@ class InventoryServiceTest {
     void returnStockRejectsDuplicateExceedingAndMissingReason() {
         assertThatThrownBy(() -> service.returnStock(50L, List.of(new ReturnStockLine(10L, 0, 1, "  ")), 1L))
             .isInstanceOf(AppException.class)
-            .extracting(e -> ((AppException) e).getCode())
+            .extracting(e -> ((AppException) e).errorCode().code())
             .isEqualTo("REASON_REQUIRED");
 
+        when(readRepo.lockOrderAndGetStatus(50L)).thenReturn(Optional.of("RETURNING"));
         when(readRepo.lockVariantsForUpdateAscending(any())).thenReturn(List.of(10L));
         when(movementRepo.existsByOrderIdAndVariantIdAndKind(50L, 10L, StockMovementKind.RETURN)).thenReturn(true);
 
         assertThatThrownBy(() -> service.returnStock(50L, List.of(new ReturnStockLine(10L, 1, 0, null)), 1L))
             .isInstanceOf(AppException.class)
-            .extracting(e -> ((AppException) e).getCode())
+            .extracting(e -> ((AppException) e).errorCode().code())
             .isEqualTo("RETURN_ALREADY_RECORDED");
 
         when(movementRepo.existsByOrderIdAndVariantIdAndKind(50L, 10L, StockMovementKind.RETURN)).thenReturn(false);
+        when(readRepo.lockOrderAndGetStatus(50L)).thenReturn(Optional.of("SHIPPING"));
+        assertThatThrownBy(() -> service.returnStock(50L, List.of(new ReturnStockLine(10L, 1, 0, null)), 1L))
+            .isInstanceOf(AppException.class)
+            .extracting(e -> ((AppException) e).errorCode().code())
+            .isEqualTo("ORDER_NOT_RETURNING");
+
+        when(readRepo.lockOrderAndGetStatus(50L)).thenReturn(Optional.of("RETURNING"));
         StockMovement exported = StockMovement.exportMovement(10L, 1, 50L, "export", 1L);
-        when(movementRepo.findByOrderIdAndVariantIdAndKind(50L, 10L, StockMovementKind.EXPORT))
-            .thenReturn(Optional.of(exported));
+        when(movementRepo.findByOrderIdAndKindOrderByVariantIdAsc(50L, StockMovementKind.EXPORT))
+            .thenReturn(List.of(exported));
 
         assertThatThrownBy(() -> service.returnStock(50L, List.of(new ReturnStockLine(10L, 1, 1, "Móp góc")), 1L))
             .isInstanceOf(AppException.class)
-            .extracting(e -> ((AppException) e).getCode())
-            .isEqualTo("RETURN_EXCEEDS_EXPORTED");
+            .extracting(e -> ((AppException) e).errorCode().code())
+            .isEqualTo("RETURN_QUANTITY_MISMATCH");
     }
 }

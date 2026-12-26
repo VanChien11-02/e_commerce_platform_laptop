@@ -24,6 +24,17 @@ services:
       DB_USERNAME: laptop_store
       DB_PASSWORD: ${LAPTOP_DB_PASSWORD:-laptop_dev_only}
       API_DOCS_ENABLED: "true"
+      MAIL_ENABLED: "${MAIL_ENABLED:-false}"
+      MAIL_HOST: "${MAIL_HOST:-smtp.gmail.com}"
+      MAIL_PORT: "${MAIL_PORT:-587}"
+      MAIL_USERNAME: "${MAIL_USERNAME:-}"
+      MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
+      MAIL_FROM_NAME: "${MAIL_FROM_NAME:-LaptopStore}"
+      OTP_SECRET_KEY: "${OTP_SECRET_KEY:-}"
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DEMO_CUSTOMER_A_PASSWORD: ${DEMO_CUSTOMER_A_PASSWORD:-}
+      DEMO_CUSTOMER_B_PASSWORD: ${DEMO_CUSTOMER_B_PASSWORD:-}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy
@@ -43,6 +54,7 @@ services:
     environment:
       API_TARGET: http://backend:8080
       VITE_USE_POLLING: "true"
+      VITE_REAL_MODULES: "${VITE_REAL_MODULES:-}"
     depends_on:
       backend:
         condition: service_healthy

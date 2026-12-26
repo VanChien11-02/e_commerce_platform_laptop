@@ -41,15 +41,6 @@ public class InventoryReadRepository {
         this.jdbc = jdbc;
     }
 
-    public Optional<Long> findActiveUserIdByEmail(String email) {
-        List<Long> found = jdbc.query(
-            "SELECT id FROM users WHERE lower(btrim(email)) = lower(btrim(?)) AND active = true",
-            (rs, n) -> rs.getLong("id"),
-            email
-        );
-        return found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
-    }
-
     public void acquireBatchAdvisoryLock(String refCode) {
         jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class, refCode);
     }

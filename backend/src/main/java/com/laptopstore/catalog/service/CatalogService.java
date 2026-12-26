@@ -19,6 +19,7 @@ import com.laptopstore.catalog.entity.Gpu;
 import com.laptopstore.catalog.entity.Product;
 import com.laptopstore.catalog.entity.ProductImage;
 import com.laptopstore.catalog.entity.ProductVariant;
+import com.laptopstore.catalog.exception.CatalogErrorCode;
 import com.laptopstore.catalog.repository.BrandRepository;
 import com.laptopstore.catalog.repository.CatalogReadRepository;
 import com.laptopstore.catalog.repository.CategoryRepository;
@@ -27,9 +28,10 @@ import com.laptopstore.catalog.repository.GpuRepository;
 import com.laptopstore.catalog.repository.ProductImageRepository;
 import com.laptopstore.catalog.repository.ProductRepository;
 import com.laptopstore.catalog.repository.ProductVariantRepository;
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -98,7 +100,7 @@ public class CatalogService {
     public PublicProductDetailResponse getPublicProductDetail(String slug) {
         Product product = productRepository.findBySlug(slug)
             .filter(Product::isActive)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "CATALOG_NOT_FOUND", "Không tìm thấy mẫu laptop."));
+            .orElseThrow(() -> new AppException(CatalogErrorCode.CATALOG_NOT_FOUND));
 
         List<ProductVariant> activeVariants = variantRepository.findByProductIdOrderByIdAsc(product.getId()).stream()
             .filter(ProductVariant::isActive)
@@ -155,16 +157,26 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public VariantSnapshot getVariantForOrder(Long variantId) {
         return catalogReadRepository.findVariantSnapshotById(variantId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "CATALOG_NOT_FOUND", "Không tìm thấy phiên bản SKU."));
+            .orElseThrow(() -> new AppException(CatalogErrorCode.CATALOG_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)
     public List<AdminProductSummaryResponse> listAdminProducts() {
         List<Product> products = productRepository.findAll(Sort.by(Sort.Direction.ASC, "id"));
+        if (products.isEmpty()) {
+            return List.of();
+        }
+        List<Long> productIds = products.stream().map(Product::getId).toList();
+        List<ProductVariant> allVariants = variantRepository.findByProductIdInOrderByIdAsc(productIds);
+        List<Long> allVariantIds = allVariants.stream().map(ProductVariant::getId).toList();
+        Map<Long, SkuInventoryRow> invMap = allVariantIds.isEmpty()
+            ? Map.of()
+            : catalogReadRepository.getInventoryByVariantIds(allVariantIds);
+        Map<Long, List<ProductVariant>> variantsByProduct = allVariants.stream()
+            .collect(java.util.stream.Collectors.groupingBy(v -> v.getProduct().getId()));
+
         return products.stream().map(product -> {
-            List<ProductVariant> variants = variantRepository.findByProductIdOrderByIdAsc(product.getId());
-            List<Long> variantIds = variants.stream().map(ProductVariant::getId).toList();
-            Map<Long, SkuInventoryRow> invMap = catalogReadRepository.getInventoryByVariantIds(variantIds);
+            List<ProductVariant> variants = variantsByProduct.getOrDefault(product.getId(), List.of());
             int activeCount = (int) variants.stream().filter(ProductVariant::isActive).count();
             long totalAvailable = variants.stream()
                 .mapToLong(v -> {
@@ -202,7 +214,7 @@ public class CatalogService {
     public AdminProductDetailResponse createProduct(SaveProductRequest request) {
         String slug = request.slug().trim();
         if (productRepository.existsBySlug(slug)) {
-            throw new AppException(HttpStatus.CONFLICT, "PRODUCT_SLUG_EXISTS", "Slug sản phẩm đã tồn tại.");
+            throw CatalogErrorCode.PRODUCT_SLUG_EXISTS.forField("slug");
         }
         Brand brand = findBrandOrThrow(request.brandId());
         Set<Category> categories = resolveCategories(request.categoryIds());
@@ -223,7 +235,7 @@ public class CatalogService {
                 product.getImages().add(new ProductImage(product, img.url().trim(), blankToNull(img.altText()), img.position()));
             }
         }
-        Product saved = productRepository.save(product);
+        Product saved = saveProductMappingConflict(product);
         return toAdminProductDetail(saved);
     }
 
@@ -232,7 +244,7 @@ public class CatalogService {
         Product product = findProductOrThrow(productId);
         String slug = request.slug().trim();
         if (productRepository.existsBySlugAndIdNot(slug, productId)) {
-            throw new AppException(HttpStatus.CONFLICT, "PRODUCT_SLUG_EXISTS", "Slug sản phẩm đã tồn tại.");
+            throw CatalogErrorCode.PRODUCT_SLUG_EXISTS.forField("slug");
         }
         Brand brand = findBrandOrThrow(request.brandId());
         Set<Category> categories = resolveCategories(request.categoryIds());
@@ -257,7 +269,7 @@ public class CatalogService {
                 product.getImages().add(new ProductImage(product, img.url().trim(), blankToNull(img.altText()), img.position()));
             }
         }
-        Product saved = productRepository.save(product);
+        Product saved = saveProductMappingConflict(product);
         return toAdminProductDetail(saved);
     }
 
@@ -269,12 +281,12 @@ public class CatalogService {
         String color = request.color().trim();
 
         if (variantRepository.existsBySku(sku)) {
-            throw new AppException(HttpStatus.CONFLICT, "VARIANT_SKU_EXISTS", "Mã SKU đã tồn tại.");
+            throw CatalogErrorCode.VARIANT_SKU_EXISTS.forField("sku");
         }
         Cpu cpu = findCpuOrThrow(request.cpuId());
         Gpu gpu = findGpuOrThrow(request.gpuId());
         if (variantRepository.existsConfig(productId, cpu.getId(), request.ramGb(), request.ssdGb(), gpu.getId(), color)) {
-            throw new AppException(HttpStatus.CONFLICT, "VARIANT_CONFIG_EXISTS", "Tổ hợp cấu hình đã tồn tại trong mẫu này.");
+            throw new AppException(CatalogErrorCode.VARIANT_CONFIG_EXISTS);
         }
 
         ProductVariant variant = new ProductVariant(
@@ -290,7 +302,7 @@ public class CatalogService {
             request.warrantyMonths(),
             request.active()
         );
-        ProductVariant saved = variantRepository.save(variant);
+        ProductVariant saved = saveVariantMappingConflict(variant);
         return toAdminVariantResponse(saved, null);
     }
 
@@ -298,10 +310,10 @@ public class CatalogService {
     public AdminVariantResponse updateVariant(Long variantId, SaveVariantRequest request) {
         validatePrices(request.listPrice(), request.salePrice());
         if (!catalogReadRepository.lockVariantForUpdate(variantId)) {
-            throw new AppException(HttpStatus.NOT_FOUND, "CATALOG_NOT_FOUND", "Không tìm thấy phiên bản SKU.");
+            throw new AppException(CatalogErrorCode.CATALOG_NOT_FOUND);
         }
         ProductVariant variant = variantRepository.findById(variantId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "CATALOG_NOT_FOUND", "Không tìm thấy phiên bản SKU."));
+            .orElseThrow(() -> new AppException(CatalogErrorCode.CATALOG_NOT_FOUND));
 
         String nextSku = request.sku().trim();
         String nextColor = request.color().trim();
@@ -313,15 +325,11 @@ public class CatalogService {
             || !normalizeColor(variant.getColor()).equals(normalizeColor(nextColor));
 
         if (identityChanged && catalogReadRepository.hasVariantHistory(variantId)) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "VARIANT_LOCKED_BY_HISTORY",
-                "Không thể thay đổi SKU hoặc cấu hình phần cứng của phiên bản đã có lịch sử kho hoặc đơn hàng."
-            );
+            throw new AppException(CatalogErrorCode.VARIANT_LOCKED_BY_HISTORY);
         }
 
         if (!variant.getSku().equals(nextSku) && variantRepository.existsBySkuAndIdNot(nextSku, variantId)) {
-            throw new AppException(HttpStatus.CONFLICT, "VARIANT_SKU_EXISTS", "Mã SKU đã tồn tại.");
+            throw CatalogErrorCode.VARIANT_SKU_EXISTS.forField("sku");
         }
 
         Cpu cpu = variant.getCpu().getId().equals(request.cpuId()) ? variant.getCpu() : findCpuOrThrow(request.cpuId());
@@ -330,7 +338,7 @@ public class CatalogService {
         if (identityChanged && variantRepository.existsConfigExcludingId(
             variantId, variant.getProduct().getId(), cpu.getId(), request.ramGb(), request.ssdGb(), gpu.getId(), nextColor
         )) {
-            throw new AppException(HttpStatus.CONFLICT, "VARIANT_CONFIG_EXISTS", "Tổ hợp cấu hình đã tồn tại trong mẫu này.");
+            throw new AppException(CatalogErrorCode.VARIANT_CONFIG_EXISTS);
         }
 
         variant.setSku(nextSku);
@@ -344,6 +352,7 @@ public class CatalogService {
         variant.setWarrantyMonths(request.warrantyMonths());
         variant.setActive(request.active());
 
+        saveVariantMappingConflict(variant);
         Map<Long, SkuInventoryRow> invMap = catalogReadRepository.getInventoryByVariantIds(List.of(variantId));
         return toAdminVariantResponse(variant, invMap.get(variantId));
     }
@@ -351,7 +360,7 @@ public class CatalogService {
     @Transactional
     public AdminVariantResponse setVariantActive(Long variantId, boolean active) {
         ProductVariant variant = variantRepository.findById(variantId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "CATALOG_NOT_FOUND", "Không tìm thấy phiên bản SKU."));
+            .orElseThrow(() -> new AppException(CatalogErrorCode.CATALOG_NOT_FOUND));
         variant.setActive(active);
         Map<Long, SkuInventoryRow> invMap = catalogReadRepository.getInventoryByVariantIds(List.of(variantId));
         return toAdminVariantResponse(variant, invMap.get(variantId));
@@ -418,7 +427,7 @@ public class CatalogService {
         Set<Long> uniqueIds = new LinkedHashSet<>(rawIds);
         List<Category> found = categoryRepository.findAllById(uniqueIds);
         if (found.size() != uniqueIds.size()) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_CATEGORY", "Một hoặc nhiều danh mục không tồn tại.");
+            throw CatalogErrorCode.INVALID_CATEGORY.forField("categoryIds");
         }
         return new LinkedHashSet<>(found);
     }
@@ -430,14 +439,14 @@ public class CatalogService {
         Set<Integer> seen = new HashSet<>();
         for (ProductImageDto img : images) {
             if (!seen.add(img.position())) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_IMAGE_POSITION", "Vị trí ảnh bị trùng lặp: " + img.position());
+                throw CatalogErrorCode.INVALID_IMAGE_POSITION.forField("images");
             }
         }
     }
 
     private void validatePrices(Long listPrice, Long salePrice) {
         if (salePrice != null && (salePrice <= 0 || salePrice >= listPrice)) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_PRICE", "Giá khuyến mãi phải lớn hơn 0 và nhỏ hơn giá niêm yết.");
+            throw CatalogErrorCode.INVALID_PRICE.forField("salePrice");
         }
     }
 
@@ -455,24 +464,52 @@ public class CatalogService {
             .toList();
     }
 
+    private Product saveProductMappingConflict(Product product) {
+        try {
+            return productRepository.saveAndFlush(product);
+        } catch (DataIntegrityViolationException ex) {
+            String msg = NestedExceptionUtils.getMostSpecificCause(ex).getMessage();
+            if (msg != null && msg.toLowerCase(Locale.ROOT).contains("slug")) {
+                throw CatalogErrorCode.PRODUCT_SLUG_EXISTS.forField("slug");
+            }
+            throw new AppException(CatalogErrorCode.DATA_CONFLICT, ex);
+        }
+    }
+
+    private ProductVariant saveVariantMappingConflict(ProductVariant variant) {
+        try {
+            return variantRepository.saveAndFlush(variant);
+        } catch (DataIntegrityViolationException ex) {
+            String msg = NestedExceptionUtils.getMostSpecificCause(ex).getMessage();
+            String lower = msg == null ? "" : msg.toLowerCase(Locale.ROOT);
+            if (lower.contains("sku")) {
+                throw CatalogErrorCode.VARIANT_SKU_EXISTS.forField("sku");
+            }
+            if (lower.contains("product_variants_product_id") || lower.contains("config")) {
+                throw new AppException(CatalogErrorCode.VARIANT_CONFIG_EXISTS, ex);
+            }
+            throw new AppException(CatalogErrorCode.DATA_CONFLICT, ex);
+        }
+    }
+
     private Product findProductOrThrow(Long id) {
         return productRepository.findById(id)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "CATALOG_NOT_FOUND", "Không tìm thấy mẫu laptop."));
+            .orElseThrow(() -> new AppException(CatalogErrorCode.CATALOG_NOT_FOUND));
     }
 
     private Brand findBrandOrThrow(Long id) {
         return brandRepository.findById(id)
-            .orElseThrow(() -> new AppException(HttpStatus.BAD_REQUEST, "INVALID_BRAND", "Hãng sản xuất không tồn tại."));
+            .orElseThrow(() -> CatalogErrorCode.INVALID_BRAND.forField("brandId"));
     }
 
     private Cpu findCpuOrThrow(Long id) {
         return cpuRepository.findById(id)
-            .orElseThrow(() -> new AppException(HttpStatus.BAD_REQUEST, "INVALID_CPU", "CPU không tồn tại."));
+            .orElseThrow(() -> CatalogErrorCode.INVALID_CPU.forField("cpuId"));
     }
 
     private Gpu findGpuOrThrow(Long id) {
         return gpuRepository.findById(id)
-            .orElseThrow(() -> new AppException(HttpStatus.BAD_REQUEST, "INVALID_GPU", "GPU không tồn tại."));
+            .orElseThrow(() -> CatalogErrorCode.INVALID_GPU.forField("gpuId"));
     }
 
     private String normalizeColor(String value) {

@@ -1,7 +1,14 @@
 spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   application:
     name: laptop-store
   datasource:
+    hikari:
+      data-source-properties:
+        # Giữ mã lỗi và tên ràng buộc, không kèm dữ liệu hàng trong thông báo JDBC.
+        logServerErrorDetail: false
     url: ${DB_URL:jdbc:postgresql://localhost:5432/laptop_store}
     username: ${DB_USERNAME:laptop_store}
     password: ${DB_PASSWORD:}
@@ -14,7 +21,22 @@ spring:
     clean-disabled: true
 server:
   port: ${SERVER_PORT:8080}
+app:
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from-name: ${MAIL_FROM_NAME:LaptopStore}
+    otp-secret-key: ${OTP_SECRET_KEY:}
+  jwt:
+    issuer: ${JWT_ISSUER:laptop-store}
+    audience: ${JWT_AUDIENCE:laptop-store-api}
+    private-key-path: ${JWT_PRIVATE_KEY_PATH:}
+    public-key-path: ${JWT_PUBLIC_KEY_PATH:}
 springdoc:
+  default-produces-media-type: application/json
   api-docs:
     enabled: ${API_DOCS_ENABLED:false}
   swagger-ui:

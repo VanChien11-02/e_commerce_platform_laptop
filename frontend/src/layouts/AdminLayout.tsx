@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { useAuth } from '../shared/auth/AuthContext'
 import { mockStore } from '../shared/mock/mockStore'
 import { useStoreVersion } from '../shared/mock/useMockStore'
@@ -41,7 +42,8 @@ export function AdminLayout() {
     window.scrollTo(0, 0)
   }, [pathname])
 
-  const pendingQrCount = mockStore
+  const demo = isModuleMockEnabled('auth')
+  const pendingQrCount = !demo ? 0 : mockStore
     .getState()
     .orders.filter(o => o.paymentMethod === 'QR' && o.status === 'PENDING').length
   const qrOpen = isQrWindowOpen()
@@ -64,7 +66,7 @@ export function AdminLayout() {
         </div>
 
         <nav className="space-y-1 p-3 text-sm">
-          {ADMIN_NAV.map(({ to, label, icon: Icon, end }) => (
+          {ADMIN_NAV.filter(item => demo || item.to === '/admin/users').map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -87,10 +89,18 @@ export function AdminLayout() {
               )}
             </NavLink>
           ))}
+          {!demo && <>
+            <Link to="/profile" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800">
+              <Users size={16} /> Hồ sơ cá nhân
+            </Link>
+            <Link to="/" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800">
+              <ArrowLeft size={16} /> Xem Cửa hàng
+            </Link>
+          </>}
         </nav>
       </div>
 
-      <div className="border-t border-slate-800 p-4 text-xs text-slate-400 space-y-3">
+      {demo && <div className="border-t border-slate-800 p-4 text-xs text-slate-400 space-y-3">
         <div className="rounded-xl bg-slate-900/90 p-3 border border-slate-800">
           <div className="flex items-center gap-1.5 text-sky-300 font-semibold">
             <Clock size={13} /> {formatVnClockLabel()}
@@ -105,7 +115,7 @@ export function AdminLayout() {
         >
           <ArrowLeft size={14} /> Xem Cửa hàng
         </Link>
-      </div>
+      </div>}
     </div>
   )
 

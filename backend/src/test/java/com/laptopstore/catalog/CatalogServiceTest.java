@@ -22,13 +22,14 @@ import com.laptopstore.catalog.repository.ProductImageRepository;
 import com.laptopstore.catalog.repository.ProductRepository;
 import com.laptopstore.catalog.repository.ProductVariantRepository;
 import com.laptopstore.catalog.service.CatalogService;
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -86,7 +87,7 @@ class CatalogServiceTest {
 
         assertThatThrownBy(() -> service.createVariant(100L, req))
             .isInstanceOf(AppException.class)
-            .extracting(e -> ((AppException) e).getCode())
+            .extracting(e -> ((AppException) e).errorCode().code())
             .isEqualTo("INVALID_PRICE");
     }
 
@@ -101,8 +102,8 @@ class CatalogServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(e -> {
                 AppException ex = (AppException) e;
-                assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(ex.getCode()).isEqualTo("VARIANT_SKU_EXISTS");
+                assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(ex.errorCode().code()).isEqualTo("VARIANT_SKU_EXISTS");
             });
     }
 
@@ -118,8 +119,27 @@ class CatalogServiceTest {
 
         assertThatThrownBy(() -> service.createVariant(100L, req))
             .isInstanceOf(AppException.class)
-            .extracting(e -> ((AppException) e).getCode())
+            .extracting(e -> ((AppException) e).errorCode().code())
             .isEqualTo("VARIANT_CONFIG_EXISTS");
+    }
+
+    @Test
+    void createProductMapsSlugUniqueConstraintRaceTo409() {
+        when(productRepository.existsBySlug("new-laptop")).thenReturn(false);
+        when(brandRepository.findById(1L)).thenReturn(Optional.of(brand));
+        when(categoryRepository.findAllById(any())).thenReturn(List.of(category));
+        when(productRepository.saveAndFlush(any(Product.class)))
+            .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint \"products_slug_key\""));
+
+        SaveProductRequest req = new SaveProductRequest(1L, "New", "new-laptop", "Mô tả", "14 FHD", 1300, true, List.of(10L), List.of());
+
+        assertThatThrownBy(() -> service.createProduct(req))
+            .isInstanceOf(AppException.class)
+            .satisfies(e -> {
+                AppException ex = (AppException) e;
+                assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(ex.errorCode().code()).isEqualTo("PRODUCT_SLUG_EXISTS");
+            });
     }
 
     @Test
@@ -127,7 +147,7 @@ class CatalogServiceTest {
         when(productRepository.existsBySlug("new-laptop")).thenReturn(false);
         when(brandRepository.findById(1L)).thenReturn(Optional.of(brand));
         when(categoryRepository.findAllById(any())).thenReturn(List.of(category));
-        when(productRepository.save(any(Product.class))).thenAnswer(inv -> {
+        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(inv -> {
             Product saved = inv.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 101L);
             return saved;
@@ -167,8 +187,8 @@ class CatalogServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(e -> {
                 AppException ex = (AppException) e;
-                assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(ex.getCode()).isEqualTo("VARIANT_LOCKED_BY_HISTORY");
+                assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(ex.errorCode().code()).isEqualTo("VARIANT_LOCKED_BY_HISTORY");
             });
     }
 
@@ -179,7 +199,7 @@ class CatalogServiceTest {
 
         assertThatThrownBy(() -> service.getPublicProductDetail("dell-a15"))
             .isInstanceOf(AppException.class)
-            .satisfies(e -> assertThat(((AppException) e).getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+            .satisfies(e -> assertThat(((AppException) e).errorCode().status()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     @Test
