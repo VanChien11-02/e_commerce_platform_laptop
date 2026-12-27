@@ -8,7 +8,6 @@ import com.laptopstore.catalog.dto.CatalogMetadataResponse;
 import com.laptopstore.catalog.dto.PublicProductDetailResponse;
 import com.laptopstore.catalog.entity.GpuType;
 import com.laptopstore.catalog.exception.CatalogErrorCode;
-import com.laptopstore.catalog.exception.CatalogInventoryConflictAdvice;
 import com.laptopstore.catalog.service.CatalogService;
 import com.laptopstore.common.exception.AppException;
 import com.laptopstore.common.exception.GlobalExceptionHandler;
@@ -36,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({CatalogController.class, AdminCatalogController.class})
-@Import({SecurityConfig.class, GlobalExceptionHandler.class, CatalogInventoryConflictAdvice.class})
+@Import({SecurityConfig.class, GlobalExceptionHandler.class})
 class CatalogControllerTest {
 
     @Autowired
@@ -166,9 +165,9 @@ class CatalogControllerTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void dataIntegrityViolationReturns409DataConflict() throws Exception {
+    void knownDuplicateSlugReturns409ProductSlugExists() throws Exception {
         when(catalogService.createProduct(any()))
-            .thenThrow(new DataIntegrityViolationException("unique constraint"));
+            .thenThrow(CatalogErrorCode.PRODUCT_SLUG_EXISTS.forField("slug"));
 
         mvc.perform(post("/api/v1/admin/products")
                 .with(csrf())
@@ -177,6 +176,26 @@ class CatalogControllerTest {
                     {"brandId":1,"name":"Dell","slug":"dell-dup","active":true,"categoryIds":[1],"images":[]}
                     """))
             .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("DATA_CONFLICT"));
+            .andExpect(jsonPath("$.code").value("PRODUCT_SLUG_EXISTS"))
+            .andExpect(jsonPath("$.fieldErrors.slug").exists());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void unknownDataIntegrityViolationReturns500WithoutLeakingSql() throws Exception {
+        when(catalogService.createProduct(any()))
+            .thenThrow(new DataIntegrityViolationException("secret SQL constraint detail"));
+
+        var res = mvc.perform(post("/api/v1/admin/products")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"brandId":1,"name":"Dell","slug":"dell-err","active":true,"categoryIds":[1],"images":[]}
+                    """))
+            .andExpect(status().isInternalServerError())
+            .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+            .andReturn();
+        String body = res.getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(body).doesNotContain("secret", "SQL");
     }
 }

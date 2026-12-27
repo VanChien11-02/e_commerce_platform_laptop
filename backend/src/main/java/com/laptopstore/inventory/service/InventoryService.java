@@ -20,6 +20,7 @@ import com.laptopstore.inventory.exception.InventoryErrorCode;
 import com.laptopstore.inventory.repository.InventoryReadRepository;
 import com.laptopstore.inventory.repository.StockMovementRepository;
 import com.laptopstore.inventory.repository.SupplierRepository;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -105,10 +106,8 @@ public class InventoryService {
 
     @Transactional
     public SupplierResponse setSupplierActive(Long id, boolean active) {
-        Supplier existing = supplierRepo.findById(id)
+        return readRepo.updateSupplierActive(id, active)
             .orElseThrow(() -> new AppException(InventoryErrorCode.SUPPLIER_NOT_FOUND));
-        existing.setActive(active);
-        return toSupplierDto(existing);
     }
 
     @Transactional(readOnly = true)
@@ -361,11 +360,16 @@ public class InventoryService {
         try {
             return supplierRepo.saveAndFlush(supplier);
         } catch (DataIntegrityViolationException ex) {
-            String msg = NestedExceptionUtils.getMostSpecificCause(ex).getMessage();
-            if (msg != null && msg.toLowerCase(Locale.ROOT).contains("code")) {
-                throw InventoryErrorCode.SUPPLIER_CODE_EXISTS.forField("code");
+            Throwable cause = ex.getCause();
+            while (cause != null) {
+                if (cause instanceof ConstraintViolationException cve
+                        && "23505".equals(cve.getSQLState())
+                        && "suppliers_code_key".equals(cve.getConstraintName())) {
+                    throw InventoryErrorCode.SUPPLIER_CODE_EXISTS.forField("code");
+                }
+                cause = cause.getCause();
             }
-            throw new AppException(InventoryErrorCode.DATA_CONFLICT, ex);
+            throw ex;
         }
     }
 

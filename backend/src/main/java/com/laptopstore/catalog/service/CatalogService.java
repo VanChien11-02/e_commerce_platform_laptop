@@ -29,7 +29,8 @@ import com.laptopstore.catalog.repository.ProductImageRepository;
 import com.laptopstore.catalog.repository.ProductRepository;
 import com.laptopstore.catalog.repository.ProductVariantRepository;
 import com.laptopstore.common.exception.AppException;
-import org.springframework.core.NestedExceptionUtils;
+import jakarta.persistence.EntityManager;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -53,6 +54,7 @@ public class CatalogService {
     private final ProductImageRepository productImageRepository;
     private final ProductVariantRepository variantRepository;
     private final CatalogReadRepository catalogReadRepository;
+    private final EntityManager entityManager;
 
     public CatalogService(
         BrandRepository brandRepository,
@@ -62,7 +64,8 @@ public class CatalogService {
         ProductRepository productRepository,
         ProductImageRepository productImageRepository,
         ProductVariantRepository variantRepository,
-        CatalogReadRepository catalogReadRepository
+        CatalogReadRepository catalogReadRepository,
+        EntityManager entityManager
     ) {
         this.brandRepository = brandRepository;
         this.categoryRepository = categoryRepository;
@@ -72,6 +75,7 @@ public class CatalogService {
         this.productImageRepository = productImageRepository;
         this.variantRepository = variantRepository;
         this.catalogReadRepository = catalogReadRepository;
+        this.entityManager = entityManager;
     }
 
     @Transactional(readOnly = true)
@@ -359,8 +363,12 @@ public class CatalogService {
 
     @Transactional
     public AdminVariantResponse setVariantActive(Long variantId, boolean active) {
+        if (!catalogReadRepository.lockVariantForUpdate(variantId)) {
+            throw new AppException(CatalogErrorCode.CATALOG_NOT_FOUND);
+        }
         ProductVariant variant = variantRepository.findById(variantId)
             .orElseThrow(() -> new AppException(CatalogErrorCode.CATALOG_NOT_FOUND));
+        entityManager.refresh(variant);
         variant.setActive(active);
         Map<Long, SkuInventoryRow> invMap = catalogReadRepository.getInventoryByVariantIds(List.of(variantId));
         return toAdminVariantResponse(variant, invMap.get(variantId));
@@ -464,15 +472,25 @@ public class CatalogService {
             .toList();
     }
 
+    private static String uniqueConstraintName(DataIntegrityViolationException ex) {
+        Throwable cause = ex.getCause();
+        while (cause != null) {
+            if (cause instanceof ConstraintViolationException cve && "23505".equals(cve.getSQLState())) {
+                return cve.getConstraintName();
+            }
+            cause = cause.getCause();
+        }
+        return null;
+    }
+
     private Product saveProductMappingConflict(Product product) {
         try {
             return productRepository.saveAndFlush(product);
         } catch (DataIntegrityViolationException ex) {
-            String msg = NestedExceptionUtils.getMostSpecificCause(ex).getMessage();
-            if (msg != null && msg.toLowerCase(Locale.ROOT).contains("slug")) {
+            if ("products_slug_key".equals(uniqueConstraintName(ex))) {
                 throw CatalogErrorCode.PRODUCT_SLUG_EXISTS.forField("slug");
             }
-            throw new AppException(CatalogErrorCode.DATA_CONFLICT, ex);
+            throw ex;
         }
     }
 
@@ -480,15 +498,14 @@ public class CatalogService {
         try {
             return variantRepository.saveAndFlush(variant);
         } catch (DataIntegrityViolationException ex) {
-            String msg = NestedExceptionUtils.getMostSpecificCause(ex).getMessage();
-            String lower = msg == null ? "" : msg.toLowerCase(Locale.ROOT);
-            if (lower.contains("sku")) {
+            String constraint = uniqueConstraintName(ex);
+            if ("product_variants_sku_key".equals(constraint)) {
                 throw CatalogErrorCode.VARIANT_SKU_EXISTS.forField("sku");
             }
-            if (lower.contains("product_variants_product_id") || lower.contains("config")) {
+            if ("variant_config_unique".equals(constraint)) {
                 throw new AppException(CatalogErrorCode.VARIANT_CONFIG_EXISTS, ex);
             }
-            throw new AppException(CatalogErrorCode.DATA_CONFLICT, ex);
+            throw ex;
         }
     }
 

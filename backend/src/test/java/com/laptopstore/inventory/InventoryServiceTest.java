@@ -16,11 +16,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.InvalidDataAccessResourceUsageException;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -110,8 +112,9 @@ class InventoryServiceTest {
     @Test
     void createSupplierMapsUniqueCodeRaceTo409() {
         when(supplierRepo.existsByCode("NCC-RACE")).thenReturn(false);
+        var cve = new ConstraintViolationException("dup", new SQLException("dup", "23505"), "suppliers_code_key");
         when(supplierRepo.saveAndFlush(any(Supplier.class)))
-            .thenThrow(new DataIntegrityViolationException("duplicate key violates unique constraint \"suppliers_code_key\""));
+            .thenThrow(new DataIntegrityViolationException("dup", cve));
 
         var req = new SaveSupplierRequest("ncc-race", "NCC Race", null, null, null, true);
 
@@ -122,6 +125,18 @@ class InventoryServiceTest {
                 assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
                 assertThat(ex.errorCode().code()).isEqualTo("SUPPLIER_CODE_EXISTS");
             });
+    }
+
+    @Test
+    void createSupplierRethrowsUnknownDataIntegrityViolation() {
+        when(supplierRepo.existsByCode("NCC-ERR")).thenReturn(false);
+        var cve = new ConstraintViolationException("other", new SQLException("other", "23503"), "other_constraint");
+        var original = new DataIntegrityViolationException("other", cve);
+        when(supplierRepo.saveAndFlush(any(Supplier.class))).thenThrow(original);
+
+        var req = new SaveSupplierRequest("ncc-err", "NCC Err", null, null, null, true);
+
+        assertThatThrownBy(() -> service.createSupplier(req)).isSameAs(original);
     }
 
     @Test

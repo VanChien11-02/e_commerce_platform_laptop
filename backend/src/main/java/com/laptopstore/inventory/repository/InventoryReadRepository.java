@@ -3,6 +3,7 @@ package com.laptopstore.inventory.repository;
 import com.laptopstore.catalog.repository.CatalogReadRepository;
 import com.laptopstore.inventory.dto.InventorySkuResponse;
 import com.laptopstore.inventory.dto.StockMovementResponse;
+import com.laptopstore.inventory.dto.SupplierResponse;
 import com.laptopstore.inventory.entity.StockMovementKind;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -39,6 +40,28 @@ public class InventoryReadRepository {
 
     public InventoryReadRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    public Optional<SupplierResponse> updateSupplierActive(Long id, boolean active) {
+        List<SupplierResponse> rows = jdbc.query(
+            """
+            UPDATE suppliers
+            SET active = ?
+            WHERE id = ?
+            RETURNING id, code, name, phone, email, address, active
+            """,
+            (rs, n) -> new SupplierResponse(
+                rs.getLong("id"),
+                rs.getString("code"),
+                rs.getString("name"),
+                rs.getString("phone"),
+                rs.getString("email"),
+                rs.getString("address"),
+                rs.getBoolean("active")
+            ),
+            active, id
+        );
+        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
     }
 
     public void acquireBatchAdvisoryLock(String refCode) {

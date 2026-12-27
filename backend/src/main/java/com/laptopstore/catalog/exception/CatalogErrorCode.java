@@ -19,8 +19,7 @@ public enum CatalogErrorCode implements ErrorCode {
     INVALID_PRICE(HttpStatus.BAD_REQUEST, "Giá khuyến mãi phải lớn hơn 0 và nhỏ hơn giá niêm yết."),
     INVALID_BRAND(HttpStatus.BAD_REQUEST, "Hãng sản xuất không tồn tại."),
     INVALID_CPU(HttpStatus.BAD_REQUEST, "CPU không tồn tại."),
-    INVALID_GPU(HttpStatus.BAD_REQUEST, "GPU không tồn tại."),
-    DATA_CONFLICT(HttpStatus.CONFLICT, "Dữ liệu xung đột với ràng buộc hệ thống.");
+    INVALID_GPU(HttpStatus.BAD_REQUEST, "GPU không tồn tại.");
 
     private final HttpStatus status;
     private final String message;

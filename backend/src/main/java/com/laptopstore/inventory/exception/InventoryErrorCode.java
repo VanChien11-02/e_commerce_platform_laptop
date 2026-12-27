@@ -28,8 +28,7 @@ public enum InventoryErrorCode implements ErrorCode {
     RETURN_ALREADY_RECORDED(HttpStatus.CONFLICT, "Dòng SKU này đã được ghi nhận hoàn hàng trước đó."),
     ORDER_NOT_RETURNING(HttpStatus.CONFLICT, "Chỉ được nhận hàng hoàn khi đơn đang ở trạng thái RETURNING."),
     RETURN_ORDER_ITEMS_MISMATCH(HttpStatus.BAD_REQUEST, "Danh sách hoàn hàng phải khớp toàn bộ dòng đã xuất kho của đơn hàng."),
-    RETURN_QUANTITY_MISMATCH(HttpStatus.BAD_REQUEST, "Tổng số máy hoàn (đạt + lỗi) phải bằng đúng số lượng đã xuất."),
-    DATA_CONFLICT(HttpStatus.CONFLICT, "Dữ liệu xung đột với ràng buộc hệ thống.");
+    RETURN_QUANTITY_MISMATCH(HttpStatus.BAD_REQUEST, "Tổng số máy hoàn (đạt + lỗi) phải bằng đúng số lượng đã xuất.");
 
     private final HttpStatus status;
     private final String message;

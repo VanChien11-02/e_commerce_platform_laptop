@@ -11,8 +11,17 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CatalogApiPostgresIT extends SessionHttpTestSupport {
 
     @Autowired CatalogService catalogService;
+    @Autowired PlatformTransactionManager txManager;
 
     private MockHttpServletResponse customer;
     private MockHttpServletResponse admin;
@@ -308,5 +318,74 @@ class CatalogApiPostgresIT extends SessionHttpTestSupport {
         assertThat(snapshot.productActive()).isTrue();
         assertThat(snapshot.variantActive()).isTrue();
         assertThat(snapshot.configuration()).contains("16 GB RAM").contains("512 GB SSD");
+    }
+
+    @Test
+    void setVariantActivePreservesConcurrentPriceUpdate() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        Long brandId = db.queryForObject("INSERT INTO brands(name) VALUES (?) RETURNING id", Long.class, "BrandLU-" + suffix);
+        Long cpuId = db.queryForObject("INSERT INTO cpus(brand, series, model) VALUES ('Intel','Core i5',?) RETURNING id", Long.class, "CpuLU-" + suffix);
+        Long gpuId = db.queryForObject("INSERT INTO gpus(brand, model, type) VALUES ('Intel',?,'INTEGRATED') RETURNING id", Long.class, "GpuLU-" + suffix);
+        Long productId = db.queryForObject(
+            "INSERT INTO products(brand_id, name, slug, description, screen, weight_grams, active) VALUES (?, ?, ?, '', '15.6 FHD', 1400, true) RETURNING id",
+            Long.class, brandId, "ProdLU-" + suffix, "prodlu-" + suffix.toLowerCase());
+        Long variantId = db.queryForObject(
+            "INSERT INTO product_variants(product_id, sku, cpu_id, ram_gb, ssd_gb, gpu_id, color, list_price, warranty_months, active) VALUES (?, ?, ?, 16, 512, ?, 'Bạc', 24900000, 12, true) RETURNING id",
+            Long.class, productId, "VLU-" + suffix, cpuId, gpuId);
+
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        CompletableFuture<Integer> pidA = new CompletableFuture<>();
+        CompletableFuture<Integer> pidB = new CompletableFuture<>();
+        CountDownLatch aUpdated = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<?> threadA = pool.submit(() -> tx.executeWithoutResult(st -> {
+                db.execute("SET LOCAL lock_timeout = '10s'");
+                pidA.complete(db.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                db.update("UPDATE product_variants SET list_price = 25000000 WHERE id = ?", variantId);
+                aUpdated.countDown();
+                try {
+                    assertThat(releaseA.await(10, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new RuntimeException(e);
+                }
+            }));
+
+            assertThat(aUpdated.await(5, TimeUnit.SECONDS)).isTrue();
+
+            Future<?> threadB = pool.submit(() -> tx.executeWithoutResult(st -> {
+                db.execute("SET LOCAL lock_timeout = '10s'");
+                pidB.complete(db.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                catalogService.setVariantActive(variantId, false);
+            }));
+
+            int a = pidA.get(5, TimeUnit.SECONDS);
+            int b = pidB.get(5, TimeUnit.SECONDS);
+            long deadline = System.currentTimeMillis() + 3000;
+            boolean blockedByA = false;
+            while (System.currentTimeMillis() < deadline) {
+                if (Boolean.TRUE.equals(db.queryForObject("SELECT ? = ANY(pg_blocking_pids(?))", Boolean.class, a, b))) {
+                    blockedByA = true;
+                    break;
+                }
+                Thread.sleep(20);
+            }
+            assertThat(blockedByA).as("setVariantActive (B) phải chờ giao dịch A giữ khóa dòng SKU").isTrue();
+
+            releaseA.countDown();
+            threadA.get(10, TimeUnit.SECONDS);
+            threadB.get(10, TimeUnit.SECONDS);
+        } finally {
+            releaseA.countDown();
+            pool.shutdownNow();
+        }
+
+        var row = db.queryForMap("SELECT active, list_price FROM product_variants WHERE id = ?", variantId);
+        assertThat(row.get("active")).isEqualTo(false);
+        assertThat(((Number) row.get("list_price")).longValue()).isEqualTo(25_000_000L);
     }
 }

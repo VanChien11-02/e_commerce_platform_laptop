@@ -23,6 +23,9 @@ import com.laptopstore.catalog.repository.ProductRepository;
 import com.laptopstore.catalog.repository.ProductVariantRepository;
 import com.laptopstore.catalog.service.CatalogService;
 import com.laptopstore.common.exception.AppException;
+import jakarta.persistence.EntityManager;
+import java.sql.SQLException;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -54,6 +57,7 @@ class CatalogServiceTest {
     @Mock ProductImageRepository productImageRepository;
     @Mock ProductVariantRepository variantRepository;
     @Mock CatalogReadRepository catalogReadRepository;
+    @Mock EntityManager entityManager;
 
     @InjectMocks CatalogService service;
 
@@ -128,8 +132,9 @@ class CatalogServiceTest {
         when(productRepository.existsBySlug("new-laptop")).thenReturn(false);
         when(brandRepository.findById(1L)).thenReturn(Optional.of(brand));
         when(categoryRepository.findAllById(any())).thenReturn(List.of(category));
+        var cve = new ConstraintViolationException("dup", new SQLException("dup", "23505"), "products_slug_key");
         when(productRepository.saveAndFlush(any(Product.class)))
-            .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint \"products_slug_key\""));
+            .thenThrow(new DataIntegrityViolationException("dup", cve));
 
         SaveProductRequest req = new SaveProductRequest(1L, "New", "new-laptop", "Mô tả", "14 FHD", 1300, true, List.of(10L), List.of());
 
@@ -140,6 +145,50 @@ class CatalogServiceTest {
                 assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
                 assertThat(ex.errorCode().code()).isEqualTo("PRODUCT_SLUG_EXISTS");
             });
+    }
+
+    @Test
+    void createProductRethrowsUnknownDataIntegrityViolation() {
+        when(productRepository.existsBySlug("new-laptop")).thenReturn(false);
+        when(brandRepository.findById(1L)).thenReturn(Optional.of(brand));
+        when(categoryRepository.findAllById(any())).thenReturn(List.of(category));
+        var cve = new ConstraintViolationException("fk", new SQLException("fk", "23503"), "some_other_fk");
+        var original = new DataIntegrityViolationException("fk", cve);
+        when(productRepository.saveAndFlush(any(Product.class))).thenThrow(original);
+
+        SaveProductRequest req = new SaveProductRequest(1L, "New", "new-laptop", "Mô tả", "14 FHD", 1300, true, List.of(10L), List.of());
+
+        assertThatThrownBy(() -> service.createProduct(req)).isSameAs(original);
+    }
+
+    @Test
+    void createVariantMapsExactUniqueConstraintsAndRethrowsUnknown() {
+        when(productRepository.findById(100L)).thenReturn(Optional.of(product));
+        when(variantRepository.existsBySku(any())).thenReturn(false);
+        when(cpuRepository.findById(20L)).thenReturn(Optional.of(cpu));
+        when(gpuRepository.findById(30L)).thenReturn(Optional.of(gpu));
+        when(variantRepository.existsConfig(any(), any(), any(), any(), any(), any())).thenReturn(false);
+
+        SaveVariantRequest req = new SaveVariantRequest("NEW-SKU", 20L, 64, 512, 30L, "Đen", 20_000_000L, null, 12, true);
+
+        var skuErr = new ConstraintViolationException("sku", new SQLException("sku", "23505"), "product_variants_sku_key");
+        when(variantRepository.saveAndFlush(any(ProductVariant.class))).thenThrow(new DataIntegrityViolationException("sku", skuErr));
+        assertThatThrownBy(() -> service.createVariant(100L, req))
+            .isInstanceOf(AppException.class)
+            .extracting(e -> ((AppException) e).errorCode().code())
+            .isEqualTo("VARIANT_SKU_EXISTS");
+
+        var cfgErr = new ConstraintViolationException("cfg", new SQLException("cfg", "23505"), "variant_config_unique");
+        when(variantRepository.saveAndFlush(any(ProductVariant.class))).thenThrow(new DataIntegrityViolationException("cfg", cfgErr));
+        assertThatThrownBy(() -> service.createVariant(100L, req))
+            .isInstanceOf(AppException.class)
+            .extracting(e -> ((AppException) e).errorCode().code())
+            .isEqualTo("VARIANT_CONFIG_EXISTS");
+
+        var unknown = new DataIntegrityViolationException("other",
+            new ConstraintViolationException("other", new SQLException("other", "23503"), "other_constraint"));
+        when(variantRepository.saveAndFlush(any(ProductVariant.class))).thenThrow(unknown);
+        assertThatThrownBy(() -> service.createVariant(100L, req)).isSameAs(unknown);
     }
 
     @Test
@@ -219,6 +268,7 @@ class CatalogServiceTest {
 
     @Test
     void setVariantActiveIsIdempotent() {
+        when(catalogReadRepository.lockVariantForUpdate(200L)).thenReturn(true);
         when(variantRepository.findById(200L)).thenReturn(Optional.of(variant));
         when(catalogReadRepository.getInventoryByVariantIds(List.of(200L)))
             .thenReturn(Map.of(200L, new SkuInventoryRow(200L, "A15-32", 1, 0, 0, 1)));

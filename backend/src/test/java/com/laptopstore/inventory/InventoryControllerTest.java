@@ -1,7 +1,6 @@
 package com.laptopstore.inventory;
 
 import com.laptopstore.auth.api.SessionValidationApi;
-import com.laptopstore.catalog.exception.CatalogInventoryConflictAdvice;
 import com.laptopstore.common.exception.GlobalExceptionHandler;
 import com.laptopstore.common.identity.CurrentUser;
 import com.laptopstore.common.identity.CurrentUserProvider;
@@ -30,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(AdminInventoryController.class)
-@Import({SecurityConfig.class, GlobalExceptionHandler.class, CatalogInventoryConflictAdvice.class})
+@Import({SecurityConfig.class, GlobalExceptionHandler.class})
 class InventoryControllerTest {
 
     @Autowired MockMvc mvc;

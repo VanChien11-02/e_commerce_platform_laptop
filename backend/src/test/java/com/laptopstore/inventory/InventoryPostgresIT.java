@@ -712,4 +712,61 @@ class InventoryPostgresIT extends SessionHttpTestSupport {
         assertThat(wins.get()).isEqualTo(1);
         assertThat(alreadyReturned.get()).isEqualTo(1);
     }
+
+    @Test
+    void setSupplierActivePreservesConcurrentNameUpdate() throws Exception {
+        Fixture f = createFixture(true);
+        CompletableFuture<Integer> pidA = new CompletableFuture<>();
+        CompletableFuture<Integer> pidB = new CompletableFuture<>();
+        CountDownLatch aUpdated = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<?> threadA = pool.submit(() -> readCommittedTx().executeWithoutResult(st -> {
+                db.execute("SET LOCAL lock_timeout = '10s'");
+                pidA.complete(db.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                db.update("UPDATE suppliers SET name = 'Supplier TV5 Updated' WHERE id = ?", f.supplierId());
+                aUpdated.countDown();
+                try {
+                    assertThat(releaseA.await(10, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new RuntimeException(e);
+                }
+            }));
+
+            assertThat(aUpdated.await(5, TimeUnit.SECONDS)).isTrue();
+
+            Future<?> threadB = pool.submit(() -> readCommittedTx().executeWithoutResult(st -> {
+                db.execute("SET LOCAL lock_timeout = '10s'");
+                pidB.complete(db.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                inventoryService.setSupplierActive(f.supplierId(), false);
+            }));
+
+            int a = pidA.get(5, TimeUnit.SECONDS);
+            int b = pidB.get(5, TimeUnit.SECONDS);
+            long deadline = System.currentTimeMillis() + 3000;
+            boolean blockedByA = false;
+            while (System.currentTimeMillis() < deadline) {
+                if (Boolean.TRUE.equals(db.queryForObject("SELECT ? = ANY(pg_blocking_pids(?))", Boolean.class, a, b))) {
+                    blockedByA = true;
+                    break;
+                }
+                Thread.sleep(20);
+            }
+            assertThat(blockedByA).as("setSupplierActive (B) phải chờ giao dịch A giữ khóa dòng supplier").isTrue();
+
+            releaseA.countDown();
+            threadA.get(10, TimeUnit.SECONDS);
+            threadB.get(10, TimeUnit.SECONDS);
+        } finally {
+            releaseA.countDown();
+            pool.shutdownNow();
+        }
+
+        var row = db.queryForMap("SELECT active, name FROM suppliers WHERE id = ?", f.supplierId());
+        assertThat(row.get("active")).isEqualTo(false);
+        assertThat(row.get("name")).isEqualTo("Supplier TV5 Updated");
+    }
 }

@@ -2,6 +2,8 @@ package com.laptopstore.common.exception;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.laptopstore.auth.exception.AuthErrorCode;
+import com.laptopstore.catalog.exception.CatalogErrorCode;
+import com.laptopstore.inventory.exception.InventoryErrorCode;
 import com.laptopstore.security.exception.SecurityErrorCode;
 import com.laptopstore.user.exception.UserErrorCode;
 import java.util.HashMap;
@@ -17,7 +19,8 @@ class ApiErrorTest {
     @Test
     void modulesUseDistinctStableCodes() {
         var codes = Stream.of(CommonErrorCode.values(), UserErrorCode.values(),
-                        AuthErrorCode.values(), SecurityErrorCode.values())
+                        AuthErrorCode.values(), SecurityErrorCode.values(),
+                        CatalogErrorCode.values(), InventoryErrorCode.values())
                 .flatMap(java.util.Arrays::stream).map(ErrorCode::code).toList();
         assertThat(codes).doesNotHaveDuplicates().allMatch(code -> code.matches("[A-Z][A-Z0-9_]+"));
     }
