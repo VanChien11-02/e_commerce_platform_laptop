@@ -19,7 +19,6 @@ public enum InventoryErrorCode implements ErrorCode {
     INVALID_STOCK_REQUEST(HttpStatus.BAD_REQUEST, "Yêu cầu kiểm tra tồn kho không hợp lệ."),
     STOCK_UNAVAILABLE(HttpStatus.CONFLICT, "Một hoặc nhiều SKU không đủ tồn khả dụng."),
     INVALID_EXPORT_REQUEST(HttpStatus.BAD_REQUEST, "Thiếu hoặc sai thông tin yêu cầu xuất kho."),
-    ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng."),
     EXPORT_ALREADY_RECORDED(HttpStatus.CONFLICT, "Đơn hàng này đã được xuất kho trước đó."),
     ORDER_NOT_CONFIRMED(HttpStatus.CONFLICT, "Chỉ được xuất kho khi đơn đang ở trạng thái CONFIRMED."),
     EXPORT_ORDER_ITEMS_MISMATCH(HttpStatus.BAD_REQUEST, "Danh sách xuất kho phải khớp toàn bộ dòng và số lượng của đơn hàng."),

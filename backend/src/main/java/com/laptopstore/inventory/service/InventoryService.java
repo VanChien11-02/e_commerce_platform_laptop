@@ -20,6 +20,7 @@ import com.laptopstore.inventory.exception.InventoryErrorCode;
 import com.laptopstore.inventory.repository.InventoryReadRepository;
 import com.laptopstore.inventory.repository.StockMovementRepository;
 import com.laptopstore.inventory.repository.SupplierRepository;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessException;
@@ -246,7 +247,7 @@ public class InventoryService {
 
         // 1. Khóa đơn hàng TRƯỚC (thống nhất với TV3/TV4 theo THIET-KE-DATABASE.md, chống AB-BA deadlock 40P01)
         String status = readRepo.lockOrderAndGetStatus(orderId)
-            .orElseThrow(() -> new AppException(InventoryErrorCode.ORDER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
 
         // 2. Sau đó khóa variant tăng dần
         lockVariants(sorted.keySet());
@@ -310,7 +311,7 @@ public class InventoryService {
 
         // 1. Khóa đơn hàng TRƯỚC (thống nhất orders -> product_variants tăng dần)
         String status = readRepo.lockOrderAndGetStatus(orderId)
-            .orElseThrow(() -> new AppException(InventoryErrorCode.ORDER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
 
         // 2. Khóa các SKU theo ID tăng dần
         lockVariants(byVariant.keySet());
