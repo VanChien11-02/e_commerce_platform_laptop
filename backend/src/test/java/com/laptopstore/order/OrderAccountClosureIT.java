@@ -11,15 +11,12 @@ import com.laptopstore.order.repository.OrderActor;
 import com.laptopstore.order.service.OrderAccountClosureQuery;
 import com.laptopstore.order.service.OrderCreationService;
 import com.laptopstore.order.service.OrderService;
+import com.laptopstore.payment.repository.PaymentRefundReader;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -28,29 +25,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Import(OrderAccountClosureIT.Tv4RefundReaderFixture.class)
 class OrderAccountClosureIT extends SessionHttpTestSupport {
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class Tv4RefundReaderFixture {
-        @Bean
-        RefundReader refundReader(JdbcTemplate db) {
-            return userId -> Boolean.TRUE.equals(db.queryForObject("""
-                    select exists(
-                        select 1
-                        from bank_transactions b
-                        join orders o on b.order_id = o.id
-                        where o.user_id = ? and b.refund_status = 'PENDING'
-                    )
-                    """, Boolean.class, userId));
-        }
-    }
 
     @Autowired
     private AccountClosureChecksAdapter closureAdapter;
 
     @Autowired
     private OrderReader wiredOrderReader;
+
+    @Autowired
+    private RefundReader wiredRefundReader;
 
     @Autowired
     private OrderCreationService orderCreationService;
@@ -62,6 +46,8 @@ class OrderAccountClosureIT extends SessionHttpTestSupport {
     void wiresOrderAccountClosureQueryAndBlocksUntilOrdersAndRefundsClear() throws Exception {
         assertThat(wiredOrderReader).isInstanceOf(OrderAccountClosureQuery.class);
         assertThat(closureAdapter.orders()).contains(wiredOrderReader);
+        assertThat(wiredRefundReader).isInstanceOf(PaymentRefundReader.class);
+        assertThat(closureAdapter.refunds()).contains(wiredRefundReader);
 
         MockHttpServletResponse customer = signIn(true);
         long customerId = body(customer).at("/user/id").asLong();

@@ -10,6 +10,7 @@ import com.laptopstore.order.entity.OrderStatusHistory;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.entity.PaymentStatus;
 import com.laptopstore.order.exception.OrderErrorCode;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.port.OrderInventoryPort;
 import com.laptopstore.order.port.OrderRefundPort;
@@ -170,7 +171,7 @@ public class OrderService {
                     throw new AppException(OrderErrorCode.QR_UNDER_REVIEW);
                 }
                 if (order.getPayBy() != null && !now.isBefore(order.getPayBy())) {
-                    throw new AppException(OrderErrorCode.QR_PAYBY_EXPIRED);
+                    throw new AppException(PaymentErrorCode.QR_PAYBY_EXPIRED);
                 }
             }
         }

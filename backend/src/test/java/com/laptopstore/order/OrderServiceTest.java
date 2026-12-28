@@ -21,6 +21,7 @@ import com.laptopstore.order.repository.OrderRepository;
 import com.laptopstore.order.repository.OrderStatusHistoryRepository;
 import com.laptopstore.order.service.OrderResponseAssembler;
 import com.laptopstore.order.service.OrderService;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.review.repository.ReviewRepository;
 import java.time.Instant;
 import java.util.List;
@@ -234,7 +235,7 @@ class OrderServiceTest {
         when(orderClock.now()).thenReturn(PAY_BY);
         assertThatThrownBy(() -> orderService.cancelOrder(12L, CUSTOMER, "Hủy"))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_PAYBY_EXPIRED));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(PaymentErrorCode.QR_PAYBY_EXPIRED));
     }
 
     @Test

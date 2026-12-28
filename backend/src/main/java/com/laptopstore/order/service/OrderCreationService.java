@@ -9,6 +9,7 @@ import com.laptopstore.order.entity.OrderStatusHistory;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.entity.PaymentStatus;
 import com.laptopstore.order.exception.OrderErrorCode;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.order.port.CreateOrderCommand;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.repository.OrderItemRepository;
@@ -174,7 +175,7 @@ public class OrderCreationService {
         if (command.paymentMethod() == PaymentMethod.QR) {
             LocalTime vnTime = createdAt.atZone(VN_ZONE).toLocalTime();
             if (vnTime.isBefore(QR_OPEN_TIME) || !vnTime.isBefore(QR_CLOSE_TIME)) {
-                throw new AppException(OrderErrorCode.QR_OUTSIDE_HOURS);
+                throw new AppException(PaymentErrorCode.QR_OUTSIDE_HOURS);
             }
             String rawTransfer = requireNonBlank(command.transferCode(), OrderErrorCode.INVALID_QR_TERMS, "transferCode", "Thiếu mã nội dung chuyển khoản QR.");
             transferCode = rawTransfer.toUpperCase(Locale.ROOT);
@@ -223,13 +224,13 @@ public class OrderCreationService {
             if (failure.getCause() instanceof ConstraintViolationException violation && "23505".equals(violation.getSQLState())) {
                 String constraint = violation.getConstraintName();
                 if ("one_pending_qr".equals(constraint)) {
-                    throw new AppException(OrderErrorCode.PENDING_QR_EXISTS, failure);
+                    throw new AppException(PaymentErrorCode.PENDING_QR_EXISTS, failure);
                 }
                 if ("orders_order_code_key".equals(constraint)) {
                     throw new AppException(OrderErrorCode.ORDER_CODE_EXISTS, failure);
                 }
                 if ("orders_transfer_code_key".equals(constraint)) {
-                    throw new AppException(OrderErrorCode.TRANSFER_CODE_CONFLICT, failure);
+                    throw new AppException(PaymentErrorCode.TRANSFER_CODE_CONFLICT, failure);
                 }
             }
             throw failure;

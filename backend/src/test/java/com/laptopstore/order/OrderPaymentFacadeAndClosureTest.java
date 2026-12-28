@@ -17,6 +17,7 @@ import com.laptopstore.order.repository.OrderStatusHistoryRepository;
 import com.laptopstore.order.service.OrderAccountClosureQuery;
 import com.laptopstore.order.service.OrderPaymentFacade;
 import com.laptopstore.order.service.OrderWarrantyService;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.user.exception.UserErrorCode;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -77,7 +78,7 @@ class OrderPaymentFacadeAndClosureTest {
         // Quá hạn payBy -> từ chối
         assertThatThrownBy(() -> paymentFacade.markReported(10L, PAY_BY))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_PAYBY_EXPIRED));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(PaymentErrorCode.QR_PAYBY_EXPIRED));
 
         // Trong hạn -> ghi nhận lần đầu
         Instant reportAt = CREATED.plusSeconds(300);
@@ -85,10 +86,10 @@ class OrderPaymentFacadeAndClosureTest {
         assertThat(order.getReportedAt()).isEqualTo(reportAt);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PENDING_VERIFICATION);
 
-        // Gọi lại lần 2 khi đã báo -> 409
+        // Gọi lại lần 2 khi đã báo -> 400 INVALID_QR_STATE
         assertThatThrownBy(() -> paymentFacade.markReported(10L, reportAt.plusSeconds(10)))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.INVALID_QR_STATE));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(PaymentErrorCode.INVALID_QR_STATE));
     }
 
     @Test

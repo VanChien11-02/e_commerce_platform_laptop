@@ -15,6 +15,7 @@ import com.laptopstore.order.repository.OrderRepository;
 import com.laptopstore.order.repository.OrderStatusHistoryRepository;
 import com.laptopstore.order.service.OrderCreationService;
 import com.laptopstore.order.service.OrderResponseAssembler;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.review.repository.ReviewRepository;
 import com.laptopstore.user.api.UserAccountApi;
 import com.laptopstore.user.dto.response.UserProfile;
@@ -194,12 +195,12 @@ class OrderCreationServiceTest {
         Instant beforeOpen = vnInstant(2026, 12, 26, 7, 59, 59);
         assertThatThrownBy(() -> creationService.createOrder(qrCommand(key, beforeOpen)))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_OUTSIDE_HOURS));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(PaymentErrorCode.QR_OUTSIDE_HOURS));
 
         Instant atClose = vnInstant(2026, 12, 26, 20, 30, 0);
         assertThatThrownBy(() -> creationService.createOrder(qrCommand(key, atClose)))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.QR_OUTSIDE_HOURS));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(PaymentErrorCode.QR_OUTSIDE_HOURS));
 
         Instant lastValidSecond = vnInstant(2026, 12, 26, 20, 29, 59);
         OrderResponse ok = creationService.createOrder(qrCommand(key, lastValidSecond));
@@ -252,7 +253,7 @@ class OrderCreationServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException app = (AppException) ex;
-                assertThat(app.errorCode()).isEqualTo(OrderErrorCode.TRANSFER_CODE_CONFLICT);
+                assertThat(app.errorCode()).isEqualTo(PaymentErrorCode.TRANSFER_CODE_CONFLICT);
                 assertThat(app.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
             });
 

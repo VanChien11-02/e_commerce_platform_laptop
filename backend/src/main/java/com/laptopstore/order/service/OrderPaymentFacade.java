@@ -7,6 +7,7 @@ import com.laptopstore.order.entity.OrderStatusHistory;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.entity.PaymentStatus;
 import com.laptopstore.order.exception.OrderErrorCode;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.order.port.LockedOrderPaymentView;
 import com.laptopstore.order.port.OrderPaymentDetailProjection;
 import com.laptopstore.order.port.QrOrderQueueProjection;
@@ -74,13 +75,13 @@ public class OrderPaymentFacade {
         }
         Order order = lockOrderOrThrow(orderId);
         if (order.getPaymentMethod() != PaymentMethod.QR || order.getStatus() != OrderStatus.PENDING) {
-            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
+            throw new AppException(PaymentErrorCode.INVALID_QR_STATE);
         }
         if (order.getPaymentStatus() != PaymentStatus.UNPAID || order.getReportedAt() != null) {
-            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
+            throw new AppException(PaymentErrorCode.INVALID_QR_STATE);
         }
         if (reportedAt.isBefore(order.getCreatedAt()) || !reportedAt.isBefore(order.getPayBy())) {
-            throw new AppException(OrderErrorCode.QR_PAYBY_EXPIRED);
+            throw new AppException(PaymentErrorCode.QR_PAYBY_EXPIRED);
         }
         order.setReportedAt(reportedAt);
         order.setPaymentStatus(PaymentStatus.PENDING_VERIFICATION);
@@ -91,7 +92,7 @@ public class OrderPaymentFacade {
     public void markReviewRequired(Long orderId) {
         Order order = lockOrderOrThrow(orderId);
         if (order.getPaymentMethod() != PaymentMethod.QR || order.getStatus() != OrderStatus.PENDING) {
-            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
+            throw new AppException(PaymentErrorCode.INVALID_QR_STATE);
         }
         if (order.getPaymentStatus() != PaymentStatus.REVIEW_REQUIRED) {
             order.setPaymentStatus(PaymentStatus.REVIEW_REQUIRED);
@@ -106,7 +107,7 @@ public class OrderPaymentFacade {
         }
         Order order = lockOrderOrThrow(orderId);
         if (order.getPaymentMethod() != PaymentMethod.QR || order.getStatus() != OrderStatus.PENDING) {
-            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
+            throw new AppException(PaymentErrorCode.ORDER_STATE_CONFLICT);
         }
         order.setStatus(OrderStatus.CONFIRMED);
         order.setPaymentStatus(PaymentStatus.PAID);
@@ -132,7 +133,7 @@ public class OrderPaymentFacade {
         }
         Order order = lockOrderOrThrow(orderId);
         if (order.getPaymentMethod() != PaymentMethod.QR || order.getStatus() != OrderStatus.PENDING) {
-            throw new AppException(OrderErrorCode.INVALID_QR_STATE);
+            throw new AppException(PaymentErrorCode.ORDER_STATE_CONFLICT);
         }
         String cancelReason = (reason == null || reason.isBlank())
             ? "Hết hạn giữ hàng QR (30 phút)"

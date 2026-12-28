@@ -19,6 +19,7 @@ import com.laptopstore.order.service.OrderCreationService;
 import com.laptopstore.order.service.OrderPaymentFacade;
 import com.laptopstore.order.service.OrderService;
 import com.laptopstore.order.service.OrderWarrantyService;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.review.dto.CreateReviewRequest;
 import com.laptopstore.review.dto.ReviewResponse;
 import com.laptopstore.review.exception.ReviewErrorCode;
@@ -554,7 +555,7 @@ class OrderReviewPostgresIT extends IntegrationDatabase {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException app = (AppException) ex;
-                assertThat(app.errorCode()).isEqualTo(OrderErrorCode.TRANSFER_CODE_CONFLICT);
+                assertThat(app.errorCode()).isEqualTo(PaymentErrorCode.TRANSFER_CODE_CONFLICT);
                 assertThat(app.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
             });
 

@@ -44,7 +44,7 @@ class Tv1AcceptanceIT extends SessionHttpTestSupport {
     }
 
     @Test
-    void adminChecksFailClosedAndRestoreOnlyReactivatesTheExistingAccount() throws Exception {
+    void adminClosureRevokesSessionsAndRestoreOnlyReactivatesTheExistingAccount() throws Exception {
         var customer = signIn(true);
         long id = body(customer).at("/user/id").asLong();
         var path = USERS + "/" + id;
@@ -60,14 +60,12 @@ class Tv1AcceptanceIT extends SessionHttpTestSupport {
         var csrf = admin.getCookie(CSRF);
         mvc.perform(get(USERS).param("q", email).header("Authorization", bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(id));
+        // Both TV3 (OrderReader) and TV4 (RefundReader) are wired, so a clear customer closes with 204.
         mvc.perform(delete(path).header("Authorization", bearer).cookie(csrf).header(HEADER, csrf.getValue()))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("ACCOUNT_CHECK_UNAVAILABLE"));
-        me(customer).andExpect(status().isOk());
+                .andExpect(status().isNoContent());
+        me(customer).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
 
-        // Simulate a previously closed account without bypassing checks in the application.
-        db.update("update users set deleted_at = now() where id = ?", id);
-        db.update("update auth_sessions set revoked_at = created_at where user_id = ?", id);
         mvc.perform(get(path).header("Authorization", bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.deletedAt").isString());
         mvc.perform(write(REGISTER, csrf).contentType("application/json").content(json.writeValueAsBytes(
