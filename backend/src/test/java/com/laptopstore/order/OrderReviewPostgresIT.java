@@ -506,6 +506,164 @@ class OrderReviewPostgresIT extends IntegrationDatabase {
     }
 
     @Test
+    void duplicateTransferCodeAcrossTwoBuyersReturnsConflictWithoutExtraOrderOrHistory() throws Exception {
+        Instant createdAt = nextVnBusinessMorning();
+        clock.set(createdAt);
+
+        String sharedTransferCode = "LT" + fixture.tag() + "DUP";
+        OrderResponse firstOrder = orderCreationService.createOrder(new CreateOrderCommand(
+            fixture.buyerA().id(),
+            UUID.randomUUID(),
+            "DH" + fixture.tag() + "TC1",
+            "Khách A",
+            "0901234567",
+            "TP.HCM",
+            PaymentMethod.QR,
+            null,
+            null,
+            0L,
+            0L,
+            sharedTransferCode,
+            createdAt,
+            createdAt.plus(Duration.ofMinutes(15)),
+            createdAt.plus(Duration.ofMinutes(30)),
+            List.of(new CreateOrderCommand.ItemSnapshot(fixture.variantA16Id(), "Mẫu A15", fixture.skuA16(), "i5 / 16 / 512", 12, 16_900_000L, 1))
+        ));
+
+        // Người mua thứ hai dùng orderCode và requestKey khác nhưng trùng transferCode -> 409 TRANSFER_CODE_CONFLICT
+        CreateOrderCommand collidingCommand = new CreateOrderCommand(
+            fixture.buyerB().id(),
+            UUID.randomUUID(),
+            "DH" + fixture.tag() + "TC2",
+            "Khách B",
+            "0902222333",
+            "Hà Nội",
+            PaymentMethod.QR,
+            null,
+            null,
+            0L,
+            0L,
+            sharedTransferCode,
+            createdAt,
+            createdAt.plus(Duration.ofMinutes(15)),
+            createdAt.plus(Duration.ofMinutes(30)),
+            List.of(new CreateOrderCommand.ItemSnapshot(fixture.variantA16Id(), "Mẫu A15", fixture.skuA16(), "i5 / 16 / 512", 12, 16_900_000L, 1))
+        );
+
+        assertThatThrownBy(() -> orderCreationService.createOrder(collidingCommand))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> {
+                AppException app = (AppException) ex;
+                assertThat(app.errorCode()).isEqualTo(OrderErrorCode.TRANSFER_CODE_CONFLICT);
+                assertThat(app.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+            });
+
+        assertThat(jdbc.queryForObject(
+            "SELECT count(*) FROM orders WHERE transfer_code = ?",
+            Integer.class, sharedTransferCode
+        )).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+            "SELECT count(*) FROM orders WHERE user_id = ?",
+            Integer.class, fixture.buyerB().id()
+        )).isZero();
+        assertThat(jdbc.queryForObject(
+            "SELECT count(*) FROM order_status_history WHERE order_id = ?",
+            Integer.class, firstOrder.id()
+        )).isEqualTo(1);
+
+        // Chạy đồng thời hai người mua khác nhau cùng một transferCode mới -> đúng 1 thắng, 1 nhận TRANSFER_CODE_CONFLICT
+        orderService.cancelOrder(firstOrder.id(), fixture.admin(), "Dọn đơn QR cũ trước ca đua transferCode");
+        String racingTransferCode = "LT" + fixture.tag() + "RACE";
+        CreateOrderCommand raceA = new CreateOrderCommand(
+            fixture.buyerA().id(),
+            UUID.randomUUID(),
+            "DH" + fixture.tag() + "R1",
+            "Khách A",
+            "0901234567",
+            "TP.HCM",
+            PaymentMethod.QR,
+            null,
+            null,
+            0L,
+            0L,
+            racingTransferCode,
+            createdAt,
+            createdAt.plus(Duration.ofMinutes(15)),
+            createdAt.plus(Duration.ofMinutes(30)),
+            List.of(new CreateOrderCommand.ItemSnapshot(fixture.variantA16Id(), "Mẫu A15", fixture.skuA16(), "i5 / 16 / 512", 12, 16_900_000L, 1))
+        );
+        CreateOrderCommand raceB = new CreateOrderCommand(
+            fixture.buyerB().id(),
+            UUID.randomUUID(),
+            "DH" + fixture.tag() + "R2",
+            "Khách B",
+            "0902222333",
+            "Hà Nội",
+            PaymentMethod.QR,
+            null,
+            null,
+            0L,
+            0L,
+            racingTransferCode,
+            createdAt,
+            createdAt.plus(Duration.ofMinutes(15)),
+            createdAt.plus(Duration.ofMinutes(30)),
+            List.of(new CreateOrderCommand.ItemSnapshot(fixture.variantA16Id(), "Mẫu A15", fixture.skuA16(), "i5 / 16 / 512", 12, 16_900_000L, 1))
+        );
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> fa = pool.submit(() -> {
+                ready.countDown();
+                start.await(5, TimeUnit.SECONDS);
+                try {
+                    orderCreationService.createOrder(raceA);
+                    return "CREATED";
+                } catch (AppException ex) {
+                    return ex.errorCode().code();
+                }
+            });
+            Future<String> fb = pool.submit(() -> {
+                ready.countDown();
+                start.await(5, TimeUnit.SECONDS);
+                try {
+                    orderCreationService.createOrder(raceB);
+                    return "CREATED";
+                } catch (AppException ex) {
+                    return ex.errorCode().code();
+                }
+            });
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            List<String> outcomes = List.of(fa.get(15, TimeUnit.SECONDS), fb.get(15, TimeUnit.SECONDS));
+            assertThat(outcomes).containsExactlyInAnyOrder("CREATED", "TRANSFER_CODE_CONFLICT");
+
+            Long winnerOrderId = jdbc.queryForObject(
+                "SELECT id FROM orders WHERE transfer_code = ?",
+                Long.class, racingTransferCode
+            );
+            assertThat(winnerOrderId).isNotNull();
+            assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM orders WHERE transfer_code = ?",
+                Integer.class, racingTransferCode
+            )).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM order_items WHERE order_id = ?",
+                Integer.class, winnerOrderId
+            )).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM order_status_history WHERE order_id = ?",
+                Integer.class, winnerOrderId
+            )).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void concurrentCheckoutWithSameRequestKeyReturnsSameOrderIdWithSingleItemsAndHistory() throws Exception {
         UUID sharedKey = UUID.randomUUID();
         Instant createdAt = nextVnBusinessMorning();
@@ -657,7 +815,9 @@ class OrderReviewPostgresIT extends IntegrationDatabase {
 
             mvc.perform(get("/api/v1/orders/" + orderA.id()).header("Authorization", buyerA.bearer()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.orderCode").value(orderA.orderCode()));
+                .andExpect(jsonPath("$.orderCode").value(orderA.orderCode()))
+                .andExpect(jsonPath("$.customerCancellable").value(true))
+                .andExpect(jsonPath("$.money.collectOnDelivery").value(0));
 
             // 2. Khách B không xem được đơn và không hủy được đơn của Khách A
             mvc.perform(get("/api/v1/orders/" + orderA.id()).header("Authorization", buyerB.bearer()))
@@ -699,7 +859,9 @@ class OrderReviewPostgresIT extends IntegrationDatabase {
                     .header("Authorization", admin.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DELIVERED"))
-                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.customerCancellable").value(false))
+                .andExpect(jsonPath("$.money.collectOnDelivery").value(0));
 
             // Admin hủy đơn qua /api/v1/admin/orders/{id}/cancel kèm CSRF
             mvc.perform(withCsrf(post("/api/v1/admin/orders/" + orderToCancel.id() + "/cancel"), admin)
@@ -734,12 +896,21 @@ class OrderReviewPostgresIT extends IntegrationDatabase {
                 .andReturn().getResponse().getContentAsString();
             long reviewId = json.readTree(createdReviewJson).get("id").asLong();
 
-            // 6. Hai API GET Review công khai cho khách chưa đăng nhập -> 200 OK
+            // 6. Hai API GET Review công khai cho khách chưa đăng nhập -> 200 OK và không lộ ID nội bộ
             mvc.perform(get("/api/v1/products/" + fixture.productId() + "/reviews"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(reviewId))
-                .andExpect(jsonPath("$[0].sku").value(fixture.skuA32()));
+                .andExpect(jsonPath("$[0].userName").value("Khách JWT A"))
+                .andExpect(jsonPath("$[0].sku").value(fixture.skuA32()))
+                .andExpect(jsonPath("$[0].rating").value(5))
+                .andExpect(jsonPath("$[0].body").value("Máy chạy êm, đúng cấu hình"))
+                .andExpect(jsonPath("$[0].createdAt").isString())
+                .andExpect(jsonPath("$[0].userId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$[0].orderId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$[0].orderItemId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$[0].productId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$[0].visible").doesNotHaveJsonPath());
 
             mvc.perform(get("/api/v1/products/" + fixture.productId() + "/reviews/summary"))
                 .andExpect(status().isOk())

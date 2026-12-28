@@ -51,7 +51,7 @@ PENDING ──→ CONFIRMED ──→ SHIPPING ──→ DELIVERED
 
 | Thao tác | Vai trò | Điều kiện & Hệ quả |
 |---|---|---|
-| Tạo đơn (`OrderCreationService`) | Nội bộ cho TV2 (`checkout`) | Khóa dòng `users` trước khi kiểm tra `(userId, requestKey)` (`lockBuyerAndFindExistingOrder` gọi trước voucher/giữ kho). Idempotent kể cả khi hai request chạy đồng thời cùng key. Chốt bản sao giá, cấu hình, số tháng bảo hành trên `order_items`. Ghi đồng thời `orders` (`PENDING`), `order_items` và lịch sử `PENDING`. |
+| Tạo đơn (`OrderCreationService`) | Nội bộ cho TV2 (`checkout`) | Khóa dòng `users` trước khi kiểm tra `(userId, requestKey)` (`lockBuyerAndFindExistingOrder` gọi trước voucher/giữ kho). Idempotent kể cả khi hai request chạy đồng thời cùng key. Ánh xạ vi phạm `orders_transfer_code_key` sang `409 TRANSFER_CODE_CONFLICT`. Chốt bản sao giá, cấu hình, số tháng bảo hành trên `order_items`. Ghi đồng thời `orders` (`PENDING`), `order_items` và lịch sử `PENDING`. |
 | Xác nhận COD (`confirm`) | `ADMIN` | Chỉ áp dụng `COD` + `PENDING`. Khóa đơn, gọi `OrderInventoryPort.requireStock` cho toàn bộ đơn (báo rõ mã SKU thiếu nếu không đủ, không giữ bất kỳ dòng nào), chuyển `CONFIRMED`, ghi lịch sử. |
 | Hủy đơn (`cancel`) | Chủ đơn hoặc `ADMIN` | Chủ đơn chỉ được hủy `PENDING` COD hoặc `PENDING` QR khi chưa báo chuyển (`reportedAt == null`), `paymentStatus == UNPAID` và `dbNow < payBy`. Admin hủy được `PENDING` và `CONFIRMED` (`CONFIRMED` bắt buộc có lý do). Không tạo `stock_movements`; với đơn QR đã đối chiếu tiền, gọi `OrderRefundPort` chuyển khoản thu sang `PENDING` hoàn trong cùng giao dịch. |
 | Bàn giao (`ship`) | `ADMIN` | Chỉ áp dụng `CONFIRMED`. Đơn QR bắt buộc `paymentStatus == PAID`. Gọi `OrderInventoryPort.exportForOrder` ghi `EXPORT` (`delta = -quantity`), chuyển `SHIPPING`, lưu `trackingCode` (nếu có), ghi lịch sử. `available_qty` không đổi. |
@@ -75,7 +75,7 @@ PENDING ──→ CONFIRMED ──→ SHIPPING ──→ DELIVERED
 - `GET /api/v1/warranties` — Danh sách toàn bộ máy đang/đã bảo hành của tài khoản hiện tại.
 - `GET /api/v1/orders/{orderId}/reviews` — Các đánh giá đã gửi của đơn.
 - `POST /api/v1/orders/{orderId}/reviews` — Gửi đánh giá (`{ "orderItemId", "rating", "body" }`) → `201 Created`.
-- `GET /api/v1/products/{productId}/reviews` — Công khai (không cần đăng nhập): danh sách đánh giá hiển thị (`visible = true`) của mẫu laptop.
+- `GET /api/v1/products/{productId}/reviews` — Công khai (không cần đăng nhập): trả `PublicReviewResponse` chỉ gồm trường hiển thị (`id`, `userName`, `sku`, `configuration`, `rating`, `body`, `createdAt`), không lộ `userId`, `orderId`, `orderItemId`, `productId`, `visible`; chỉ trả đánh giá `visible = true`.
 - `GET /api/v1/products/{productId}/reviews/summary` — Công khai (không cần đăng nhập): tổng số đánh giá và điểm trung bình theo mẫu.
 
 ### Quản trị (`/api/v1/admin/**` — yêu cầu `ROLE_ADMIN`)

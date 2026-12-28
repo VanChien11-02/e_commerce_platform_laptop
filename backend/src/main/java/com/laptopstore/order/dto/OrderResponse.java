@@ -34,6 +34,7 @@ public record OrderResponse(
     String failureReason,
     Instant deliveredAt,
     Instant createdAt,
+    boolean customerCancellable,
     OrderMoneySummary money,
     List<OrderItemResponse> items,
     List<OrderStatusHistoryResponse> history

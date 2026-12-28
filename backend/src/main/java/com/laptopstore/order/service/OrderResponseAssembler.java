@@ -16,6 +16,7 @@ import com.laptopstore.order.repository.OrderReadRepository;
 import com.laptopstore.order.repository.OrderStatusHistoryRepository;
 import com.laptopstore.review.entity.Review;
 import com.laptopstore.review.repository.ReviewRepository;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -95,17 +96,21 @@ public class OrderResponseAssembler {
             }
         }
 
-        LocalDate todayVn = null;
-        boolean hasDelivered = orders.stream().anyMatch(o -> o.getStatus() == OrderStatus.DELIVERED && o.getDeliveredAt() != null);
-        if (hasDelivered) {
-            todayVn = orderClock.now().atZone(VN_ZONE).toLocalDate();
+        Instant now = null;
+        boolean needsClock = orders.stream().anyMatch(o ->
+            (o.getStatus() == OrderStatus.DELIVERED && o.getDeliveredAt() != null)
+                || (o.getStatus() == OrderStatus.PENDING && o.getPaymentMethod() == PaymentMethod.QR)
+        );
+        if (needsClock) {
+            now = orderClock.now();
         }
+        LocalDate todayVn = now == null ? null : now.atZone(VN_ZONE).toLocalDate();
 
         List<OrderResponse> responses = new ArrayList<>(orders.size());
         for (Order order : orders) {
             List<OrderItem> orderItems = itemsByOrder.getOrDefault(order.getId(), List.of());
             List<OrderStatusHistory> orderHistory = historyByOrder.getOrDefault(order.getId(), List.of());
-            responses.add(buildSingle(order, orderItems, orderHistory, moneyByOrder.get(order.getId()), actorNames, productIdsByVariant, reviewedItemIds, todayVn));
+            responses.add(buildSingle(order, orderItems, orderHistory, moneyByOrder.get(order.getId()), actorNames, productIdsByVariant, reviewedItemIds, now, todayVn));
         }
         return responses;
     }
@@ -118,6 +123,7 @@ public class OrderResponseAssembler {
         Map<Long, String> actorNames,
         Map<Long, Long> productIdsByVariant,
         Set<Long> reviewedItemIds,
+        Instant now,
         LocalDate todayVn
     ) {
         LocalDate warrantyStartsOn = null;
@@ -212,10 +218,27 @@ public class OrderResponseAssembler {
             failureReason,
             order.getDeliveredAt(),
             order.getCreatedAt(),
+            isCustomerCancellable(order, now),
             money,
             itemDtos,
             historyDtos
         );
+    }
+
+    static boolean isCustomerCancellable(Order order, Instant now) {
+        if (order.getStatus() != OrderStatus.PENDING) {
+            return false;
+        }
+        if (order.getPaymentMethod() == PaymentMethod.COD) {
+            return true;
+        }
+        if (order.getPaymentMethod() == PaymentMethod.QR) {
+            if (order.getReportedAt() != null || order.getPaymentStatus() != PaymentStatus.UNPAID) {
+                return false;
+            }
+            return order.getPayBy() == null || (now != null && now.isBefore(order.getPayBy()));
+        }
+        return false;
     }
 
     private static OrderMoneySummary fallbackMoney(Order order) {

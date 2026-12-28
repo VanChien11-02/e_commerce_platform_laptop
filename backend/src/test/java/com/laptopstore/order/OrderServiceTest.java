@@ -335,6 +335,34 @@ class OrderServiceTest {
     }
 
     @Test
+    void customerCancellableFlagMatchesQrPayByReviewRequiredAndCodLifecycle() {
+        Order codPending = codOrder(70L, OrderStatus.PENDING);
+        when(orderRepository.findById(70L)).thenReturn(Optional.of(codPending));
+        assertThat(orderService.getOrderDetail(70L, CUSTOMER).customerCancellable()).isTrue();
+
+        Order codConfirmed = codOrder(71L, OrderStatus.CONFIRMED);
+        when(orderRepository.findById(71L)).thenReturn(Optional.of(codConfirmed));
+        assertThat(orderService.getOrderDetail(71L, CUSTOMER).customerCancellable()).isFalse();
+
+        Order qrBeforePayBy = qrOrder(72L, OrderStatus.PENDING, PaymentStatus.UNPAID);
+        when(orderRepository.findById(72L)).thenReturn(Optional.of(qrBeforePayBy));
+        when(orderClock.now()).thenReturn(PAY_BY.minusSeconds(1));
+        assertThat(orderService.getOrderDetail(72L, CUSTOMER).customerCancellable()).isTrue();
+
+        when(orderClock.now()).thenReturn(PAY_BY);
+        assertThat(orderService.getOrderDetail(72L, CUSTOMER).customerCancellable()).isFalse();
+
+        when(orderClock.now()).thenReturn(PAY_BY.plusSeconds(300));
+        assertThat(orderService.getOrderDetail(72L, CUSTOMER).customerCancellable()).isFalse();
+
+        Order qrReviewRequiredNoReport = qrOrder(73L, OrderStatus.PENDING, PaymentStatus.REVIEW_REQUIRED);
+        qrReviewRequiredNoReport.setReportedAt(null);
+        when(orderRepository.findById(73L)).thenReturn(Optional.of(qrReviewRequiredNoReport));
+        when(orderClock.now()).thenReturn(PAY_BY.minusSeconds(60));
+        assertThat(orderService.getOrderDetail(73L, CUSTOMER).customerCancellable()).isFalse();
+    }
+
+    @Test
     void completeReturnValidatesExactQuantitiesDamagedReasonAndFlagsQrRefund() {
         Order qrReturning = qrOrder(60L, OrderStatus.RETURNING, PaymentStatus.PAID);
         OrderItem a16 = orderItem(6001L, 60L, 100L, "A16", 1, 16_900_000L);

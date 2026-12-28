@@ -21,6 +21,7 @@ public enum OrderErrorCode implements ErrorCode {
     INVALID_ORDER_CODE(HttpStatus.BAD_REQUEST, "Mã đơn hàng không hợp lệ."),
     ORDER_CODE_EXISTS(HttpStatus.CONFLICT, "Mã đơn hàng đã tồn tại."),
     ORDER_CODE_GENERATION_FAILED(HttpStatus.CONFLICT, "Không thể sinh mã đơn hàng duy nhất."),
+    TRANSFER_CODE_CONFLICT(HttpStatus.CONFLICT, "Mã nội dung chuyển khoản đã được sử dụng cho đơn hàng khác."),
     PENDING_QR_EXISTS(HttpStatus.CONFLICT, "Mỗi tài khoản chỉ được giữ tối đa một đơn QR đang chờ."),
     COD_CONFIRM_ONLY(HttpStatus.BAD_REQUEST, "Đơn chuyển khoản QR phải được xác nhận thông qua bước đối chiếu giao dịch ngân hàng."),
     INVALID_TRANSITION(HttpStatus.CONFLICT, "Trạng thái đơn hàng không cho phép thực hiện thao tác này."),

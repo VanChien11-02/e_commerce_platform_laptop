@@ -32,6 +32,7 @@ import {
 } from '../api'
 import { OrderActionButtons } from '../components/OrderActionButtons'
 import { OrderTimeline } from '../components/OrderTimeline'
+import { resolveCollectOnDelivery } from '../orderViewModel'
 import type { Order, OrderStatus } from '../types'
 
 export function AdminOrdersPage() {
@@ -283,7 +284,7 @@ export function AdminOrdersPage() {
               <p><strong>Địa chỉ:</strong> {selectedOrder.shippingAddress}</p>
               <p><strong>Thu hộ khi giao:</strong>{' '}
                 <MoneyText
-                  amount={selectedOrder.paymentMethod === 'QR' && selectedOrder.paymentStatus === 'PAID' ? 0 : selectedOrder.totalDue}
+                  amount={resolveCollectOnDelivery(selectedOrder)}
                   className="text-blue-700"
                 />
               </p>

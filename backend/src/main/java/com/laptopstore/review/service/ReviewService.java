@@ -11,6 +11,7 @@ import com.laptopstore.order.repository.OrderItemRepository;
 import com.laptopstore.order.repository.OrderRepository;
 import com.laptopstore.review.dto.CreateReviewRequest;
 import com.laptopstore.review.dto.ProductReviewSummaryResponse;
+import com.laptopstore.review.dto.PublicReviewResponse;
 import com.laptopstore.review.dto.ReviewResponse;
 import com.laptopstore.review.entity.Review;
 import com.laptopstore.review.exception.ReviewErrorCode;
@@ -51,9 +52,9 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
-    public List<ReviewResponse> listProductReviews(Long productId) {
+    public List<PublicReviewResponse> listProductReviews(Long productId) {
         return reviewReadRepository.findVisibleByProductId(productId).stream()
-            .map(ReviewService::toResponse)
+            .map(ReviewService::toPublicResponse)
             .toList();
     }
 
@@ -168,6 +169,18 @@ public class ReviewService {
         return reviewReadRepository.findByIdDetailed(reviewId)
             .map(ReviewService::toResponse)
             .orElseThrow(() -> new AppException(ReviewErrorCode.REVIEW_NOT_FOUND));
+    }
+
+    private static PublicReviewResponse toPublicResponse(ReviewReadRepository.ReviewDetailRow row) {
+        return new PublicReviewResponse(
+            row.id(),
+            row.userName(),
+            row.sku(),
+            row.configuration(),
+            row.rating(),
+            row.body(),
+            row.createdAt()
+        );
     }
 
     private static ReviewResponse toResponse(ReviewReadRepository.ReviewDetailRow row) {

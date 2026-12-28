@@ -22,6 +22,7 @@ import com.laptopstore.order.service.OrderWarrantyService;
 import com.laptopstore.review.controller.AdminReviewController;
 import com.laptopstore.review.controller.ReviewController;
 import com.laptopstore.review.dto.ProductReviewSummaryResponse;
+import com.laptopstore.review.dto.PublicReviewResponse;
 import com.laptopstore.review.dto.ReviewResponse;
 import com.laptopstore.review.exception.ReviewErrorCode;
 import com.laptopstore.review.service.ReviewService;
@@ -108,9 +109,9 @@ class OrderAndReviewControllerTest {
     }
 
     @Test
-    void anonymousVisitorCanReadPublicProductReviewsAndSummary() throws Exception {
-        ReviewResponse review = new ReviewResponse(
-            50L, 100L, 1L, 10L, 10L, "Khách A", "A32", "i5 / 32 / 512", 5, "Rất tốt", true, NOW
+    void anonymousVisitorCanReadPublicProductReviewsAndSummaryWithoutInternalIds() throws Exception {
+        PublicReviewResponse review = new PublicReviewResponse(
+            50L, "Khách A", "A32", "i5 / 32 / 512", 5, "Rất tốt", NOW
         );
         when(reviewService.listProductReviews(10L)).thenReturn(List.of(review));
         when(reviewService.getProductReviewSummary(10L)).thenReturn(
@@ -119,8 +120,18 @@ class OrderAndReviewControllerTest {
 
         mvc.perform(get("/api/v1/products/10/reviews"))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(50))
+            .andExpect(jsonPath("$[0].userName").value("Khách A"))
             .andExpect(jsonPath("$[0].sku").value("A32"))
-            .andExpect(jsonPath("$[0].rating").value(5));
+            .andExpect(jsonPath("$[0].configuration").value("i5 / 32 / 512"))
+            .andExpect(jsonPath("$[0].rating").value(5))
+            .andExpect(jsonPath("$[0].body").value("Rất tốt"))
+            .andExpect(jsonPath("$[0].createdAt").isString())
+            .andExpect(jsonPath("$[0].userId").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$[0].orderId").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$[0].orderItemId").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$[0].productId").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$[0].visible").doesNotHaveJsonPath());
 
         mvc.perform(get("/api/v1/products/10/reviews/summary"))
             .andExpect(status().isOk())
@@ -368,6 +379,7 @@ class OrderAndReviewControllerTest {
             status == OrderStatus.RETURNING ? "Khách từ chối nhận" : null,
             status == OrderStatus.DELIVERED ? NOW : null,
             NOW,
+            status == OrderStatus.PENDING,
             new OrderMoneySummary(17_600_000L, 0L, 0L, 0L, 17_600_000L),
             List.of(new OrderItemResponse(
                 100L, id, 10L, 1L, "A32", "Mẫu A15", "i5 / 32 / 512", 17_900_000L, 1, 17_900_000L, 12,

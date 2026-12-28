@@ -4,6 +4,7 @@ import com.laptopstore.order.repository.OrderActor;
 import com.laptopstore.order.repository.OrderActorResolver;
 import com.laptopstore.review.dto.CreateReviewRequest;
 import com.laptopstore.review.dto.ProductReviewSummaryResponse;
+import com.laptopstore.review.dto.PublicReviewResponse;
 import com.laptopstore.review.dto.ReviewResponse;
 import com.laptopstore.review.service.ReviewService;
 import jakarta.validation.Valid;
@@ -30,7 +31,7 @@ public class ReviewController {
     }
 
     @GetMapping("/products/{productId}/reviews")
-    public List<ReviewResponse> listProductReviews(@PathVariable("productId") Long productId) {
+    public List<PublicReviewResponse> listProductReviews(@PathVariable("productId") Long productId) {
         return reviewService.listProductReviews(productId);
     }
 

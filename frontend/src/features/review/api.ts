@@ -1,7 +1,7 @@
 import { isModuleMockEnabled } from '../../shared/api/featureFlags'
 import { httpClient } from '../../shared/api/httpClient'
 import { mockStore } from '../../shared/mock/mockStore'
-import type { Review } from './types'
+import type { PublicReview, Review } from './types'
 
 export interface ProductReviewSummary {
   productId: number
@@ -10,11 +10,18 @@ export interface ProductReviewSummary {
   ratingCounts: Record<number, number>
 }
 
-export async function fetchProductReviews(productId: number): Promise<Review[]> {
+export async function fetchProductReviews(productId: number): Promise<PublicReview[]> {
   if (isModuleMockEnabled('review')) {
-    return mockStore.listReviewsByProduct(productId)
+    return mockStore.listReviewsByProduct(productId).map(r => ({
+      id: r.id,
+      userName: r.userName,
+      sku: r.sku,
+      rating: r.rating,
+      body: r.body,
+      createdAt: r.createdAt,
+    }))
   }
-  const res = await httpClient.get<Review[]>(`/products/${productId}/reviews`)
+  const res = await httpClient.get<PublicReview[]>(`/products/${productId}/reviews`)
   return res.data
 }
 

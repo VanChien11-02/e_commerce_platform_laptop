@@ -10,6 +10,7 @@ import com.laptopstore.order.repository.OrderItemRepository;
 import com.laptopstore.order.repository.OrderRepository;
 import com.laptopstore.review.dto.CreateReviewRequest;
 import com.laptopstore.review.dto.ProductReviewSummaryResponse;
+import com.laptopstore.review.dto.PublicReviewResponse;
 import com.laptopstore.review.dto.ReviewResponse;
 import com.laptopstore.review.entity.Review;
 import com.laptopstore.review.exception.ReviewErrorCode;
@@ -160,6 +161,12 @@ class ReviewServiceTest {
         assertThat(summary.ratingCounts().get(5)).isEqualTo(2L);
         assertThat(summary.ratingCounts().get(4)).isEqualTo(1L);
         assertThat(summary.ratingCounts().get(1)).isEqualTo(0L);
+
+        List<PublicReviewResponse> publicReviews = reviewService.listProductReviews(10L);
+        assertThat(publicReviews).hasSize(3);
+        assertThat(publicReviews.getFirst()).isEqualTo(
+            new PublicReviewResponse(1L, "A", "A32", "i5", 5, "Tốt", NOW)
+        );
     }
 
     @Test

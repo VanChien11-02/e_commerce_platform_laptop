@@ -146,6 +146,12 @@ it('preserves mockStore parity for order and review reads/writes when mock mode 
   const productReviews = await fetchProductReviews(1)
   const summary = await fetchProductReviewSummary(1)
   expect(summary.reviewCount).toBe(productReviews.length)
+  if (productReviews.length > 0) {
+    expect(productReviews[0]).not.toHaveProperty('userId')
+    expect(productReviews[0]).not.toHaveProperty('orderId')
+    expect(productReviews[0]).not.toHaveProperty('orderItemId')
+    expect(productReviews[0]).not.toHaveProperty('visible')
+  }
 })
 
 it('Order and Review pages read via feature API modules instead of mockStore and Admin uses cancelAdminOrderAction', () => {

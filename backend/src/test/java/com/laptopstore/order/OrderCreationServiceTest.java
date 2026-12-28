@@ -19,6 +19,7 @@ import com.laptopstore.review.repository.ReviewRepository;
 import com.laptopstore.user.api.UserAccountApi;
 import com.laptopstore.user.dto.response.UserProfile;
 import com.laptopstore.user.entity.UserRole;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -27,12 +28,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -230,6 +234,36 @@ class OrderCreationServiceTest {
         assertThatThrownBy(() -> creationService.createOrder(badVoucher))
             .isInstanceOf(AppException.class)
             .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.INVALID_VOUCHER_SNAPSHOT));
+    }
+
+    @Test
+    void mapsDuplicateTransferCodeConstraintToConflictAndRethrowsUnknownConstraint() {
+        UUID key = UUID.randomUUID();
+        when(orderRepository.findByUserIdAndRequestKey(10L, key)).thenReturn(Optional.empty());
+        Instant validTime = vnInstant(2026, 12, 26, 10, 0, 0);
+
+        DataIntegrityViolationException dupTransfer = new DataIntegrityViolationException(
+            "duplicate transfer_code",
+            new ConstraintViolationException("dup", new SQLException("dup", "23505"), "orders_transfer_code_key")
+        );
+        when(orderRepository.saveAndFlush(any(Order.class))).thenThrow(dupTransfer);
+
+        assertThatThrownBy(() -> creationService.createOrder(qrCommand(key, validTime)))
+            .isInstanceOf(AppException.class)
+            .satisfies(ex -> {
+                AppException app = (AppException) ex;
+                assertThat(app.errorCode()).isEqualTo(OrderErrorCode.TRANSFER_CODE_CONFLICT);
+                assertThat(app.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+            });
+
+        DataIntegrityViolationException unknown = new DataIntegrityViolationException(
+            "other constraint",
+            new ConstraintViolationException("other", new SQLException("other", "23505"), "orders_unknown_key")
+        );
+        when(orderRepository.saveAndFlush(any(Order.class))).thenThrow(unknown);
+
+        assertThatThrownBy(() -> creationService.createOrder(qrCommand(key, validTime)))
+            .isSameAs(unknown);
     }
 
     private static CreateOrderCommand qrCommand(UUID key, Instant createdAt) {

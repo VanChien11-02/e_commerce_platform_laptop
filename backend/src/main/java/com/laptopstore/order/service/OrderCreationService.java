@@ -228,6 +228,9 @@ public class OrderCreationService {
                 if ("orders_order_code_key".equals(constraint)) {
                     throw new AppException(OrderErrorCode.ORDER_CODE_EXISTS, failure);
                 }
+                if ("orders_transfer_code_key".equals(constraint)) {
+                    throw new AppException(OrderErrorCode.TRANSFER_CODE_CONFLICT, failure);
+                }
             }
             throw failure;
         }
