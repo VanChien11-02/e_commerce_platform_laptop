@@ -1,6 +1,6 @@
 package com.laptopstore.payment;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.payment.config.PaymentProperties;
 import com.laptopstore.payment.dto.BankTransactionResponse;
 import com.laptopstore.payment.dto.ExpireOverdueResponse;
@@ -79,9 +79,9 @@ class PaymentServiceTest {
         new PaymentProperties.Scheduler(true, 60_000L)
     );
 
-    private static final PaymentActor OWNER = new PaymentActor(7L, "owner@example.com", "CUSTOMER", true);
-    private static final PaymentActor OTHER_USER = new PaymentActor(8L, "other@example.com", "CUSTOMER", true);
-    private static final PaymentActor ADMIN = new PaymentActor(1L, "admin@example.com", "ADMIN", true);
+    private static final PaymentActor OWNER = new PaymentActor(7L, "CUSTOMER");
+    private static final PaymentActor OTHER_USER = new PaymentActor(8L, "CUSTOMER");
+    private static final PaymentActor ADMIN = new PaymentActor(1L, "ADMIN");
 
     @Mock
     private PaymentClock paymentClock;
@@ -263,7 +263,7 @@ class PaymentServiceTest {
         when(bankTransactionRepository.existsByReceivingAccountAndBankReference("VCB-0123456789", "FT26360ABC"))
             .thenReturn(false);
         when(paymentClock.now()).thenReturn(NOW_BETWEEN_PAY_BY_AND_HOLD);
-        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> {
+        when(bankTransactionRepository.saveAndFlush(any(BankTransaction.class))).thenAnswer(inv -> {
             BankTransaction tx = inv.getArgument(0);
             tx.setId(50L);
             return tx;
@@ -382,7 +382,7 @@ class PaymentServiceTest {
         inOrder.verify(bankTransactionRepository).findAllByIdsOrOrderIdOrderByIdAscForUpdate(List.of(102L), 10L);
         inOrder.verify(paymentClock).now();
         inOrder.verify(orderPaymentPort).expireQrOrder(10L, HOLD_UNTIL, 1L, "Hết hạn giữ hàng QR (30 phút)");
-        inOrder.verify(bankTransactionRepository).saveAll(anyList());
+        inOrder.verify(bankTransactionRepository).saveAllAndFlush(anyList());
 
         assertThat(resp.outcome()).isEqualTo(VerifyQrOutcome.EXPIRED_LATE_PAYMENT);
         assertThat(resp.orderStatus()).isEqualTo("CANCELLED");
@@ -564,7 +564,7 @@ class PaymentServiceTest {
         );
 
         // Pending update must NEVER set refundReference/refundedBy/refundedAt even if provided non-blank
-        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bankTransactionRepository.saveAndFlush(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
         BankTransactionResponse pendingResp = service.updateRefund(
             102L,
             1L,
@@ -616,12 +616,12 @@ class PaymentServiceTest {
             HttpStatus.CONFLICT,
             "REFUND_EXCEEDS_OVERPAYMENT"
         );
-        verify(bankTransactionRepository, never()).save(any());
+        verify(bankTransactionRepository, never()).saveAndFlush(any());
 
         // Chốt đúng 400.000đ (chỉ hoàn phần chênh lệch, không bắt hoàn toàn bộ 18.000.000đ) -> thành công
         when(bankTransactionRepository.existsByRefundReference("RF-400K")).thenReturn(false);
         when(paymentClock.now()).thenReturn(NOW_AFTER_HOLD);
-        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bankTransactionRepository.saveAndFlush(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
         BankTransactionResponse resp = service.updateRefund(
             101L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 400_000L, "rf-400k", "Hoàn đủ phần thừa")
@@ -644,7 +644,7 @@ class PaymentServiceTest {
         when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(confirmed));
         when(bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(10L)).thenReturn(List.of(tx1, tx2, tx3));
         when(paymentClock.now()).thenReturn(NOW_AFTER_HOLD);
-        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bankTransactionRepository.saveAndFlush(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
         // tx3: chặn giảm PENDING hoặc chốt thiếu 1M, cho chốt đúng 3M
         when(bankTransactionRepository.findOrderRefById(103L))
@@ -716,7 +716,7 @@ class PaymentServiceTest {
 
         when(bankTransactionRepository.existsByRefundReference("RF-N2")).thenReturn(false);
         when(paymentClock.now()).thenReturn(NOW_AFTER_HOLD);
-        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bankTransactionRepository.saveAndFlush(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
         BankTransactionResponse resp = service.updateRefund(
             104L, 1L, new UpdateRefundRequest(RefundStatus.REFUNDED, 400_000L, "RF-N2", "Hoàn đúng phần thừa")
         );
@@ -734,7 +734,7 @@ class PaymentServiceTest {
         when(orderPaymentPort.lockOrderAndVariants(10L)).thenReturn(Optional.of(cancelled));
         when(bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(10L)).thenReturn(List.of(cTx1, cTx2));
         when(paymentClock.now()).thenReturn(NOW_AFTER_HOLD);
-        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bankTransactionRepository.saveAndFlush(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
         when(bankTransactionRepository.findOrderRefById(111L))
             .thenReturn(Optional.of(new BankTransactionOrderRef(111L, 10L)));
@@ -815,7 +815,7 @@ class PaymentServiceTest {
 
         when(bankTransactionRepository.existsByRefundReference("REF-999")).thenReturn(false);
         when(paymentClock.now()).thenReturn(NOW_AFTER_HOLD);
-        when(bankTransactionRepository.save(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bankTransactionRepository.saveAndFlush(any(BankTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
         BankTransactionResponse resp = service.updateRefund(
             101L,
@@ -962,8 +962,8 @@ class PaymentServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(status);
-                assertThat(appEx.getCode()).isEqualTo(code);
+                assertThat(appEx.errorCode().status()).isEqualTo(status);
+                assertThat(appEx.errorCode().code()).isEqualTo(code);
             });
     }
 

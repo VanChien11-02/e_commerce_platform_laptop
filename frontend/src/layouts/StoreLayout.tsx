@@ -1,6 +1,7 @@
 import { Laptop, LogOut, Mail, Package, Phone, Search, Shield, ShoppingBag, User as UserIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { useAuth } from '../shared/auth/AuthContext'
 import { mockStore } from '../shared/mock/mockStore'
 import { STORE_BANK_INFO } from '../shared/mock/seedData'
@@ -46,7 +47,8 @@ export function StoreLayout() {
     toast(`Đã ghi nhận email ${email} nhận thông báo ưu đãi cuối tuần (mô phỏng).`, 'success')
   }
 
-  const cartCount = user
+  const shopping = isModuleMockEnabled('auth') && user?.role !== 'ADMIN'
+  const cartCount = shopping && user
     ? mockStore.getCart(user.id).reduce((sum, item) => sum + item.quantity, 0)
     : 0
 
@@ -105,7 +107,7 @@ export function StoreLayout() {
               Danh mục
             </NavLink>
 
-            {user && (
+            {shopping && user && (
               <NavLink
                 to="/orders"
                 className={({ isActive }) =>
@@ -118,7 +120,7 @@ export function StoreLayout() {
               </NavLink>
             )}
 
-            <Link
+            {shopping && <Link
               id="store-cart"
               to="/cart"
               className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-2 text-white hover:bg-blue-500 transition"
@@ -126,7 +128,7 @@ export function StoreLayout() {
               <ShoppingBag size={15} />
               <span className={isHome ? 'max-sm:sr-only' : undefined}>Giỏ hàng</span>
               <span className="font-code rounded-full bg-white/20 px-1.5 py-0.2 text-[11px]">{cartCount}</span>
-            </Link>
+            </Link>}
 
             {user ? (
               <div className="flex items-center gap-1.5">
@@ -149,8 +151,9 @@ export function StoreLayout() {
                 <button
                   type="button"
                   onClick={() => {
-                    logout()
-                    toast('Đã đăng xuất tài khoản.', 'info')
+                    void logout()
+                      .then(() => toast('Đã đăng xuất tài khoản.', 'info'))
+                      .catch(() => toast('Đã thoát trên tab này. Máy chủ chưa xác nhận đăng xuất.', 'error'))
                   }}
                   className="rounded-full border border-white/15 p-2 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
                   title="Đăng xuất"

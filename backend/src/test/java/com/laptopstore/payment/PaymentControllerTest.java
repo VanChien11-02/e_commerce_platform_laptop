@@ -1,7 +1,8 @@
 package com.laptopstore.payment;
 
-import com.laptopstore.common.AppException;
-import com.laptopstore.common.GlobalExceptionHandler;
+import com.laptopstore.auth.api.SessionValidationApi;
+import com.laptopstore.common.exception.AppException;
+import com.laptopstore.common.exception.GlobalExceptionHandler;
 import com.laptopstore.config.SecurityConfig;
 import com.laptopstore.payment.controller.AdminPaymentController;
 import com.laptopstore.payment.controller.CustomerPaymentController;
@@ -19,6 +20,7 @@ import com.laptopstore.payment.dto.VerifyQrOrderResponse;
 import com.laptopstore.payment.dto.VerifyQrOutcome;
 import com.laptopstore.payment.entity.BankTransactionStatus;
 import com.laptopstore.payment.entity.RefundStatus;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.payment.repository.PaymentActor;
 import com.laptopstore.payment.repository.PaymentActorResolver;
 import com.laptopstore.payment.service.PaymentService;
@@ -28,9 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -55,13 +56,17 @@ class PaymentControllerTest {
     private static final Instant PAY_BY = Instant.parse("2026-12-26T03:15:00Z");
     private static final Instant HOLD_UNTIL = Instant.parse("2026-12-26T03:30:00Z");
 
-    private static final PaymentActor CUSTOMER_ACTOR =
-        new PaymentActor(20L, "customer@laptopstore.vn", "CUSTOMER", true);
-    private static final PaymentActor ADMIN_ACTOR =
-        new PaymentActor(99L, "admin@laptopstore.vn", "ADMIN", true);
+    private static final PaymentActor CUSTOMER_ACTOR = new PaymentActor(20L, "CUSTOMER");
+    private static final PaymentActor ADMIN_ACTOR = new PaymentActor(99L, "ADMIN");
 
     @Autowired
     private MockMvc mvc;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private SessionValidationApi sessionValidationApi;
 
     @MockitoBean
     private PaymentService paymentService;
@@ -72,22 +77,30 @@ class PaymentControllerTest {
     @Test
     void anonymousCannotAccessCustomerOrAdminPaymentEndpoints() throws Exception {
         mvc.perform(get("/api/v1/orders/1/payment"))
-            .andExpect(status().isUnauthorized());
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.status").value(401))
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+            .andExpect(jsonPath("$.message").isString())
+            .andExpect(jsonPath("$.fieldErrors").isMap());
 
         mvc.perform(get("/api/v1/admin/payments/orders"))
-            .andExpect(status().isUnauthorized());
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.status").value(401))
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
 
         verifyNoInteractions(paymentService, paymentActorResolver);
     }
 
     @Test
-    void customerCannotAccessAdminPaymentEndpoints() throws Exception {
+    void wrongRoleWithValidCsrfReturnsAccessDenied() throws Exception {
         mvc.perform(get("/api/v1/admin/payments/orders")
-                .with(user("customer@laptopstore.vn").roles("CUSTOMER")))
-            .andExpect(status().isForbidden());
+                .with(user("20").roles("CUSTOMER")))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
 
         mvc.perform(post("/api/v1/admin/payments/transactions")
-                .with(user("customer@laptopstore.vn").roles("CUSTOMER"))
+                .with(user("20").roles("CUSTOMER"))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -99,14 +112,63 @@ class PaymentControllerTest {
                       "content": "LT1042"
                     }
                     """))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        mvc.perform(post("/api/v1/orders/10/payment/report")
+                .with(user("99").roles("ADMIN"))
+                .with(csrf()))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        verifyNoInteractions(paymentService, paymentActorResolver);
+    }
+
+    @Test
+    void missingCsrfOnWriteEndpointsReturnsCsrfInvalid() throws Exception {
+        mvc.perform(post("/api/v1/orders/10/payment/report")
+                .with(user("20").roles("CUSTOMER")))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        mvc.perform(post("/api/v1/admin/payments/transactions")
+                .with(user("99").roles("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "receivingAccount": "VCB-123456",
+                      "bankReference": "BANK01",
+                      "amount": 15000000,
+                      "creditedAt": "2026-12-26T03:00:00Z",
+                      "content": "LT1042"
+                    }
+                    """))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        mvc.perform(patch("/api/v1/admin/payments/transactions/1/refund")
+                .with(user("99").roles("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "status": "PENDING",
+                      "refundAmount": 500000
+                    }
+                    """))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
 
         verifyNoInteractions(paymentService, paymentActorResolver);
     }
 
     @Test
     void customerCanGetOrderPaymentDetail() throws Exception {
-        when(paymentActorResolver.resolve(any(Authentication.class))).thenReturn(CUSTOMER_ACTOR);
+        when(paymentActorResolver.requireCurrentActor()).thenReturn(CUSTOMER_ACTOR);
         OrderPaymentDetailResponse detail = new OrderPaymentDetailResponse(
             10L,
             "LT1042",
@@ -131,7 +193,7 @@ class PaymentControllerTest {
         when(paymentService.getOrderPaymentDetail(10L, CUSTOMER_ACTOR)).thenReturn(detail);
 
         mvc.perform(get("/api/v1/orders/10/payment")
-                .with(user("customer@laptopstore.vn").roles("CUSTOMER")))
+                .with(user("20").roles("CUSTOMER")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.orderId").value(10))
             .andExpect(jsonPath("$.orderCode").value("LT1042"))
@@ -144,7 +206,7 @@ class PaymentControllerTest {
 
     @Test
     void customerCanReportTransfer() throws Exception {
-        when(paymentActorResolver.resolve(any(Authentication.class))).thenReturn(CUSTOMER_ACTOR);
+        when(paymentActorResolver.requireCurrentActor()).thenReturn(CUSTOMER_ACTOR);
         ReportTransferResponse response = new ReportTransferResponse(
             10L,
             "LT1042",
@@ -158,7 +220,7 @@ class PaymentControllerTest {
         when(paymentService.reportTransfer(10L, CUSTOMER_ACTOR)).thenReturn(response);
 
         mvc.perform(post("/api/v1/orders/10/payment/report")
-                .with(user("customer@laptopstore.vn").roles("CUSTOMER"))
+                .with(user("20").roles("CUSTOMER"))
                 .with(csrf()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.orderId").value(10))
@@ -170,15 +232,17 @@ class PaymentControllerTest {
 
     @Test
     void customerGetsForbiddenWhenServiceRejectsAccess() throws Exception {
-        when(paymentActorResolver.resolve(any(Authentication.class))).thenReturn(CUSTOMER_ACTOR);
+        when(paymentActorResolver.requireCurrentActor()).thenReturn(CUSTOMER_ACTOR);
         when(paymentService.getOrderPaymentDetail(10L, CUSTOMER_ACTOR))
-            .thenThrow(new AppException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền xem đơn hàng này."));
+            .thenThrow(new AppException(PaymentErrorCode.FORBIDDEN));
 
         mvc.perform(get("/api/v1/orders/10/payment")
-                .with(user("customer@laptopstore.vn").roles("CUSTOMER")))
+                .with(user("20").roles("CUSTOMER")))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.status").value(403))
-            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+            .andExpect(jsonPath("$.message").value(PaymentErrorCode.FORBIDDEN.message()))
+            .andExpect(jsonPath("$.fieldErrors").isMap());
     }
 
     @Test
@@ -206,7 +270,7 @@ class PaymentControllerTest {
             .thenReturn(List.of(tx));
 
         mvc.perform(get("/api/v1/admin/payments/orders")
-                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .with(user("99").roles("ADMIN"))
                 .param("status", "PENDING")
                 .param("paymentStatus", "PENDING_VERIFICATION"))
             .andExpect(status().isOk())
@@ -214,7 +278,7 @@ class PaymentControllerTest {
             .andExpect(jsonPath("$[0].paymentStatus").value("PENDING_VERIFICATION"));
 
         mvc.perform(get("/api/v1/admin/payments/transactions")
-                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .with(user("99").roles("ADMIN"))
                 .param("status", "UNMATCHED")
                 .param("refundStatus", "NONE")
                 .param("orderId", "10")
@@ -230,13 +294,13 @@ class PaymentControllerTest {
 
     @Test
     void adminCanRecordBankTransaction() throws Exception {
-        when(paymentActorResolver.resolve(any(Authentication.class))).thenReturn(ADMIN_ACTOR);
+        when(paymentActorResolver.requireCurrentActor()).thenReturn(ADMIN_ACTOR);
         BankTransactionResponse created = sampleTransaction(1L, "BANK01", "LT1042", BankTransactionStatus.UNMATCHED, RefundStatus.NONE, 0L);
         when(paymentService.recordBankTransaction(eq(ADMIN_ACTOR.id()), any(RecordBankTransactionRequest.class)))
             .thenReturn(created);
 
         mvc.perform(post("/api/v1/admin/payments/transactions")
-                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .with(user("99").roles("ADMIN"))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -261,9 +325,9 @@ class PaymentControllerTest {
     }
 
     @Test
-    void adminRecordBankTransactionValidationErrorReturnsFieldErrors() throws Exception {
+    void adminRecordBankTransactionValidationMalformedAndUnknownFieldErrorsUseSharedApiError() throws Exception {
         mvc.perform(post("/api/v1/admin/payments/transactions")
-                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .with(user("99").roles("ADMIN"))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -278,16 +342,91 @@ class PaymentControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.status").value(400))
             .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.message").isString())
             .andExpect(jsonPath("$.fieldErrors.bankReference").exists())
             .andExpect(jsonPath("$.fieldErrors.amount").exists());
+
+        mvc.perform(post("/api/v1/admin/payments/transactions")
+                .with(user("99").roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{broken-json"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.code").value("MALFORMED_JSON"))
+            .andExpect(jsonPath("$.fieldErrors").isMap());
+
+        mvc.perform(post("/api/v1/admin/payments/transactions")
+                .with(user("99").roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "receivingAccount": "VCB-123456",
+                      "bankReference": "BANK01",
+                      "amount": 15000000,
+                      "creditedAt": "2026-12-26T03:00:00Z",
+                      "content": "LT1042",
+                      "unexpectedField": true
+                    }
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         verifyNoInteractions(paymentService, paymentActorResolver);
     }
 
     @Test
+    void adminConflictErrorsReturn409WithStablePaymentErrorCodes() throws Exception {
+        when(paymentActorResolver.requireCurrentActor()).thenReturn(ADMIN_ACTOR);
+        when(paymentService.recordBankTransaction(eq(ADMIN_ACTOR.id()), any(RecordBankTransactionRequest.class)))
+            .thenThrow(new AppException(PaymentErrorCode.DUPLICATE_BANK_REF));
+
+        mvc.perform(post("/api/v1/admin/payments/transactions")
+                .with(user("99").roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "receivingAccount": "VCB-123456",
+                      "bankReference": "BANK01",
+                      "amount": 15000000,
+                      "creditedAt": "2026-12-26T03:00:00Z",
+                      "content": "LT1042"
+                    }
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.code").value("DUPLICATE_BANK_REF"))
+            .andExpect(jsonPath("$.message").value(PaymentErrorCode.DUPLICATE_BANK_REF.message()))
+            .andExpect(jsonPath("$.fieldErrors").isMap());
+
+        when(paymentService.updateRefund(eq(1L), eq(ADMIN_ACTOR.id()), any(UpdateRefundRequest.class)))
+            .thenThrow(new AppException(PaymentErrorCode.TRANSFER_LOCKED));
+
+        mvc.perform(patch("/api/v1/admin/payments/transactions/1/refund")
+                .with(user("99").roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "status": "REFUNDED",
+                      "refundAmount": 500000,
+                      "refundReference": "REF-001"
+                    }
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.code").value("TRANSFER_LOCKED"))
+            .andExpect(jsonPath("$.message").value(PaymentErrorCode.TRANSFER_LOCKED.message()))
+            .andExpect(jsonPath("$.fieldErrors").isMap());
+    }
+
+    @Test
     void adminVerifyQrOrderValidatesTransactionIdsAndConfirmsOrder() throws Exception {
         mvc.perform(post("/api/v1/admin/payments/orders/10/verify")
-                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .with(user("99").roles("ADMIN"))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -301,7 +440,7 @@ class PaymentControllerTest {
 
         verifyNoInteractions(paymentService, paymentActorResolver);
 
-        when(paymentActorResolver.resolve(any(Authentication.class))).thenReturn(ADMIN_ACTOR);
+        when(paymentActorResolver.requireCurrentActor()).thenReturn(ADMIN_ACTOR);
         VerifyQrOrderResponse verifyResponse = new VerifyQrOrderResponse(
             VerifyQrOutcome.CONFIRMED,
             "Xác nhận đơn hàng đã thanh toán thành công.",
@@ -320,7 +459,7 @@ class PaymentControllerTest {
             .thenReturn(verifyResponse);
 
         mvc.perform(post("/api/v1/admin/payments/orders/10/verify")
-                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .with(user("99").roles("ADMIN"))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -338,7 +477,7 @@ class PaymentControllerTest {
 
     @Test
     void adminCanUpdateRefundAndExpireOverdueOrders() throws Exception {
-        when(paymentActorResolver.resolve(any(Authentication.class))).thenReturn(ADMIN_ACTOR);
+        when(paymentActorResolver.requireCurrentActor()).thenReturn(ADMIN_ACTOR);
         BankTransactionResponse refunded = sampleTransaction(
             1L, "BANK01", "LT1042", BankTransactionStatus.VERIFIED, RefundStatus.REFUNDED, 500000L
         );
@@ -353,7 +492,7 @@ class PaymentControllerTest {
             .thenReturn(new ExpireOverdueResponse(2, List.of(11L, 12L)));
 
         mvc.perform(patch("/api/v1/admin/payments/transactions/1/refund")
-                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .with(user("99").roles("ADMIN"))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -370,7 +509,7 @@ class PaymentControllerTest {
             .andExpect(jsonPath("$.refundAmount").value(500000));
 
         mvc.perform(post("/api/v1/admin/payments/expire-overdue")
-                .with(user("admin@laptopstore.vn").roles("ADMIN"))
+                .with(user("99").roles("ADMIN"))
                 .with(csrf()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.expiredCount").value(2))

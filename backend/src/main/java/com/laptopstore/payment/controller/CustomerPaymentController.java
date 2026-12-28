@@ -5,7 +5,6 @@ import com.laptopstore.payment.dto.ReportTransferResponse;
 import com.laptopstore.payment.repository.PaymentActor;
 import com.laptopstore.payment.repository.PaymentActorResolver;
 import com.laptopstore.payment.service.PaymentService;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,20 +27,14 @@ public class CustomerPaymentController {
     }
 
     @GetMapping
-    public OrderPaymentDetailResponse getOrderPaymentDetail(
-        @PathVariable Long orderId,
-        Authentication authentication
-    ) {
-        PaymentActor actor = paymentActorResolver.resolve(authentication);
+    public OrderPaymentDetailResponse getOrderPaymentDetail(@PathVariable Long orderId) {
+        PaymentActor actor = paymentActorResolver.requireCurrentActor();
         return paymentService.getOrderPaymentDetail(orderId, actor);
     }
 
     @PostMapping("/report")
-    public ReportTransferResponse reportTransfer(
-        @PathVariable Long orderId,
-        Authentication authentication
-    ) {
-        PaymentActor actor = paymentActorResolver.resolve(authentication);
+    public ReportTransferResponse reportTransfer(@PathVariable Long orderId) {
+        PaymentActor actor = paymentActorResolver.requireCurrentActor();
         return paymentService.reportTransfer(orderId, actor);
     }
 }

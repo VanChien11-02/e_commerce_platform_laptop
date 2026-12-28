@@ -3,10 +3,12 @@ package com.laptopstore.payment.service;
 import com.laptopstore.payment.entity.BankTransaction;
 import com.laptopstore.payment.entity.BankTransactionStatus;
 import com.laptopstore.payment.entity.RefundStatus;
+import com.laptopstore.payment.exception.PaymentDbExceptions;
 import com.laptopstore.payment.port.OrderRefundHook;
 import com.laptopstore.payment.repository.BankTransactionRepository;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,7 +37,11 @@ public class OrderRefundService implements OrderRefundHook {
             }
         }
         if (!updated.isEmpty()) {
-            bankTransactionRepository.saveAll(updated);
+            try {
+                bankTransactionRepository.saveAllAndFlush(updated);
+            } catch (DataAccessException ex) {
+                throw PaymentDbExceptions.translate(ex);
+            }
         }
         return updated.size();
     }

@@ -63,7 +63,7 @@ class OrderRefundServiceTest {
         assertThat(updatedCount).isEqualTo(2);
 
         ArgumentCaptor<List<BankTransaction>> savedCaptor = ArgumentCaptor.forClass(List.class);
-        verify(bankTransactionRepository).saveAll(savedCaptor.capture());
+        verify(bankTransactionRepository).saveAllAndFlush(savedCaptor.capture());
         assertThat(savedCaptor.getValue()).containsExactly(noneTx, partialPendingTx);
 
         assertThat(noneTx.getRefundStatus()).isEqualTo(RefundStatus.PENDING);
@@ -94,7 +94,7 @@ class OrderRefundServiceTest {
         assertThat(unmatched.getRefundAmount()).isZero();
         assertThat(unmatched.getNote()).isEqualTo("Chưa khớp");
         assertThat(refunded.getRefundStatus()).isEqualTo(RefundStatus.REFUNDED);
-        verify(bankTransactionRepository, never()).saveAll(anyList());
+        verify(bankTransactionRepository, never()).saveAllAndFlush(anyList());
     }
 
     private static BankTransaction tx(

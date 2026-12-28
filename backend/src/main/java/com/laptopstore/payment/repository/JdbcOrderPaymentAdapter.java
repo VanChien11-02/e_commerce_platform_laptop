@@ -1,6 +1,7 @@
 package com.laptopstore.payment.repository;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.payment.port.LockedQrOrder;
 import com.laptopstore.payment.port.OrderPaymentDetailView;
 import com.laptopstore.payment.port.OrderPaymentPort;
@@ -18,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.context.annotation.Fallback;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SqlParameterValue;
@@ -299,11 +299,7 @@ public class JdbcOrderPaymentAdapter implements OrderPaymentPort {
         OffsetDateTime paidAtUtc = toOffsetDateTime(paidAt);
         int updated = jdbcTemplate.update(CONFIRM_QR_ORDER_PAID_SQL, paidAtUtc, orderId);
         if (updated != 1) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "ORDER_STATE_CONFLICT",
-                "Đơn hàng không còn ở trạng thái chờ thanh toán QR để xác nhận."
-            );
+            throw new AppException(PaymentErrorCode.ORDER_STATE_CONFLICT);
         }
         jdbcTemplate.update(INSERT_CONFIRMED_HISTORY_SQL, orderId, adminId, reason, paidAtUtc);
     }
@@ -313,11 +309,7 @@ public class JdbcOrderPaymentAdapter implements OrderPaymentPort {
         OffsetDateTime expiredAtUtc = toOffsetDateTime(expiredAt);
         int updated = jdbcTemplate.update(EXPIRE_QR_ORDER_SQL, reason, orderId);
         if (updated != 1) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "ORDER_STATE_CONFLICT",
-                "Đơn hàng không còn ở trạng thái chờ thanh toán QR để hủy quá hạn."
-            );
+            throw new AppException(PaymentErrorCode.ORDER_STATE_CONFLICT);
         }
         jdbcTemplate.update(
             INSERT_CANCELLED_HISTORY_SQL,

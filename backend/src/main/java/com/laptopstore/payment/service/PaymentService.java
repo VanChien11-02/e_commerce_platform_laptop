@@ -1,6 +1,6 @@
 package com.laptopstore.payment.service;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.payment.config.PaymentProperties;
 import com.laptopstore.payment.dto.BankInfoResponse;
 import com.laptopstore.payment.dto.BankTransactionResponse;
@@ -17,6 +17,8 @@ import com.laptopstore.payment.dto.VerifyQrOutcome;
 import com.laptopstore.payment.entity.BankTransaction;
 import com.laptopstore.payment.entity.BankTransactionStatus;
 import com.laptopstore.payment.entity.RefundStatus;
+import com.laptopstore.payment.exception.PaymentDbExceptions;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.payment.port.LockedQrOrder;
 import com.laptopstore.payment.port.OrderPaymentDetailView;
 import com.laptopstore.payment.port.OrderPaymentPort;
@@ -38,7 +40,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -96,10 +98,10 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public OrderPaymentDetailResponse getOrderPaymentDetail(Long orderId, PaymentActor actor) {
         OrderPaymentDetailView detail = orderPaymentPort.findOrderPaymentDetail(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
 
         if (!actor.isAdmin() && !Objects.equals(actor.id(), detail.userId())) {
-            throw new AppException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền xem đơn hàng này.");
+            throw new AppException(PaymentErrorCode.FORBIDDEN);
         }
 
         Instant serverNow = paymentClock.now();
@@ -146,14 +148,14 @@ public class PaymentService {
     @Transactional
     public ReportTransferResponse reportTransfer(Long orderId, PaymentActor actor) {
         LockedQrOrder order = orderPaymentPort.lockOrderAndVariants(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
 
         if (!Objects.equals(actor.id(), order.userId())) {
-            throw new AppException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Chỉ chủ đơn hàng mới có thể báo đã chuyển khoản.");
+            throw new AppException(PaymentErrorCode.FORBIDDEN);
         }
 
         if (!PAYMENT_METHOD_QR.equals(order.paymentMethod()) || !ORDER_STATUS_PENDING.equals(order.status())) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_STATE", "Đơn hàng không ở trạng thái chờ thanh toán QR.");
+            throw new AppException(PaymentErrorCode.INVALID_QR_STATE);
         }
 
         Instant dbNow = paymentClock.now();
@@ -171,15 +173,15 @@ public class PaymentService {
                     true
                 );
             }
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_STATE", "Đơn hàng đã quá thời gian giữ hàng.");
+            throw new AppException(PaymentErrorCode.INVALID_QR_STATE);
         }
 
         if (!PAYMENT_STATUS_UNPAID.equals(order.paymentStatus())) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_STATE", "Đơn hàng không thể báo chuyển khoản ở trạng thái hiện tại.");
+            throw new AppException(PaymentErrorCode.INVALID_QR_STATE);
         }
 
         if (order.payBy() == null || !dbNow.isBefore(order.payBy())) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "QR_PAYBY_EXPIRED", "Đã hết thời gian 15 phút để báo đã chuyển khoản.");
+            throw new AppException(PaymentErrorCode.QR_PAYBY_EXPIRED);
         }
 
         orderPaymentPort.markReported(orderId, dbNow);
@@ -234,7 +236,7 @@ public class PaymentService {
     @Transactional
     public BankTransactionResponse recordBankTransaction(Long adminId, RecordBankTransactionRequest request) {
         if (request == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Thiếu thông tin giao dịch ngân hàng.");
+            throw new AppException(PaymentErrorCode.INVALID_PARAMETER);
         }
 
         String receivingAccount = request.receivingAccount() == null ? "" : request.receivingAccount().trim();
@@ -242,15 +244,15 @@ public class PaymentService {
             ? ""
             : request.bankReference().trim().toUpperCase(Locale.ROOT);
         if (receivingAccount.isEmpty() || bankReference.isEmpty() || request.creditedAt() == null || request.content() == null) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Thông tin giao dịch ngân hàng không hợp lệ.");
+            throw new AppException(PaymentErrorCode.INVALID_PARAMETER);
         }
 
         if (request.amount() == null || request.amount() <= 0) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_AMOUNT", "Số tiền giao dịch phải lớn hơn 0.");
+            throw new AppException(PaymentErrorCode.INVALID_AMOUNT);
         }
 
         if (bankTransactionRepository.existsByReceivingAccountAndBankReference(receivingAccount, bankReference)) {
-            throw new AppException(HttpStatus.CONFLICT, "DUPLICATE_BANK_REF", "Mã tham chiếu ngân hàng đã tồn tại trên tài khoản nhận này.");
+            throw new AppException(PaymentErrorCode.DUPLICATE_BANK_REF);
         }
 
         String content = request.content().trim();
@@ -269,7 +271,7 @@ public class PaymentService {
         tx.setRecordedAt(paymentClock.now());
         tx.setNote(note);
 
-        return BankTransactionResponse.fromEntity(bankTransactionRepository.save(tx));
+        return BankTransactionResponse.fromEntity(saveAndFlushTranslating(tx));
     }
 
     @Transactional
@@ -277,10 +279,10 @@ public class PaymentService {
         List<Long> uniqueIds = extractUniqueTransactionIds(request);
 
         LockedQrOrder order = orderPaymentPort.lockOrderAndVariants(orderId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng."));
+            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
 
         if (!PAYMENT_METHOD_QR.equals(order.paymentMethod())) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "NOT_QR_ORDER", "Chỉ hỗ trợ đối chiếu thanh toán cho đơn hàng QR.");
+            throw new AppException(PaymentErrorCode.NOT_QR_ORDER);
         }
 
         List<BankTransaction> lockedTxs = bankTransactionRepository.findAllByIdsOrOrderIdOrderByIdAscForUpdate(uniqueIds, orderId);
@@ -293,16 +295,16 @@ public class PaymentService {
         for (Long txId : uniqueIds) {
             BankTransaction tx = lockedById.get(txId);
             if (tx == null) {
-                throw new AppException(HttpStatus.NOT_FOUND, "TX_NOT_FOUND", "Không tìm thấy giao dịch ngân hàng #" + txId + ".");
+                throw new AppException(PaymentErrorCode.TX_NOT_FOUND);
             }
             if (tx.getRefundStatus() == RefundStatus.REFUNDED) {
-                throw new AppException(HttpStatus.CONFLICT, "TRANSFER_LOCKED", "Giao dịch #" + txId + " đã hoàn tiền và bị khóa.");
+                throw new AppException(PaymentErrorCode.TRANSFER_LOCKED);
             }
             if (tx.getOrderId() != null || tx.getStatus() == BankTransactionStatus.VERIFIED) {
-                throw new AppException(HttpStatus.CONFLICT, "TX_ALREADY_USED", "Giao dịch #" + txId + " đã được khớp với một đơn hàng.");
+                throw new AppException(PaymentErrorCode.TX_ALREADY_USED);
             }
             if (tx.getRefundStatus() == RefundStatus.PENDING) {
-                throw new AppException(HttpStatus.CONFLICT, "TX_REFUND_IN_PROGRESS", "Giao dịch #" + txId + " đang trong quá trình chờ hoàn tiền.");
+                throw new AppException(PaymentErrorCode.TX_REFUND_IN_PROGRESS);
             }
             selectedTxs.add(tx);
         }
@@ -319,7 +321,7 @@ public class PaymentService {
 
         if (ORDER_STATUS_PENDING.equals(order.status())) {
             if (order.holdUntil() == null) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_STATE", "Đơn hàng QR thiếu thời hạn giữ hàng.");
+                throw new AppException(PaymentErrorCode.INVALID_QR_STATE);
             }
             if (!order.holdUntil().isAfter(dbNow)) {
                 return handleExpiredLatePayment(order, adminId, dbNow, existingVerifiedTxs, selectedTxs, allVerified);
@@ -356,27 +358,27 @@ public class PaymentService {
             );
         }
 
-        throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_QR_STATE", "Trạng thái đơn hàng không hợp lệ để đối chiếu QR.");
+        throw new AppException(PaymentErrorCode.INVALID_QR_STATE);
     }
 
     @Transactional
     public BankTransactionResponse updateRefund(Long txId, Long adminId, UpdateRefundRequest request) {
         if (request == null || (request.status() != RefundStatus.PENDING && request.status() != RefundStatus.REFUNDED)) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_REFUND_STATUS", "Trạng thái hoàn tiền chỉ chấp nhận PENDING hoặc REFUNDED.");
+            throw new AppException(PaymentErrorCode.INVALID_REFUND_STATUS);
         }
         if (request.refundAmount() == null || request.refundAmount() <= 0) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_REFUND_AMOUNT", "Số tiền hoàn phải lớn hơn 0.");
+            throw new AppException(PaymentErrorCode.INVALID_REFUND_AMOUNT);
         }
 
         String refundRef = request.refundReference() == null
             ? null
             : request.refundReference().trim().toUpperCase(Locale.ROOT);
         if (request.status() == RefundStatus.REFUNDED && (refundRef == null || refundRef.isEmpty())) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "REFUND_REF_REQUIRED", "Bắt buộc nhập mã tham chiếu hoàn tiền khi đánh dấu REFUNDED.");
+            throw new AppException(PaymentErrorCode.REFUND_REF_REQUIRED);
         }
 
         BankTransactionOrderRef orderRef = bankTransactionRepository.findOrderRefById(txId)
-            .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "TX_NOT_FOUND", "Không tìm thấy giao dịch ngân hàng."));
+            .orElseThrow(() -> new AppException(PaymentErrorCode.TX_NOT_FOUND));
 
         Long initialOrderId = orderRef.orderId();
         LockedQrOrder lockedOrder = null;
@@ -385,26 +387,26 @@ public class PaymentService {
 
         if (initialOrderId != null) {
             lockedOrder = orderPaymentPort.lockOrderAndVariants(initialOrderId)
-                .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng liên kết."));
+                .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
             orderTxs = bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(initialOrderId);
             tx = orderTxs.stream()
                 .filter(candidate -> txId.equals(candidate.getId()))
                 .findFirst()
-                .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "TX_NOT_FOUND", "Không tìm thấy giao dịch ngân hàng."));
+                .orElseThrow(() -> new AppException(PaymentErrorCode.TX_NOT_FOUND));
         } else {
             tx = bankTransactionRepository.findByIdForUpdate(txId)
-                .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "TX_NOT_FOUND", "Không tìm thấy giao dịch ngân hàng."));
+                .orElseThrow(() -> new AppException(PaymentErrorCode.TX_NOT_FOUND));
             if (tx.getOrderId() != null) {
-                throw new AppException(HttpStatus.CONFLICT, "DATA_CONFLICT", "Giao dịch vừa được khớp với đơn hàng khác, vui lòng thử lại.");
+                throw new AppException(PaymentErrorCode.DATA_CONFLICT);
             }
         }
 
         if (tx.getRefundStatus() == RefundStatus.REFUNDED) {
-            throw new AppException(HttpStatus.CONFLICT, "TRANSFER_LOCKED", "Giao dịch đã hoàn tiền và bị khóa.");
+            throw new AppException(PaymentErrorCode.TRANSFER_LOCKED);
         }
 
         if (request.refundAmount() > tx.getAmount()) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_REFUND_AMOUNT", "Số tiền hoàn không được vượt quá số tiền giao dịch.");
+            throw new AppException(PaymentErrorCode.INVALID_REFUND_AMOUNT);
         }
 
         if (lockedOrder != null) {
@@ -415,7 +417,7 @@ public class PaymentService {
 
         if (request.status() == RefundStatus.REFUNDED) {
             if (bankTransactionRepository.existsByRefundReference(refundRef)) {
-                throw new AppException(HttpStatus.CONFLICT, "DUPLICATE_REFUND_REF", "Mã tham chiếu hoàn tiền đã tồn tại.");
+                throw new AppException(PaymentErrorCode.DUPLICATE_REFUND_REF);
             }
             tx.setRefundReference(refundRef);
             tx.setRefundedBy(adminId);
@@ -428,7 +430,7 @@ public class PaymentService {
             tx.setNote(appendNote(tx.getNote(), request.note()));
         }
 
-        return BankTransactionResponse.fromEntity(bankTransactionRepository.save(tx));
+        return BankTransactionResponse.fromEntity(saveAndFlushTranslating(tx));
     }
 
     public ExpireOverdueResponse expireOverdueQrOrders(Long actorId) {
@@ -493,7 +495,7 @@ public class PaymentService {
             tx.setNote(appendNote(tx.getNote(), lateNote));
             mutated.add(tx);
         }
-        bankTransactionRepository.saveAll(mutated);
+        saveAllAndFlushTranslating(mutated);
 
         return buildVerifyResponse(
             VerifyQrOutcome.EXPIRED_LATE_PAYMENT,
@@ -525,7 +527,7 @@ public class PaymentService {
             tx.setRefundAmount(tx.getAmount());
             tx.setNote(appendNote(tx.getNote(), txNote));
         }
-        bankTransactionRepository.saveAll(selectedTxs);
+        saveAllAndFlushTranslating(selectedTxs);
 
         return buildVerifyResponse(
             outcome,
@@ -554,7 +556,7 @@ public class PaymentService {
         long netMatched = computeNetMatched(allVerified);
         if (netMatched < order.totalDue()) {
             orderPaymentPort.markReviewRequired(order.id());
-            bankTransactionRepository.saveAll(selectedTxs);
+            saveAllAndFlushTranslating(selectedTxs);
             long missing = order.totalDue() - netMatched;
             return buildVerifyResponse(
                 VerifyQrOutcome.UNDERPAID_REVIEW_REQUIRED,
@@ -586,7 +588,7 @@ public class PaymentService {
             }
         }
 
-        bankTransactionRepository.saveAll(selectedTxs);
+        saveAllAndFlushTranslating(selectedTxs);
         String confirmReason = excess > 0
             ? "Đối chiếu thanh toán QR thành công (chuyển thừa " + excess + " đ chờ hoàn)"
             : "Đối chiếu thanh toán QR thành công";
@@ -613,18 +615,10 @@ public class PaymentService {
         long requestedRefundAmount
     ) {
         if (tx.getRefundStatus() == RefundStatus.PENDING && requestedRefundAmount < tx.getRefundAmount()) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "REFUND_AMOUNT_INSUFFICIENT",
-                "Không được giảm hoặc chốt thiếu số tiền đang chờ hoàn (" + tx.getRefundAmount() + " đ)."
-            );
+            throw new AppException(PaymentErrorCode.REFUND_AMOUNT_INSUFFICIENT);
         }
         if (targetStatus == RefundStatus.REFUNDED && requestedRefundAmount < tx.getAmount()) {
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "REFUND_AMOUNT_INSUFFICIENT",
-                "Giao dịch chưa khớp đơn phải hoàn đủ toàn bộ số tiền giao dịch (" + tx.getAmount() + " đ)."
-            );
+            throw new AppException(PaymentErrorCode.REFUND_AMOUNT_INSUFFICIENT);
         }
     }
 
@@ -637,25 +631,17 @@ public class PaymentService {
     ) {
         String status = order.status();
         if (ORDER_STATUS_PENDING.equals(status)) {
-            throw new AppException(HttpStatus.CONFLICT, "ORDER_PENDING_REFUND_FORBIDDEN", "Không được hoàn tiền khi đơn hàng còn ở trạng thái PENDING.");
+            throw new AppException(PaymentErrorCode.ORDER_PENDING_REFUND_FORBIDDEN);
         }
         if (ORDER_STATUS_CANCELLED.equals(status)) {
             if (requestedRefundAmount < targetTx.getAmount()) {
-                throw new AppException(
-                    HttpStatus.CONFLICT,
-                    "REFUND_AMOUNT_INSUFFICIENT",
-                    "Đơn đã hủy phải hoàn đủ toàn bộ số tiền giao dịch (" + targetTx.getAmount() + " đ)."
-                );
+                throw new AppException(PaymentErrorCode.REFUND_AMOUNT_INSUFFICIENT);
             }
             return;
         }
         if (ORDER_STATUS_RETURNED.equals(status)) {
             if (targetTx.getRefundStatus() == RefundStatus.PENDING && requestedRefundAmount < targetTx.getRefundAmount()) {
-                throw new AppException(
-                    HttpStatus.CONFLICT,
-                    "REFUND_AMOUNT_INSUFFICIENT",
-                    "Không được giảm hoặc chốt thiếu số tiền đang chờ hoàn (" + targetTx.getRefundAmount() + " đ)."
-                );
+                throw new AppException(PaymentErrorCode.REFUND_AMOUNT_INSUFFICIENT);
             }
             return;
         }
@@ -677,29 +663,33 @@ public class PaymentService {
             long remainingExcess = totalReceived - order.totalDue() - otherRefunds;
             long projectedNet = totalReceived - otherRefunds - requestedRefundAmount;
             if (projectedNet < order.totalDue()) {
-                throw new AppException(
-                    HttpStatus.CONFLICT,
-                    "REFUND_EXCEEDS_OVERPAYMENT",
-                    "Số tiền hoàn vượt quá phần chuyển thừa; không thể làm hụt giá trị phải thu của đơn."
-                );
+                throw new AppException(PaymentErrorCode.REFUND_EXCEEDS_OVERPAYMENT);
             }
             if (targetTx.getRefundStatus() == RefundStatus.PENDING && requestedRefundAmount < targetTx.getRefundAmount()) {
-                throw new AppException(
-                    HttpStatus.CONFLICT,
-                    "REFUND_AMOUNT_INSUFFICIENT",
-                    "Không được giảm hoặc chốt thiếu số tiền đang chờ hoàn (" + targetTx.getRefundAmount() + " đ)."
-                );
+                throw new AppException(PaymentErrorCode.REFUND_AMOUNT_INSUFFICIENT);
             }
             if (targetStatus == RefundStatus.REFUNDED) {
                 long requiredRefund = Math.min(targetTx.getAmount(), Math.max(0L, remainingExcess));
                 if (requestedRefundAmount < requiredRefund) {
-                    throw new AppException(
-                        HttpStatus.CONFLICT,
-                        "REFUND_AMOUNT_INSUFFICIENT",
-                        "Số tiền chốt hoàn chưa đủ phần còn phải hoàn đã xác định (" + requiredRefund + " đ)."
-                    );
+                    throw new AppException(PaymentErrorCode.REFUND_AMOUNT_INSUFFICIENT);
                 }
             }
+        }
+    }
+
+    private BankTransaction saveAndFlushTranslating(BankTransaction tx) {
+        try {
+            return bankTransactionRepository.saveAndFlush(tx);
+        } catch (DataAccessException ex) {
+            throw PaymentDbExceptions.translate(ex);
+        }
+    }
+
+    private void saveAllAndFlushTranslating(List<BankTransaction> transactions) {
+        try {
+            bankTransactionRepository.saveAllAndFlush(transactions);
+        } catch (DataAccessException ex) {
+            throw PaymentDbExceptions.translate(ex);
         }
     }
 
@@ -763,12 +753,12 @@ public class PaymentService {
 
     private List<Long> extractUniqueTransactionIds(VerifyQrOrderRequest request) {
         if (request == null || request.transactionIds() == null || request.transactionIds().isEmpty()) {
-            throw new AppException(HttpStatus.BAD_REQUEST, "NO_TX_SELECTED", "Vui lòng chọn ít nhất một giao dịch ngân hàng.");
+            throw new AppException(PaymentErrorCode.NO_TX_SELECTED);
         }
         Set<Long> uniqueIds = new LinkedHashSet<>();
         for (Long txId : request.transactionIds()) {
             if (txId == null) {
-                throw new AppException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Danh sách giao dịch không được chứa giá trị rỗng.");
+                throw new AppException(PaymentErrorCode.INVALID_PARAMETER);
             }
             uniqueIds.add(txId);
         }

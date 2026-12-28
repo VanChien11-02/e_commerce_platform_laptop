@@ -6,9 +6,11 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.laptopstore.common.ApiError;
-import com.laptopstore.common.AppException;
-import com.laptopstore.common.GlobalExceptionHandler;
+import com.laptopstore.IntegrationDatabase;
+import com.laptopstore.auth.entity.AuthSession;
+import com.laptopstore.auth.repository.AuthSessionRepository;
+import com.laptopstore.common.exception.AppException;
+import com.laptopstore.config.AccountClosureChecksAdapter.OrderReader;
 import com.laptopstore.payment.dto.BankTransactionResponse;
 import com.laptopstore.payment.dto.ExpireOverdueResponse;
 import com.laptopstore.payment.dto.RecordBankTransactionRequest;
@@ -17,11 +19,20 @@ import com.laptopstore.payment.dto.VerifyQrOrderRequest;
 import com.laptopstore.payment.dto.VerifyQrOrderResponse;
 import com.laptopstore.payment.dto.VerifyQrOutcome;
 import com.laptopstore.payment.entity.RefundStatus;
+import com.laptopstore.payment.exception.PaymentDbExceptions;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.payment.port.OrderRefundHook;
 import com.laptopstore.payment.port.PaymentClock;
 import com.laptopstore.payment.port.QrPaymentPolicy;
 import com.laptopstore.payment.port.QrSessionTerms;
 import com.laptopstore.payment.service.PaymentService;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import jakarta.servlet.http.Cookie;
+import java.security.KeyPair;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,6 +41,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -41,13 +53,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -56,19 +68,19 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.dao.UncategorizedDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.SqlParameterValue;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -76,16 +88,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
-@AutoConfigureMockMvc
-@EnabledIfEnvironmentVariable(named = "IT_DB_URL", matches = ".+")
-@TestPropertySource(properties = {
-    "spring.datasource.url=${IT_DB_URL}",
-    "spring.datasource.username=${IT_DB_USERNAME}",
-    "spring.datasource.password=${IT_DB_PASSWORD}",
-    "app.payment.scheduler.enabled=false"
-})
-@Import(PaymentPostgresTest.ControllableClockConfig.class)
-class PaymentPostgresTest {
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+@ActiveProfiles("it")
+@TestPropertySource(properties = "app.payment.scheduler.enabled=false")
+@Import({PaymentPostgresIT.ControllableClockConfig.class, PaymentPostgresIT.TestOrderReaderConfig.class})
+class PaymentPostgresIT extends IntegrationDatabase {
 
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String RECEIVING_ACCOUNT = "VCB-1029384756";
@@ -104,6 +111,12 @@ class PaymentPostgresTest {
     private PlatformTransactionManager transactionManager;
 
     @Autowired
+    private AuthSessionRepository authSessions;
+
+    @Autowired
+    private KeyPair keys;
+
+    @Autowired
     private PaymentService paymentService;
 
     @Autowired
@@ -111,9 +124,6 @@ class PaymentPostgresTest {
 
     @Autowired
     private OrderRefundHook orderRefundHook;
-
-    @Autowired
-    private GlobalExceptionHandler globalExceptionHandler;
 
     @Autowired
     private MutablePaymentClock paymentClock;
@@ -130,11 +140,18 @@ class PaymentPostgresTest {
     private final List<Long> createdUserIds = new ArrayList<>();
 
     private TransactionTemplate txTemplate;
+    private Cookie csrfCookie;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         txTemplate = new TransactionTemplate(transactionManager);
         paymentClock.reset();
+        csrfCookie = mvc.perform(get("/api/v1/health"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getCookie("XSRF-TOKEN");
+        assertThat(csrfCookie).isNotNull();
     }
 
     @AfterEach
@@ -155,6 +172,11 @@ class PaymentPostgresTest {
         deleteByIds("DELETE FROM cpus WHERE id IN (%s)", createdCpuIds);
         deleteByIds("DELETE FROM gpus WHERE id IN (%s)", createdGpuIds);
         deleteByIds("DELETE FROM suppliers WHERE id IN (%s)", createdSupplierIds);
+        deleteByIds(
+            "DELETE FROM auth_refresh_history WHERE session_id IN (SELECT id FROM auth_sessions WHERE user_id IN (%s))",
+            createdUserIds
+        );
+        deleteByIds("DELETE FROM auth_sessions WHERE user_id IN (%s)", createdUserIds);
         deleteByIds("DELETE FROM users WHERE id IN (%s)", createdUserIds);
 
         createdTxIds.clear();
@@ -170,17 +192,119 @@ class PaymentPostgresTest {
     }
 
     @Test
+    void realJwtAuthAndCsrf_enforcesOwnershipRoleAndAdminAuditTrail() throws Exception {
+        Fixture f = createFixture(tomorrowAtVn(8, 0), SUBTOTAL);
+        paymentClock.set(f.createdAt().plusSeconds(60));
+
+        // 1. Khách B (JWT thật + CSRF hợp lệ) không xem và không báo chuyển được cho đơn của khách A.
+        mvc.perform(asUser(get("/api/v1/orders/{orderId}/payment", f.orderId()), f.buyer2Token()))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        mvc.perform(withCsrf(asUser(post("/api/v1/orders/{orderId}/payment/report", f.orderId()), f.buyer2Token())))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT reported_at FROM orders WHERE id = ?", Object.class, f.orderId()))
+            .isNull();
+
+        // 2. Khách A (JWT thật) xem được đơn của mình; thiếu CSRF khi báo chuyển nhận 403 CSRF_INVALID.
+        mvc.perform(asUser(get("/api/v1/orders/{orderId}/payment", f.orderId()), f.buyer1Token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.orderId").value(f.orderId()));
+
+        mvc.perform(asUser(post("/api/v1/orders/{orderId}/payment/report", f.orderId()), f.buyer1Token()))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        // 3. CUSTOMER (JWT thật + CSRF hợp lệ) không được duyệt hay ghi giao dịch quản trị.
+        mvc.perform(asUser(get("/api/v1/admin/payments/orders"), f.buyer1Token()))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        mvc.perform(withCsrf(asUser(post("/api/v1/admin/payments/transactions"), f.buyer1Token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RecordBankTransactionRequest(
+                    RECEIVING_ACCOUNT, "CUST01" + shortSuffix(), SUBTOTAL, f.createdAt().plusSeconds(30), f.transferCode(), null
+                ))))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        // 4. ADMIN (JWT thật) thiếu CSRF nhận 403 CSRF_INVALID; có CSRF ghi đúng người tạo/đối soát.
+        mvc.perform(asUser(post("/api/v1/admin/payments/transactions"), f.adminToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RecordBankTransactionRequest(
+                    RECEIVING_ACCOUNT, "NOCSRF" + shortSuffix(), SUBTOTAL, f.createdAt().plusSeconds(30), f.transferCode(), null
+                ))))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        long txId = recordTxViaMockMvc(f.adminToken(), RECEIVING_ACCOUNT, "JWT01" + shortSuffix(), SUBTOTAL, f.createdAt().plusSeconds(120), f.transferCode());
+        mvc.perform(withCsrf(asUser(post("/api/v1/admin/payments/orders/{orderId}/verify", f.orderId()), f.adminToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new VerifyQrOrderRequest(List.of(txId)))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.outcome").value("CONFIRMED"));
+
+        Map<String, Object> auditRow = jdbcTemplate.queryForMap(
+            "SELECT recorded_by, verified_by FROM bank_transactions WHERE id = ?",
+            txId
+        );
+        assertThat(((Number) auditRow.get("recorded_by")).longValue()).isEqualTo(f.adminId());
+        assertThat(((Number) auditRow.get("verified_by")).longValue()).isEqualTo(f.adminId());
+    }
+
+    @Test
+    void accountClosureRefundReader_blocksCancelledOrderWithPendingRefundAndAllowsAfterFullRefund() throws Exception {
+        Fixture f = createFixture(tomorrowAtVn(8, 0), SUBTOTAL);
+        Instant expiredAt = f.createdAt().plusSeconds(30 * 60);
+        paymentClock.set(expiredAt);
+
+        // Đóng đơn QR quá hạn -> CANCELLED, sau đó ghi nhận khoản tiền về muộn -> PENDING hoàn trên đơn CANCELLED.
+        paymentService.expireOverdueQrOrders(f.adminId());
+        long lateTxId = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "CLOS01" + shortSuffix(), SUBTOTAL, expiredAt.plusSeconds(60), f.transferCode());
+        VerifyQrOrderResponse verifyResp = paymentService.verifyQrOrder(
+            f.orderId(), f.adminId(), new VerifyQrOrderRequest(List.of(lateTxId))
+        );
+        assertThat(verifyResp.outcome()).isEqualTo(VerifyQrOutcome.CANCELLED_LATE_PAYMENT);
+
+        // Đơn CANCELLED còn khoản PENDING -> ngừng tài khoản phải bị chặn 409 USER_HAS_PENDING_REFUND.
+        mvc.perform(withCsrf(asUser(delete("/api/v1/admin/users/{id}", f.buyer1Id()), f.adminToken())))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.code").value("USER_HAS_PENDING_REFUND"));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT deleted_at FROM users WHERE id = ?", Object.class, f.buyer1Id()))
+            .isNull();
+
+        // Chốt hoàn đủ khoản PENDING -> ngừng tài khoản thành công 204 No Content.
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", lateTxId), f.adminToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(
+                    RefundStatus.REFUNDED, SUBTOTAL, "RF-CLOS-" + shortSuffix(), "Hoan du truoc khi ngung tai khoan"
+                ))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.refundStatus").value("REFUNDED"));
+
+        mvc.perform(withCsrf(asUser(delete("/api/v1/admin/users/{id}", f.buyer1Id()), f.adminToken())))
+            .andExpect(status().isNoContent());
+
+        assertThat(jdbcTemplate.queryForObject("SELECT deleted_at FROM users WHERE id = ?", Object.class, f.buyer1Id()))
+            .isNotNull();
+    }
+
+    @Test
     void ca05_verifyWithoutCustomerReport_confirmsOrderAndTransitionsSkuInventoryAndOrderMoney() throws Exception {
         Fixture f = createFixture(tomorrowAtVn(8, 0), SUBTOTAL);
         Instant creditedAt = f.createdAt().plusSeconds(4 * 60);
         paymentClock.set(f.createdAt().plusSeconds(6 * 60));
 
-        String bankRef = "BANK01";
-        long txId = recordTxViaMockMvc(f.adminEmail(), RECEIVING_ACCOUNT, bankRef, SUBTOTAL, creditedAt, f.transferCode());
+        String bankRef = "BANK01" + shortSuffix();
+        long txId = recordTxViaMockMvc(f.adminToken(), RECEIVING_ACCOUNT, bankRef, SUBTOTAL, creditedAt, f.transferCode());
 
-        mvc.perform(post("/api/v1/admin/payments/orders/{orderId}/verify", f.orderId())
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(post("/api/v1/admin/payments/orders/{orderId}/verify", f.orderId()), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new VerifyQrOrderRequest(List.of(txId)))))
             .andExpect(status().isOk())
@@ -218,31 +342,26 @@ class PaymentPostgresTest {
         assertThat(((Number) money.get("collect_on_delivery")).longValue()).isZero();
 
         // Kiểm tra cả tham số lọc null và không null qua JPQL trên PostgreSQL thật.
-        mvc.perform(get("/api/v1/admin/payments/orders")
-                .with(user(f.adminEmail()).roles("ADMIN")))
+        mvc.perform(asUser(get("/api/v1/admin/payments/orders"), f.adminToken()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.orderId == " + f.orderId() + ")]").exists());
 
-        mvc.perform(get("/api/v1/admin/payments/orders")
-                .with(user(f.adminEmail()).roles("ADMIN"))
+        mvc.perform(asUser(get("/api/v1/admin/payments/orders"), f.adminToken())
                 .param("status", "CONFIRMED")
                 .param("paymentStatus", "PAID"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.orderId == " + f.orderId() + ")]").exists());
 
-        mvc.perform(get("/api/v1/admin/payments/transactions")
-                .with(user(f.adminEmail()).roles("ADMIN")))
+        mvc.perform(asUser(get("/api/v1/admin/payments/transactions"), f.adminToken()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.id == " + txId + ")]").exists());
 
-        mvc.perform(get("/api/v1/admin/payments/transactions")
-                .with(user(f.adminEmail()).roles("ADMIN"))
+        mvc.perform(asUser(get("/api/v1/admin/payments/transactions"), f.adminToken())
                 .param("status", "VERIFIED"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.id == " + txId + ")]").exists());
 
-        mvc.perform(get("/api/v1/admin/payments/transactions")
-                .with(user(f.adminEmail()).roles("ADMIN"))
+        mvc.perform(asUser(get("/api/v1/admin/payments/transactions"), f.adminToken())
                 .param("status", "VERIFIED")
                 .param("refundStatus", "NONE")
                 .param("orderId", String.valueOf(f.orderId()))
@@ -259,23 +378,19 @@ class PaymentPostgresTest {
         Instant holdUntil = f.createdAt().plusSeconds(30 * 60);
 
         paymentClock.set(f.createdAt().plusSeconds(60));
-        mvc.perform(get("/api/v1/orders/{orderId}/payment", f.orderId())
-                .with(user(f.buyer1Email()).roles("CUSTOMER")))
+        mvc.perform(asUser(get("/api/v1/orders/{orderId}/payment", f.orderId()), f.buyer1Token()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.qrVisible").value(true))
             .andExpect(jsonPath("$.canReport").value(true))
             .andExpect(jsonPath("$.canCancelUnpaid").value(true));
 
-        mvc.perform(get("/api/v1/orders/{orderId}/payment", f.orderId())
-                .with(user(f.buyer2Email()).roles("CUSTOMER")))
+        mvc.perform(asUser(get("/api/v1/orders/{orderId}/payment", f.orderId()), f.buyer2Token()))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         Instant reportedAt = f.createdAt().plusSeconds(5 * 60);
         paymentClock.set(reportedAt);
-        mvc.perform(post("/api/v1/orders/{orderId}/payment/report", f.orderId())
-                .with(user(f.buyer1Email()).roles("CUSTOMER"))
-                .with(csrf()))
+        mvc.perform(withCsrf(asUser(post("/api/v1/orders/{orderId}/payment/report", f.orderId()), f.buyer1Token())))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.alreadyReported").value(false))
             .andExpect(jsonPath("$.paymentStatus").value("PENDING_VERIFICATION"))
@@ -288,9 +403,7 @@ class PaymentPostgresTest {
 
         // Đã quá payBy (15 phút) nhưng còn trước holdUntil (30 phút): retry báo chuyển khoản vẫn idempotent.
         paymentClock.set(f.createdAt().plusSeconds(20 * 60));
-        mvc.perform(post("/api/v1/orders/{orderId}/payment/report", f.orderId())
-                .with(user(f.buyer1Email()).roles("CUSTOMER"))
-                .with(csrf()))
+        mvc.perform(withCsrf(asUser(post("/api/v1/orders/{orderId}/payment/report", f.orderId()), f.buyer1Token())))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.alreadyReported").value(true))
             .andExpect(jsonPath("$.paymentStatus").value("PENDING_VERIFICATION"))
@@ -300,9 +413,7 @@ class PaymentPostgresTest {
 
         // Chạm mốc holdUntil (30 phút): admin chạy dọn đơn quá hạn.
         paymentClock.set(holdUntil);
-        mvc.perform(post("/api/v1/admin/payments/expire-overdue")
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf()))
+        mvc.perform(withCsrf(asUser(post("/api/v1/admin/payments/expire-overdue"), f.adminToken())))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.expiredOrderIds[?(@ == " + f.orderId() + ")]").exists());
 
@@ -363,9 +474,7 @@ class PaymentPostgresTest {
         assertThat(expireResult.expiredOrderIds()).contains(f.orderId());
 
         long lateExpiredTxId = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "LATEEXP" + shortSuffix(), SUBTOTAL, expiredAt.plusSeconds(60), f.transferCode());
-        mvc.perform(post("/api/v1/admin/payments/orders/{orderId}/verify", f.orderId())
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(post("/api/v1/admin/payments/orders/{orderId}/verify", f.orderId()), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new VerifyQrOrderRequest(List.of(lateExpiredTxId)))))
             .andExpect(status().isOk())
@@ -518,26 +627,24 @@ class PaymentPostgresTest {
         );
         paymentClock.set(f.createdAt().plusSeconds(10 * 60));
 
-        long txId = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "BANK01", SUBTOTAL, f.createdAt().plusSeconds(2 * 60), f.transferCode());
+        String duplicateRef = "BANK09" + shortSuffix();
+        long txId = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, duplicateRef, SUBTOTAL, f.createdAt().plusSeconds(2 * 60), f.transferCode());
 
-        // Chặn trùng mã tham chiếu ngân hàng sau khi chuẩn hóa trim + uppercase.
-        assertThatThrownBy(() -> paymentService.recordBankTransaction(
-            f.adminId(),
-            new RecordBankTransactionRequest(
-                " " + RECEIVING_ACCOUNT + " ",
-                " bank01 ",
-                SUBTOTAL,
-                f.createdAt().plusSeconds(3 * 60),
-                f.transferCode(),
-                "Bản sao trùng mã"
-            )
-        ))
-            .isInstanceOf(AppException.class)
-            .satisfies(ex -> {
-                AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(appEx.getCode()).isEqualTo("DUPLICATE_BANK_REF");
-            });
+        // Chặn trùng mã tham chiếu ngân hàng qua HTTP (trim + uppercase) -> 409 DUPLICATE_BANK_REF.
+        mvc.perform(withCsrf(asUser(post("/api/v1/admin/payments/transactions"), f.adminToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RecordBankTransactionRequest(
+                    " " + RECEIVING_ACCOUNT + " ",
+                    " " + duplicateRef.toLowerCase(Locale.ROOT) + " ",
+                    SUBTOTAL,
+                    f.createdAt().plusSeconds(3 * 60),
+                    f.transferCode(),
+                    "Bản sao trùng mã"
+                ))))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.code").value("DUPLICATE_BANK_REF"))
+            .andExpect(jsonPath("$.fieldErrors").isMap());
 
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -609,9 +716,7 @@ class PaymentPostgresTest {
         assertThat(underpaid.paymentStatus()).isEqualTo("REVIEW_REQUIRED");
 
         // Khi đơn ở REVIEW_REQUIRED, khách không được gọi report.
-        mvc.perform(post("/api/v1/orders/{orderId}/payment/report", f.orderId())
-                .with(user(f.buyer1Email()).roles("CUSTOMER"))
-                .with(csrf()))
+        mvc.perform(withCsrf(asUser(post("/api/v1/orders/{orderId}/payment/report", f.orderId()), f.buyer1Token())))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("INVALID_QR_STATE"));
 
@@ -715,9 +820,7 @@ class PaymentPostgresTest {
         // 1. Chặn hoàn tiền khi đơn còn ở trạng thái PENDING.
         long pendingPartialTx = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "PEND11" + shortSuffix(), 5_000_000L, f.createdAt().plusSeconds(60), f.transferCode());
         paymentService.verifyQrOrder(f.orderId(), f.adminId(), new VerifyQrOrderRequest(List.of(pendingPartialTx)));
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", pendingPartialTx)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", pendingPartialTx), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.PENDING, 5_000_000L, null, "Thu hoan khi pending"))))
             .andExpect(status().isConflict())
@@ -743,26 +846,20 @@ class PaymentPostgresTest {
         paymentService.verifyQrOrder(paidOrderId, f.adminId(), new VerifyQrOrderRequest(List.of(txFull, txPartialExcess)));
 
         // Chặn hoàn vượt phần chuyển thừa (400.000 đ) khi đơn CONFIRMED.
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txPartialExcess)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", txPartialExcess), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.PENDING, 400_001L, null, "Vuot phan thua"))))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("REFUND_EXCEEDS_OVERPAYMENT"));
 
         // Chặn giảm PENDING hoặc chốt thiếu (100.000 đ < 400.000 đ) trên đơn CONFIRMED nhiều khoản thu và giữ nguyên PENDING 400.000 đ.
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txPartialExcess)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", txPartialExcess), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.PENDING, 100_000L, null, "Giam cho hoan"))))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
 
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txPartialExcess)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", txPartialExcess), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 100_000L, "RF-SHORT-M" + shortSuffix(), "Chot thieu"))))
             .andExpect(status().isConflict())
@@ -789,17 +886,13 @@ class PaymentPostgresTest {
         long singleOverpayTx = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "S11" + shortSuffix(), 18_000_000L, tomorrowAtVn(8, 13), "LT11S");
         paymentService.verifyQrOrder(singleOverpayOrderId, f.adminId(), new VerifyQrOrderRequest(List.of(singleOverpayTx)));
 
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", singleOverpayTx)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", singleOverpayTx), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.PENDING, 100_000L, null, "Giam cho hoan 1 khoan"))))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
 
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", singleOverpayTx)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", singleOverpayTx), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 100_000L, "RF-SHORT-S" + shortSuffix(), "Chot thieu 1 khoan"))))
             .andExpect(status().isConflict())
@@ -810,9 +903,7 @@ class PaymentPostgresTest {
         assertThat(((Number) singleStillPending.get("refund_amount")).longValue()).isEqualTo(400_000L);
 
         String exactExcessRef = "RF-400K-" + shortSuffix();
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", singleOverpayTx)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", singleOverpayTx), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 400_000L, exactExcessRef, "Hoan dung phan thua 400k"))))
             .andExpect(status().isOk())
@@ -821,15 +912,16 @@ class PaymentPostgresTest {
             .andExpect(jsonPath("$.refundReference").value(exactExcessRef));
 
         // Thêm 1 giao dịch trùng và hoàn trước bằng mã RF01.
+        String dupRefundRef = "RF01" + shortSuffix();
         long txAlreadyRefunded = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "R11" + shortSuffix(), 500_000L, tomorrowAtVn(8, 13), "LT11P");
         paymentService.verifyQrOrder(paidOrderId, f.adminId(), new VerifyQrOrderRequest(List.of(txAlreadyRefunded)));
         BankTransactionResponse refundedResp = paymentService.updateRefund(
             txAlreadyRefunded,
             f.adminId(),
-            new UpdateRefundRequest(RefundStatus.REFUNDED, 500_000L, "RF01", "Hoan giao dich trung")
+            new UpdateRefundRequest(RefundStatus.REFUNDED, 500_000L, dupRefundRef, "Hoan giao dich trung")
         );
         assertThat(refundedResp.refundStatus()).isEqualTo(RefundStatus.REFUNDED);
-        assertThat(refundedResp.refundReference()).isEqualTo("RF01");
+        assertThat(refundedResp.refundReference()).isEqualTo(dupRefundRef);
 
         // TV3 hủy đơn đã thanh toán -> gọi OrderRefundHook.
         jdbcTemplate.update(
@@ -848,20 +940,16 @@ class PaymentPostgresTest {
         assertThat(((Number) txExcessRow.get("refund_amount")).longValue()).isEqualTo(8_000_000L);
         assertThat(txRefundedRow.get("refund_status")).isEqualTo("REFUNDED");
         assertThat(((Number) txRefundedRow.get("refund_amount")).longValue()).isEqualTo(500_000L);
-        assertThat(txRefundedRow.get("refund_reference")).isEqualTo("RF01");
+        assertThat(txRefundedRow.get("refund_reference")).isEqualTo(dupRefundRef);
 
         // Chặn giảm PENDING hoặc chốt thiếu trên đơn CANCELLED (nhiều khoản thu).
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txFull)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", txFull), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.PENDING, 5_000_000L, null, "Giam cho hoan don huy"))))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
 
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txFull)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", txFull), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 5_000_000L, "RF-C-SHORT" + shortSuffix(), "Chot thieu don huy"))))
             .andExpect(status().isConflict())
@@ -871,14 +959,16 @@ class PaymentPostgresTest {
         assertThat(txFullStillPending.get("refund_status")).isEqualTo("PENDING");
         assertThat(((Number) txFullStillPending.get("refund_amount")).longValue()).isEqualTo(10_000_000L);
 
-        // Chặn trùng refund_reference sau chuẩn hóa (" rf01 " vs "RF01").
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txFull)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        // Chặn trùng refund_reference sau chuẩn hóa.
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", txFull), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 10_000_000L, " rf01 ", "Trung ma hoan"))))
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(
+                    RefundStatus.REFUNDED, 10_000_000L, " " + dupRefundRef.toLowerCase(Locale.ROOT) + " ", "Trung ma hoan"
+                ))))
             .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("DUPLICATE_REFUND_REF"));
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.code").value("DUPLICATE_REFUND_REF"))
+            .andExpect(jsonPath("$.fieldErrors").isMap());
 
         // 3. Cho phép NONE -> REFUNDED trực tiếp trên đơn CANCELLED (chỉ khi đủ toàn bộ số tiền giao dịch) và trên giao dịch UNMATCHED.
         long cancelledOrderId = insertQrOrder(
@@ -895,25 +985,20 @@ class PaymentPostgresTest {
             "Đã hủy trước đó"
         );
         long cancelledNoneTx = insertVerifiedNoneTx(f.adminId(), cancelledOrderId, "C11N" + shortSuffix(), 300_000L, tomorrowAtVn(9, 5));
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", cancelledNoneTx)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", cancelledNoneTx), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 100_000L, "RFC11S" + shortSuffix(), "Chot thieu don huy NONE"))))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("REFUND_AMOUNT_INSUFFICIENT"));
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", cancelledNoneTx)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", cancelledNoneTx), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 300_000L, "RFC11" + shortSuffix(), "Hoan don da huy"))))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.refundStatus").value("REFUNDED"));
 
         long unmatchedDirectRefundTx = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "UNM11" + shortSuffix(), 250_000L, tomorrowAtVn(9, 6), "SAI NOI DUNG");
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", unmatchedDirectRefundTx)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", unmatchedDirectRefundTx), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 250_000L, "RFU11" + shortSuffix(), "Hoan giao dich vo chu"))))
             .andExpect(status().isOk())
@@ -922,22 +1007,21 @@ class PaymentPostgresTest {
         // 4. Chặn khớp giao dịch UNMATCHED đang PENDING hoàn tiền.
         long unmatchedPendingTx = recordTxDirect(f.adminId(), RECEIVING_ACCOUNT, "UNMP11" + shortSuffix(), 200_000L, tomorrowAtVn(9, 7), "CHU Y");
         paymentService.updateRefund(unmatchedPendingTx, f.adminId(), new UpdateRefundRequest(RefundStatus.PENDING, 200_000L, null, "Cho hoan"));
-        mvc.perform(post("/api/v1/admin/payments/orders/{orderId}/verify", f.orderId())
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        mvc.perform(withCsrf(asUser(post("/api/v1/admin/payments/orders/{orderId}/verify", f.orderId()), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new VerifyQrOrderRequest(List.of(unmatchedPendingTx)))))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("TX_REFUND_IN_PROGRESS"));
 
-        // 5. Trigger PostgreSQL protect_transfer_update và nhánh GlobalExceptionHandler.handleUncategorizedDataAccess.
-        mvc.perform(patch("/api/v1/admin/payments/transactions/{txId}/refund", txAlreadyRefunded)
-                .with(user(f.adminEmail()).roles("ADMIN"))
-                .with(csrf())
+        // 5. Trigger PostgreSQL protect_transfer_update và ánh xạ PaymentDbExceptions -> 409 TRANSFER_LOCKED.
+        mvc.perform(withCsrf(asUser(patch("/api/v1/admin/payments/transactions/{txId}/refund", txAlreadyRefunded), f.adminToken()))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 500_000L, "RF02", "Thu ghi de lan 2"))))
+                .content(objectMapper.writeValueAsString(new UpdateRefundRequest(RefundStatus.REFUNDED, 500_000L, "RF02" + shortSuffix(), "Thu ghi de lan 2"))))
             .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("TRANSFER_LOCKED"));
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.code").value("TRANSFER_LOCKED"))
+            .andExpect(jsonPath("$.message").value(PaymentErrorCode.TRANSFER_LOCKED.message()))
+            .andExpect(jsonPath("$.fieldErrors").isMap());
 
         UncategorizedDataAccessException dbTriggerEx = null;
         try {
@@ -950,12 +1034,9 @@ class PaymentPostgresTest {
             dbTriggerEx = ex;
         }
         assertThat(dbTriggerEx).isNotNull();
-        assertThat(dbTriggerEx.getMessage()).contains("TRANSFER_LOCKED");
-
-        ResponseEntity<ApiError> handled = globalExceptionHandler.handleUncategorizedDataAccess(dbTriggerEx);
-        assertThat(handled.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(handled.getBody()).isNotNull();
-        assertThat(handled.getBody().code()).isEqualTo("TRANSFER_LOCKED");
+        RuntimeException translated = PaymentDbExceptions.translate(dbTriggerEx);
+        assertThat(translated).isInstanceOf(AppException.class);
+        assertThat(((AppException) translated).errorCode()).isEqualTo(PaymentErrorCode.TRANSFER_LOCKED);
 
         assertThatThrownBy(() -> jdbcTemplate.update(
             "UPDATE bank_transactions SET refund_reference = 'RF03' WHERE id = ?",
@@ -977,6 +1058,8 @@ class PaymentPostgresTest {
         Instant newCheckoutAt = tomorrowAtVn(8, 35);
         paymentClock.set(newCheckoutAt);
 
+        String newOrderCode = "DH90" + shortSuffix();
+        String expectedTransferCode = "LT" + newOrderCode.substring(2);
         Long newOrderId = txTemplate.execute(status -> {
             qrPaymentPolicy.prepareBeforeStockLock(f.buyer1Id());
 
@@ -986,11 +1069,11 @@ class PaymentPostgresTest {
                 f.variantId()
             );
 
-            QrSessionTerms terms = qrPaymentPolicy.issueTermsAfterStockLock("DH9001");
+            QrSessionTerms terms = qrPaymentPolicy.issueTermsAfterStockLock(newOrderCode);
             assertThat(terms.createdAt()).isEqualTo(newCheckoutAt);
             assertThat(terms.payBy()).isEqualTo(newCheckoutAt.plusSeconds(15 * 60));
             assertThat(terms.holdUntil()).isEqualTo(newCheckoutAt.plusSeconds(30 * 60));
-            assertThat(terms.transferCode()).isEqualTo("LT9001");
+            assertThat(terms.transferCode()).isEqualTo(expectedTransferCode);
 
             return jdbcTemplate.queryForObject(
                 """
@@ -1001,7 +1084,7 @@ class PaymentPostgresTest {
                 RETURNING id
                 """,
                 Long.class,
-                "DH9001",
+                newOrderCode,
                 f.buyer1Id(),
                 UUID.randomUUID(),
                 SUBTOTAL,
@@ -1030,8 +1113,8 @@ class PaymentPostgresTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(appEx.getCode()).isEqualTo("PENDING_QR_EXISTS");
+                assertThat(appEx.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(appEx.errorCode().code()).isEqualTo("PENDING_QR_EXISTS");
             });
 
         // Biên ngoài giờ 20:30:00 VN -> chặn cấp phiên QR.
@@ -1040,8 +1123,8 @@ class PaymentPostgresTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
-                assertThat(appEx.getCode()).isEqualTo("QR_OUTSIDE_HOURS");
+                assertThat(appEx.errorCode().status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(appEx.errorCode().code()).isEqualTo("QR_OUTSIDE_HOURS");
             });
     }
 
@@ -1050,6 +1133,7 @@ class PaymentPostgresTest {
         String s = shortSuffix();
         String adminEmail = "admin-q-" + s.toLowerCase(Locale.ROOT) + "@example.test";
         long adminId = insertUser(adminEmail, "ADMIN");
+        String adminToken = issueBearerToken(adminId);
         long buyer1Id = insertUser("buyer1-q-" + s.toLowerCase(Locale.ROOT) + "@example.test", "CUSTOMER");
         long buyer2Id = insertUser("buyer2-q-" + s.toLowerCase(Locale.ROOT) + "@example.test", "CUSTOMER");
         long variantId = createVariantWithStock(adminId, SUBTOTAL);
@@ -1071,8 +1155,7 @@ class PaymentPostgresTest {
             "DHQ4" + s, "LTQ4" + s, "CANCELLED", "EXPIRED", null, null, "Hết hạn giữ"
         );
 
-        MvcResult result = mvc.perform(get("/api/v1/admin/payments/orders")
-                .with(user(adminEmail).roles("ADMIN")))
+        MvcResult result = mvc.perform(asUser(get("/api/v1/admin/payments/orders"), adminToken))
             .andExpect(status().isOk())
             .andReturn();
 
@@ -1108,7 +1191,7 @@ class PaymentPostgresTest {
             paymentService.verifyQrOrder(orderId, adminId, new VerifyQrOrderRequest(List.of(txId)));
             successCount.incrementAndGet();
         } catch (AppException ex) {
-            if (ex.getStatus() == HttpStatus.CONFLICT && "TX_ALREADY_USED".equals(ex.getCode())) {
+            if (ex.errorCode() == PaymentErrorCode.TX_ALREADY_USED) {
                 conflictCount.incrementAndGet();
             } else {
                 unexpectedErrors.add(ex);
@@ -1118,17 +1201,41 @@ class PaymentPostgresTest {
         }
     }
 
+    private MockHttpServletRequestBuilder asUser(MockHttpServletRequestBuilder request, String bearerToken) {
+        return request.header("Authorization", bearerToken);
+    }
+
+    private MockHttpServletRequestBuilder withCsrf(MockHttpServletRequestBuilder request) {
+        return request.cookie(csrfCookie).header("X-XSRF-TOKEN", csrfCookie.getValue());
+    }
+
+    private String issueBearerToken(long userId) throws Exception {
+        Instant now = Instant.now();
+        UUID sid = txTemplate.execute(
+            status -> authSessions.save(new AuthSession(userId, UUID.randomUUID().toString(), now)).getId()
+        );
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+            .issuer("laptop-store")
+            .audience("laptop-store-api")
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(now.plusSeconds(900)))
+            .subject(Long.toString(userId))
+            .claim("sid", sid.toString())
+            .build();
+        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims);
+        jwt.sign(new RSASSASigner(keys.getPrivate()));
+        return "Bearer " + jwt.serialize();
+    }
+
     private long recordTxViaMockMvc(
-        String adminEmail,
+        String adminToken,
         String receivingAccount,
         String bankReference,
         long amount,
         Instant creditedAt,
         String content
     ) throws Exception {
-        MvcResult result = mvc.perform(post("/api/v1/admin/payments/transactions")
-                .with(user(adminEmail).roles("ADMIN"))
-                .with(csrf())
+        MvcResult result = mvc.perform(withCsrf(asUser(post("/api/v1/admin/payments/transactions"), adminToken))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RecordBankTransactionRequest(
                     receivingAccount,
@@ -1195,6 +1302,17 @@ class PaymentPostgresTest {
         long buyer1Id = insertUser(buyer1Email, "CUSTOMER");
         long buyer2Id = insertUser(buyer2Email, "CUSTOMER");
 
+        String adminToken;
+        String buyer1Token;
+        String buyer2Token;
+        try {
+            adminToken = issueBearerToken(adminId);
+            buyer1Token = issueBearerToken(buyer1Id);
+            buyer2Token = issueBearerToken(buyer2Id);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Không thể tạo JWT cho fixture kiểm thử", ex);
+        }
+
         long variantId = createVariantWithStock(adminId, subtotal);
 
         String orderCode = "DH" + s;
@@ -1213,7 +1331,10 @@ class PaymentPostgresTest {
             null
         );
 
-        return new Fixture(adminId, adminEmail, buyer1Id, buyer1Email, buyer2Id, buyer2Email, variantId, orderId, orderCode, transferCode, createdAt);
+        return new Fixture(
+            adminId, adminToken, buyer1Id, buyer1Token, buyer2Id, buyer2Token,
+            variantId, orderId, orderCode, transferCode, createdAt
+        );
     }
 
     private long createVariantWithStock(long adminId, long subtotal) {
@@ -1402,11 +1523,11 @@ class PaymentPostgresTest {
 
     private record Fixture(
         long adminId,
-        String adminEmail,
+        String adminToken,
         long buyer1Id,
-        String buyer1Email,
+        String buyer1Token,
         long buyer2Id,
-        String buyer2Email,
+        String buyer2Token,
         long variantId,
         long orderId,
         String orderCode,
@@ -1415,12 +1536,26 @@ class PaymentPostgresTest {
     ) {
     }
 
-    @TestConfiguration
+    @TestConfiguration(proxyBeanMethods = false)
     static class ControllableClockConfig {
         @Bean
         @Primary
         MutablePaymentClock mutablePaymentClock(JdbcTemplate jdbcTemplate) {
             return new MutablePaymentClock(jdbcTemplate);
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class TestOrderReaderConfig {
+        @Bean
+        OrderReader testOrderReader(JdbcTemplate db) {
+            return userId -> Boolean.TRUE.equals(db.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM orders
+                    WHERE user_id = ?
+                      AND status IN ('PENDING', 'CONFIRMED', 'SHIPPING', 'RETURNING')
+                )
+                """, Boolean.class, userId));
         }
     }
 

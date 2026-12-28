@@ -1,9 +1,10 @@
 package com.laptopstore.payment.service;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.payment.entity.BankTransaction;
 import com.laptopstore.payment.entity.BankTransactionStatus;
 import com.laptopstore.payment.entity.RefundStatus;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.payment.port.LockedQrOrder;
 import com.laptopstore.payment.port.OrderPaymentPort;
 import com.laptopstore.payment.port.PaymentClock;
@@ -18,7 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -68,11 +68,7 @@ public class QrPaymentPolicyService implements QrPaymentPolicy {
     public void assertWithinQrHours(Instant dbNow) {
         LocalTime localTime = dbNow.atZone(VN_ZONE).toLocalTime();
         if (localTime.isBefore(QR_OPEN_TIME) || !localTime.isBefore(QR_CLOSE_TIME)) {
-            throw new AppException(
-                HttpStatus.BAD_REQUEST,
-                "QR_OUTSIDE_HOURS",
-                "Cửa hàng nhận đơn chuyển khoản QR từ 08:00 đến trước 20:30 giờ Việt Nam."
-            );
+            throw new AppException(PaymentErrorCode.QR_OUTSIDE_HOURS);
         }
     }
 
@@ -102,11 +98,7 @@ public class QrPaymentPolicyService implements QrPaymentPolicy {
                 return;
             }
 
-            throw new AppException(
-                HttpStatus.CONFLICT,
-                "PENDING_QR_EXISTS",
-                "Tài khoản đang có một đơn chuyển khoản QR chờ xử lý."
-            );
+            throw new AppException(PaymentErrorCode.PENDING_QR_EXISTS);
         });
     }
 
@@ -154,11 +146,7 @@ public class QrPaymentPolicyService implements QrPaymentPolicy {
             }
         }
 
-        throw new AppException(
-            HttpStatus.CONFLICT,
-            "TRANSFER_CODE_CONFLICT",
-            "Không thể tạo mã nội dung chuyển khoản duy nhất. Vui lòng thử lại."
-        );
+        throw new AppException(PaymentErrorCode.TRANSFER_CODE_CONFLICT);
     }
 
     private String buildBaseTransferCode(String orderCode) {

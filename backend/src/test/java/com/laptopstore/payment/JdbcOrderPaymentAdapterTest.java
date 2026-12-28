@@ -1,6 +1,6 @@
 package com.laptopstore.payment;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.payment.port.LockedQrOrder;
 import com.laptopstore.payment.port.OrderPaymentDetailView;
 import com.laptopstore.payment.port.QrOrderQueueItem;
@@ -203,8 +203,8 @@ class JdbcOrderPaymentAdapterTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(appEx.getCode()).isEqualTo("ORDER_STATE_CONFLICT");
+                assertThat(appEx.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(appEx.errorCode().code()).isEqualTo("ORDER_STATE_CONFLICT");
             });
 
         verify(jdbcTemplate, never()).update(
@@ -261,8 +261,8 @@ class JdbcOrderPaymentAdapterTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(appEx.getCode()).isEqualTo("ORDER_STATE_CONFLICT");
+                assertThat(appEx.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(appEx.errorCode().code()).isEqualTo("ORDER_STATE_CONFLICT");
             });
 
         verify(jdbcTemplate, never()).update(

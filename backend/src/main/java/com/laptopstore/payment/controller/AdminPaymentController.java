@@ -15,7 +15,6 @@ import com.laptopstore.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,37 +60,32 @@ public class AdminPaymentController {
 
     @PostMapping("/transactions")
     @ResponseStatus(HttpStatus.CREATED)
-    public BankTransactionResponse recordBankTransaction(
-        @Valid @RequestBody RecordBankTransactionRequest request,
-        Authentication authentication
-    ) {
-        PaymentActor actor = paymentActorResolver.resolve(authentication);
+    public BankTransactionResponse recordBankTransaction(@Valid @RequestBody RecordBankTransactionRequest request) {
+        PaymentActor actor = paymentActorResolver.requireCurrentActor();
         return paymentService.recordBankTransaction(actor.id(), request);
     }
 
     @PostMapping("/orders/{orderId}/verify")
     public VerifyQrOrderResponse verifyQrOrder(
         @PathVariable Long orderId,
-        @Valid @RequestBody VerifyQrOrderRequest request,
-        Authentication authentication
+        @Valid @RequestBody VerifyQrOrderRequest request
     ) {
-        PaymentActor actor = paymentActorResolver.resolve(authentication);
+        PaymentActor actor = paymentActorResolver.requireCurrentActor();
         return paymentService.verifyQrOrder(orderId, actor.id(), request);
     }
 
     @PatchMapping("/transactions/{txId}/refund")
     public BankTransactionResponse updateRefund(
         @PathVariable Long txId,
-        @Valid @RequestBody UpdateRefundRequest request,
-        Authentication authentication
+        @Valid @RequestBody UpdateRefundRequest request
     ) {
-        PaymentActor actor = paymentActorResolver.resolve(authentication);
+        PaymentActor actor = paymentActorResolver.requireCurrentActor();
         return paymentService.updateRefund(txId, actor.id(), request);
     }
 
     @PostMapping("/expire-overdue")
-    public ExpireOverdueResponse expireOverdueQrOrders(Authentication authentication) {
-        PaymentActor actor = paymentActorResolver.resolve(authentication);
+    public ExpireOverdueResponse expireOverdueQrOrders() {
+        PaymentActor actor = paymentActorResolver.requireCurrentActor();
         return paymentService.expireOverdueQrOrders(actor.id());
     }
 }

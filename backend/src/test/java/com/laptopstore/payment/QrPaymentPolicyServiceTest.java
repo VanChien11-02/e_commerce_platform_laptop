@@ -1,6 +1,6 @@
 package com.laptopstore.payment;
 
-import com.laptopstore.common.AppException;
+import com.laptopstore.common.exception.AppException;
 import com.laptopstore.payment.entity.BankTransaction;
 import com.laptopstore.payment.entity.BankTransactionStatus;
 import com.laptopstore.payment.entity.RefundStatus;
@@ -83,8 +83,8 @@ class QrPaymentPolicyServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
-                assertThat(appEx.getCode()).isEqualTo("QR_OUTSIDE_HOURS");
+                assertThat(appEx.errorCode().status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(appEx.errorCode().code()).isEqualTo("QR_OUTSIDE_HOURS");
             });
 
         assertThatCode(() -> service.assertWithinQrHours(atOpen)).doesNotThrowAnyException();
@@ -94,8 +94,8 @@ class QrPaymentPolicyServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
-                assertThat(appEx.getCode()).isEqualTo("QR_OUTSIDE_HOURS");
+                assertThat(appEx.errorCode().status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(appEx.errorCode().code()).isEqualTo("QR_OUTSIDE_HOURS");
             });
     }
 
@@ -159,7 +159,7 @@ class QrPaymentPolicyServiceTest {
 
         assertThatThrownBy(() -> service.prepareBeforeStockLock(7L))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("PENDING_QR_EXISTS"));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode().code()).isEqualTo("PENDING_QR_EXISTS"));
 
         assertThat(defs).hasSize(2).allSatisfy(def -> {
             assertThat(def.getPropagationBehavior()).isEqualTo(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -177,8 +177,8 @@ class QrPaymentPolicyServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
-                assertThat(appEx.getCode()).isEqualTo("QR_OUTSIDE_HOURS");
+                assertThat(appEx.errorCode().status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(appEx.errorCode().code()).isEqualTo("QR_OUTSIDE_HOURS");
             });
 
         verifyNoInteractions(orderPaymentPort, bankTransactionRepository, transactionManager);
@@ -263,8 +263,8 @@ class QrPaymentPolicyServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                assertThat(appEx.getCode()).isEqualTo("PENDING_QR_EXISTS");
+                assertThat(appEx.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(appEx.errorCode().code()).isEqualTo("PENDING_QR_EXISTS");
             });
 
         verifyNoInteractions(bankTransactionRepository);
@@ -356,8 +356,8 @@ class QrPaymentPolicyServiceTest {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException appEx = (AppException) ex;
-                assertThat(appEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
-                assertThat(appEx.getCode()).isEqualTo("QR_OUTSIDE_HOURS");
+                assertThat(appEx.errorCode().status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(appEx.errorCode().code()).isEqualTo("QR_OUTSIDE_HOURS");
             });
     }
 
