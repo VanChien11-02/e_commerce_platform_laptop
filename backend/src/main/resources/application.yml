@@ -35,6 +35,15 @@ app:
     audience: ${JWT_AUDIENCE:laptop-store-api}
     private-key-path: ${JWT_PRIVATE_KEY_PATH:}
     public-key-path: ${JWT_PUBLIC_KEY_PATH:}
+  payment:
+    bank-name: "Vietcombank (VCB)"
+    account-number: "1029384756"
+    receiving-account: "VCB-1029384756"
+    account-holder: "CONG TY LAPTOP STORE DEMO"
+    support-phone: "1900 1234 (Mô phỏng)"
+    scheduler:
+      enabled: ${PAYMENT_SCHEDULER_ENABLED:true}
+      fixed-delay-ms: ${PAYMENT_EXPIRY_DELAY_MS:60000}
 springdoc:
   default-produces-media-type: application/json
   api-docs:

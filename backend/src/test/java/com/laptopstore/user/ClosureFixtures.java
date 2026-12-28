@@ -3,6 +3,7 @@ package com.laptopstore.user;
 import com.laptopstore.config.AccountClosureChecksAdapter.OrderReader;
 import com.laptopstore.config.AccountClosureChecksAdapter.RefundReader;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,6 +20,7 @@ class ClosureFixtures {
     }
 
     @Bean
+    @ConditionalOnMissingBean(RefundReader.class)
     RefundReader refunds(JdbcTemplate db) {
         return id -> db.queryForObject("""
                 select exists(select 1 from bank_transactions b join orders o on b.order_id = o.id
