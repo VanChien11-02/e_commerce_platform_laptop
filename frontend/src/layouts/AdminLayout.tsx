@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { useAuth } from '../shared/auth/AuthContext'
+import { adminPageEnabled } from '../shared/auth/moduleAccess'
 import { mockStore } from '../shared/mock/mockStore'
 import { useStoreVersion } from '../shared/mock/useMockStore'
 import { formatVnClockLabel, isQrWindowOpen } from '../shared/utils/vnClock'
@@ -43,16 +44,17 @@ export function AdminLayout() {
   }, [pathname])
 
   const demo = isModuleMockEnabled('auth')
-  const pendingQrCount = !demo ? 0 : mockStore
+  const visibleNav = ADMIN_NAV.filter(item => adminPageEnabled(item.to))
+  const pendingQrCount = !demo || !adminPageEnabled('/admin/payments') ? 0 : mockStore
     .getState()
     .orders.filter(o => o.paymentMethod === 'QR' && o.status === 'PENDING').length
   const qrOpen = isQrWindowOpen()
 
   const navContent = (
-    <div className="flex h-full flex-col justify-between">
+    <div className="flex h-full flex-col justify-between overflow-y-auto">
       <div>
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <Link to="/admin" className="flex items-center gap-2 font-extrabold text-white">
+          <Link to={adminPageEnabled('/admin') ? '/admin' : '/admin/users'} onClick={() => setDrawerOpen(false)} className="flex items-center gap-2 font-extrabold text-white">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
               <Laptop size={17} />
             </span>
@@ -66,7 +68,7 @@ export function AdminLayout() {
         </div>
 
         <nav className="space-y-1 p-3 text-sm">
-          {ADMIN_NAV.filter(item => demo || item.to === '/admin/users').map(({ to, label, icon: Icon, end }) => (
+          {visibleNav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -152,7 +154,7 @@ export function AdminLayout() {
             <span className="text-sm font-bold text-slate-900">Khu Quản trị Laptop Store</span>
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex min-w-0 items-center gap-3 text-xs">
             {pendingQrCount > 0 && (
               <Link
                 to="/admin/payments"
@@ -161,7 +163,7 @@ export function AdminLayout() {
                 {pendingQrCount} đơn QR chờ đối chiếu
               </Link>
             )}
-            <span className="font-medium text-slate-600">{user?.fullName}</span>
+            <span className="truncate font-medium text-slate-600" title={user?.fullName}>{user?.fullName}</span>
           </div>
         </header>
 

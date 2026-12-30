@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { canOpen } from '../../../shared/auth/moduleAccess'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import {
   Badge,
@@ -140,14 +141,14 @@ export function OrderDetailPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {order.paymentMethod === 'QR' && (
+          {canOpen('payment') && order.paymentMethod === 'QR' && (
             <Link to={`/orders/${order.id}/payment`}>
               <Button variant={order.status === 'PENDING' ? 'primary' : 'outline'}>
                 <QrCode size={15} /> Thông tin thanh toán QR
               </Button>
             </Link>
           )}
-          {order.status === 'DELIVERED' && (
+          {canOpen('orderReview') && order.status === 'DELIVERED' && (
             <Link to={`/orders/${order.id}/review`}>
               <Button variant="primary">
                 <Star size={15} /> Đánh giá đơn hàng
