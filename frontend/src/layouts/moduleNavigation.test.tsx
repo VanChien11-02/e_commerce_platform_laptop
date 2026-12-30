@@ -97,7 +97,10 @@ it('sản phẩm mẫu chỉ cho xem khi đã nối đơn và đánh giá thật
 
 it.each(['auth,user,order', 'auth,user,order,review', ''])('lọc thao tác trên từng đơn với %s', modules => {
   const client = new QueryClient()
-  const [delivered, , pending] = mockStore.getState().orders
+  const { orders } = mockStore.getState()
+  const delivered = orders.find(order => order.status === 'DELIVERED' && order.paymentMethod === 'COD' && order.paymentStatus === 'PAID')
+  const pending = orders.find(order => order.status === 'PENDING' && order.paymentStatus === 'UNPAID')
+  if (!delivered || !pending) throw new Error('Cần đơn mẫu COD đã giao và thanh toán cùng đơn chờ xác nhận chưa thanh toán.')
   const qr = { ...pending, userId: 1, paymentMethod: 'QR' }
   client.setQueryData(['orders', 'my', 1, 'ALL', 0], [delivered, qr])
   const list = render(<OrdersPage />, 'CUSTOMER', modules, '/orders', '/orders', client)

@@ -203,7 +203,7 @@ it('chỉ render danh sách đơn khi đúng vai trò và module', () => {
 
 **File** — Sửa `src/layouts/StoreLayout.tsx`, `src/layouts/AdminLayout.tsx`, `src/features/order/pages/{OrdersPage,OrderDetailPage,AdminOrdersPage}.tsx` và `src/features/catalog/pages/ProductDetailPage.tsx`. Thêm `src/layouts/moduleNavigation.test.tsx`. Dùng `canOpen` và `adminPageEnabled` của 7.2.
 
-- [ ] Viết test render layout thật, giả lập `useAuth`, `useToast` và đồng hồ nếu cần. Trong file test riêng dùng đoạn sau làm ca đầu, chạy `npm test -- src/layouts/moduleNavigation.test.tsx` để thấy thiếu mục đơn hoặc còn liên kết QR.
+- [x] Viết test render layout thật, giả lập `useAuth`, `useToast` và đồng hồ nếu cần. Trong file test riêng dùng đoạn sau làm ca đầu, chạy `npm test -- src/layouts/moduleNavigation.test.tsx` để thấy thiếu mục đơn hoặc còn liên kết QR.
 
 ```tsx
 import { afterEach, expect, it, vi } from 'vitest'
@@ -226,7 +226,7 @@ it('hiển thị đúng các trang quản trị đã mở', () => {
 })
 ```
 
-- [ ] Tách biến `shopping` đang điều khiển cả liên kết đơn và giỏ. Lọc thanh điều hướng, menu di động, footer, biểu tượng và đường tắt theo cùng quy tắc. Giữ riêng nhánh đếm số lượng demo. Kiểm tra truy cập admin từ cửa hàng. Giữ thông tin về trạng thái thanh toán trên đơn dù trang QR chưa mở.
+- [x] Tách biến `shopping` đang điều khiển cả liên kết đơn và giỏ. Lọc thanh điều hướng, menu di động, footer, biểu tượng và đường tắt theo cùng quy tắc. Giữ riêng nhánh đếm số lượng demo. Kiểm tra truy cập admin từ cửa hàng. Giữ thông tin về trạng thái thanh toán trên đơn dù trang QR chưa mở.
 
 ```tsx
 const showOrders = user?.role === 'CUSTOMER' && canOpen('orders')
@@ -239,15 +239,23 @@ const cartCount = demoCart && user
 const visibleNav = ADMIN_NAV.filter(item => adminPageEnabled(item.to))
 ```
 
-- [ ] Trên ba trang đơn, thêm điều kiện `canOpen('payment')` vào liên kết QR khách và đối soát admin. Thêm `canOpen('orderReview')` bên cạnh điều kiện đơn đủ quyền đánh giá đang có. Không đổi điều kiện hủy, xử lý đơn hoặc tính bảo hành.
-- [ ] Trên chi tiết sản phẩm mẫu, giữ chặn thêm giỏ cả lúc render lẫn trong handler. Chặn mount khối đánh giá nếu chưa có nguồn tương thích. Hiển thị chỉ dẫn dữ liệu mẫu chỉ xem khi dùng tài khoản thật. TV5 sẽ đổi điều kiện nguồn khi #8 có dữ liệu thật.
+- [x] Trên ba trang đơn, thêm điều kiện `canOpen('payment')` vào liên kết QR khách và đối soát admin. Thêm `canOpen('orderReview')` bên cạnh điều kiện đơn đủ quyền đánh giá đang có. Không đổi điều kiện hủy, xử lý đơn hoặc tính bảo hành.
+- [x] Trên chi tiết sản phẩm mẫu, giữ chặn thêm giỏ cả lúc render lẫn trong handler. Chặn mount khối đánh giá nếu chưa có nguồn tương thích. Hiển thị chỉ dẫn dữ liệu mẫu chỉ xem khi dùng tài khoản thật. TV5 sẽ đổi điều kiện nguồn khi #8 có dữ liệu thật.
 
 ```tsx
 {canOpen('productReviews') && <ProductReviewsSection productId={product.id} />}
 ```
 
-- [ ] Chạy lại test layout, router và `npm run build`. Kiểm tra với khách thật cả desktop lẫn mobile. Xem Network khi mở sản phẩm mẫu với `auth,user,order,review`, phải không có GET reviews hoặc summary cho ID mẫu. Thử URL trực tiếp và xác nhận không mount component bị khóa. Đăng xuất, đổi người dùng, kiểm tra cache đơn trước bị xóa.
-- [ ] Commit đề xuất `fix(tv1): đồng bộ menu và hành động với route sẵn sàng`.
+- [x] Chạy lại test layout, router và `npm run build`. Kiểm tra với khách thật cả desktop lẫn mobile. Xem Network khi mở sản phẩm mẫu với `auth,user,order,review`, phải không có GET reviews hoặc summary cho ID mẫu. Thử URL trực tiếp và xác nhận không mount component bị khóa. Đăng xuất, đổi người dùng, kiểm tra cache đơn trước bị xóa.
+- [x] Đã commit `33f92cc` — `fix(tv1): đồng bộ menu và thao tác theo quyền và module đang mở`.
+
+### Kết quả 7.3
+
+- Trước khi sửa, 10/11 ca mới thất bại. Sau khi sửa, 27/27 ca về menu và route, 142/142 ca frontend, TypeScript và build đều đạt. Gói JS chính 745,75 kB sau minify, vẫn có cảnh báo vượt 500 kB.
+- Chromium chạy 7 kịch bản với Vite preview, bản sao Spring Boot và PostgreSQL 18 tạm. Dữ liệu gồm hai khách, một admin, một đơn QR đang chờ và một đơn COD đã giao. Các đơn được tạo trực tiếp trong DB thử để kiểm tra giao diện. Không gọi SMTP hoặc thực hiện giao dịch thanh toán.
+- Với `auth,user,order,review`, khách và admin mở đúng trang từ menu ở chiều rộng 1366 và 375 px. Khách vào được đánh giá từ đơn đã giao. Trang laptop mẫu chỉ cho xem, không phát sinh request đọc đánh giá hoặc thống kê theo ID mẫu. Đơn QR vẫn có trạng thái thanh toán nhưng không có liên kết sang trang QR mẫu.
+- Đăng xuất khách A rồi đăng nhập khách B ngay trong cùng tab không làm lộ đơn cũ. B không xem được chi tiết đơn của A. Đường dẫn thanh toán bị chặn trước khi gọi API nghiệp vụ. Ở 390 px, cấu hình chỉ thêm order ẩn đánh giá, mặc định ẩn đơn, demo vẫn có giỏ và đánh giá mẫu.
+- Dữ liệu tạm đã được dọn. Kiểm tra Docker, OTP qua SMTP thử và ngưng tài khoản thuộc 7.4.
 
 ## 7.4 · Nghiệm thu và bàn giao
 
