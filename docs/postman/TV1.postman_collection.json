@@ -411,7 +411,7 @@
       }
     },
     {
-      "name": "10 · Chặn ngừng khi thiếu kiểm tra đơn hoặc hoàn tiền",
+      "name": "10 · Ngừng khách thử vừa tạo khi không còn đơn hoặc khoản chờ hoàn",
       "event": [
         {
           "listen": "prerequest",
@@ -427,10 +427,15 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('HTTP 503', () => pm.response.to.have.status(503));",
-              "pm.test('Thiếu bộ đọc TV3 hoặc TV4', () => pm.expect(pm.response.json().code).to.eql('ACCOUNT_CHECK_UNAVAILABLE'));",
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));",
               "pm.sendRequest({url: pm.variables.get('localApi') + '/admin/users/' + pm.variables.get('customerId'), header: {Authorization: 'Bearer ' + pm.variables.get('adminToken')}}, (err, response) => {",
-              "  pm.test('Tài khoản vẫn hoạt động', () => pm.expect(!err && response.code === 200 && response.json().deletedAt === null).to.be.true);",
+              "  pm.test('Đã ngừng đúng khách thử', () => {",
+              "    pm.expect(err).to.not.exist;",
+              "    pm.expect(response.code).to.eql(200);",
+              "    const user = response.json();",
+              "    pm.expect(String(user.id)).to.eql(String(pm.variables.get('customerId')));",
+              "    pm.expect(user.deletedAt).to.be.a('string').and.not.empty;",
+              "  });",
               "});"
             ]
           }

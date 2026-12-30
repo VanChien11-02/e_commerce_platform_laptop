@@ -2,6 +2,42 @@
 
 [Triển khai và demo](README.md) · [Bàn giao TV2–TV5](PHOI-HOP.md) · [Collection](../postman/TV1.postman_collection.json) · [Kiểm thử hợp đồng](../../backend/src/test/java/com/laptopstore/auth/Tv1AcceptanceIT.java)
 
+## Nghiệm thu Docker cho issue 7
+
+Ngày 30/12/2026, kiểm tra trên nhánh `feat/tv1-issue-7-module-access`, mã ứng dụng tại `a26cfc5`. Docker Compose dùng project, volume, cổng và mật khẩu thử riêng. Spring Boot kết nối PostgreSQL 17, Flyway áp dụng V1–V6. Các test tích hợp dùng DB riêng `laptop_store_test`. Các mục dưới Task 11 trở đi lưu kết quả lịch sử. Để chạy phiên bản hiện tại, xem [hướng dẫn TV1](README.md) và [ma trận module](../HUONG-DAN-TICH-HOP-API-FRONTEND.md#2-cấu-hình-module).
+
+| Phạm vi | Kết quả local |
+|---|---|
+| Backend | Maven từ chối chạy khi thiếu `TEST_DB_URL`. Với DB thử, 215 unit test và 142 test tích hợp đạt, không bỏ qua ca nào. SQL smoke test đạt. |
+| Frontend | 147/147 test đạt. TypeScript và Vite build thành công. Gói JS chính 746,07 kB sau minify, còn cảnh báo ngưỡng 500 kB. |
+| Postman | Newman chạy đủ 11 bước, đạt 29/29 kiểm tra. Bước 10 dùng khách mới đủ điều kiện, nhận 204 rồi đọc lại đúng ID có `deletedAt`. Bước 11 khôi phục khách thử riêng theo `restoreEmail`. |
+
+### Trình duyệt và quyền truy cập
+
+Tạo lại riêng frontend và kiểm tra giá trị `VITE_REAL_MODULES` trong container ở từng lượt. Chromium gọi API qua Vite.
+
+| Cấu hình | Kết quả quan sát |
+|---|---|
+| Bỏ biến | Container nhận `auth,user`. Khôi phục được phiên sau khi tải lại hồ sơ. Không hiện lối vào đơn hàng. Mở URL đơn trực tiếp báo chưa khả dụng. |
+| Giá trị rỗng | Demo ẩn quên mật khẩu. Trang sản phẩm có giỏ và đánh giá mẫu, không gọi API nghiệp vụ thật. Trang chủ hiện mã LAP300 và thông tin COD/QR. Đã thêm sản phẩm vào giỏ và đặt thành công một đơn COD mẫu. |
+| `auth,user,order` và `auth,user,order,review` | Khách đăng nhập trở về đúng `/orders?tab=mine`, tải lại được. Admin vào trang xử lý đơn qua menu. Truy cập sai vai trò hiện 403. Không gọi API đánh giá từ ID sản phẩm mẫu hay API thanh toán từ route bị khóa. |
+
+Với `auth,user,order,review`, trang chủ ẩn mã LAP300 và thông tin COD/QR khi chưa mở checkout. Ảnh trên dữ liệu thử gồm [đơn hàng khách trên desktop](images/issue-7-orders.png) và [menu quản trị trên mobile](images/issue-7-admin-mobile.png). Task 7.3 đã kiểm tra riêng thao tác đánh giá từ đơn đã giao và chuyển tài khoản.
+
+### Xác thực và ngưng tài khoản
+
+- Đăng ký khách mới, sửa địa chỉ, tải lại để kiểm tra dữ liệu, đăng xuất rồi đăng nhập lại thành công.
+- Khi tắt SMTP, yêu cầu hợp lệ nhận 503 `MAIL_SERVICE_UNAVAILABLE`. Giao diện giữ bước nhập email. Khi bật SMTP thử có xác thực và STARTTLS, ba bước nhận lần lượt 202, 204, 204. Dùng lại mã và quyền đặt lại đều nhận 400. Phiên cũ nhận 401. Đăng nhập bằng mật khẩu mới thành công. Không gửi thư qua Gmail.
+- Dùng hai khách thử có dữ liệu đơn tạo trực tiếp trong DB cô lập. Cùng một đơn trả 200 cho chủ đơn và 403 cho khách khác. Admin thực hiện các thao tác dưới đây từ trang quản lý tài khoản.
+
+| Dữ liệu khách | Kết quả |
+|---|---|
+| Có đơn đang xử lý | 409 `USER_HAS_PENDING_ORDERS`. Giao diện hiện lý do và phiên khách vẫn gọi được hồ sơ. |
+| Đơn đã hủy, còn khoản chờ hoàn | 409 `USER_HAS_PENDING_REFUND`. Giao diện hiện lý do và phiên khách còn hiệu lực. |
+| Sau khi đánh dấu khoản hoàn đã xử lý trong DB thử | Ngưng nhận 204, `deletedAt` có giá trị, phiên cũ nhận 401. Khôi phục nhận 204, `deletedAt` về null, phiên cũ vẫn nhận 401 và khách đăng nhập mới được. |
+
+Việc tạo đơn và chuyển trạng thái hoàn tiền ở đây chỉ nhằm chuẩn bị dữ liệu kiểm tra điều kiện ngưng tài khoản. Luồng checkout và giao diện đối soát QR thuộc #9 và #11.
+
 ## Task 11 · Chuẩn hóa lỗi và kiểm tra mật khẩu trùng
 
 Kiểm tra backend `9c12a0a` và frontend `6f264a7` trên `feature/tv1-backend`. Xem [hợp đồng lỗi](../HUONG-DAN-XU-LY-LOI-BACKEND.md) và [việc cần phối hợp](PHOI-HOP.md).

@@ -259,9 +259,11 @@ const visibleNav = ADMIN_NAV.filter(item => adminPageEnabled(item.to))
 
 ## 7.4 · Nghiệm thu và bàn giao
 
+Kết quả trên Docker và ảnh giao diện được lưu trong [biên bản nghiệm thu #7](../../tv1-user-auth/NGHIEM-THU.md#nghiệm-thu-docker-cho-issue-7). Theo dõi kết quả GitHub Actions trên PR. Không tự merge.
+
 **File** — Đối chiếu `.github/workflows/ci.yml`, `backend/src/test/java/com/laptopstore/` và `docs/tv1-user-auth/NGHIEM-THU.md`. Sửa hướng dẫn tại `docs/DOCKER.md`, `docs/KHOI-DONG-DU-AN.md`, `docs/HUONG-DAN-TICH-HOP-API-FRONTEND.md`, `docs/TRIEN-KHAI-FRONTEND-TV1.md`, `docs/tv1-user-auth/README.md` và bổ sung kết quả mới vào biên bản, giữ lịch sử cũ. Đối chiếu `docs/tv1-user-auth/PHOI-HOP.md` và `docs/tv1-user-auth/TRIEN-KHAI.md` để tránh hướng dẫn ngược.
 
-- [ ] Dùng project Compose thử với tên, cổng và volume riêng. Chỉ dùng mailbox giả lập hỗ trợ xác thực và STARTTLS, tài khoản thử và khóa thử riêng. Không kế thừa Gmail hoặc DB cá nhân. Với mỗi cấu hình, tạo lại frontend, xác minh cờ mà container nhận, tải mới trang rồi đi theo ma trận. Nếu source được mount, vẫn cần tạo lại container khi đổi biến.
+- [x] Dùng project Compose thử với tên, cổng và volume riêng. Chỉ dùng mailbox giả lập hỗ trợ xác thực và STARTTLS, tài khoản thử và khóa thử riêng. Không kế thừa Gmail hoặc DB cá nhân. Với mỗi cấu hình, tạo lại frontend, xác minh cờ mà container nhận, tải mới trang rồi đi theo ma trận. Nếu source được mount, vẫn cần tạo lại container khi đổi biến.
 
 ```powershell
 # Trong shell riêng, COMPOSE_ENV_FILES trỏ tới file chỉ chứa cấu hình thử với các cổng khác dự án cá nhân
@@ -274,7 +276,7 @@ docker compose exec -T frontend npm test
 docker compose exec -T frontend npm run build
 ```
 
-- [ ] Trên DB dành riêng cho test có tên `laptop_store_test`, chạy theo CI. Chỉ chạy lệnh dưới khi backend test đã có kết nối `TEST_DB_URL`, `TEST_DB_USERNAME`, `TEST_DB_PASSWORD` đến DB đó. Không dùng schema của app. Không bỏ cơ chế kiểm tra URL của dự án.
+- [x] Trên DB dành riêng cho test có tên `laptop_store_test`, chạy theo CI. Chỉ chạy lệnh dưới khi backend test đã có kết nối `TEST_DB_URL`, `TEST_DB_USERNAME`, `TEST_DB_PASSWORD` đến DB đó. Không dùng schema của app. Không bỏ cơ chế kiểm tra URL của dự án.
 
 ```powershell
 docker compose exec -T -e TEST_DB_URL -e TEST_DB_USERNAME -e TEST_DB_PASSWORD backend mvn -B -ntp -Pintegration verify
@@ -289,5 +291,5 @@ docker compose exec -T -e TEST_DB_URL -e TEST_DB_USERNAME -e TEST_DB_PASSWORD ba
 | Chỉ còn khoản chờ hoàn | 409 `USER_HAS_PENDING_REFUND`, tài khoản và phiên còn nguyên. Sau khi hoàn xong thử lại. Đối chiếu `AccountClosureConcurrencyIT`. |
 | Phân quyền và nguồn dữ liệu | Kiểm tra cả menu lẫn URL, khách A không xem đơn khách B, khách không vào quản trị, admin không mua hàng. Không có request sang module bị khóa. Demo vẫn mua thử bằng dữ liệu mẫu. |
 
-- [ ] Tổng hợp kết quả theo từng cấu hình và ghi riêng ca chưa chạy hoặc bị chặn. Không dùng số liệu CI cũ như kết quả #7. Kiểm tra `git diff --check`, `git status --short` và danh sách file trước commit. Commit đề xuất `docs(tv1): hướng dẫn cấu hình và nghiệm thu issue 7`.
-- [ ] Khi đến bước bàn giao đã được phép, tạo PR về main, liên kết `Closes #7`, ghi cấu hình dành cho #8–#11, ca đã chạy, giới hạn và ảnh đã che dữ liệu. Chỉ merge sau khi CI và review đạt. Nếu cần quay về demo ở máy thử, đặt cờ rỗng tường minh rồi tạo lại riêng frontend, giữ nguyên PostgreSQL.
+- [x] Tổng hợp kết quả theo từng cấu hình và ghi riêng ca chưa chạy hoặc bị chặn. Không dùng số liệu CI cũ như kết quả #7. Kiểm tra `git diff --check`, `git status --short` và danh sách file trước commit. Commit đề xuất `docs(tv1): hướng dẫn cấu hình và nghiệm thu issue 7`.
+- [x] Chuẩn bị một PR về main với `Closes #7`, cấu hình dành cho #8–#11, giới hạn và ảnh trên dữ liệu thử. Việc phê duyệt và merge do nhóm quyết định. Nếu cần quay về demo, đặt cờ rỗng tường minh rồi tạo lại riêng frontend, giữ nguyên PostgreSQL.

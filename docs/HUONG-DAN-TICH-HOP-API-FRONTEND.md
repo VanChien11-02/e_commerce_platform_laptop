@@ -2,7 +2,7 @@
 
 Tài liệu dành cho **TV2, TV3, TV4, TV5** để tiếp nhận khung frontend từ TV1, điều chỉnh nghiệp vụ giao diện thuộc phần mình và chuyển dần từ dữ liệu mẫu (`mockStore`) sang API Spring Boot thật mà không gây xung đột code.
 
-[Triển khai Frontend TV1](./TRIEN-KHAI-FRONTEND-TV1.md) · [Phân công 5 thành viên](./PHAN-CONG-THANH-VIEN.md) · [Thiết kế dữ liệu và Flyway V5](./THIET-KE-DATABASE.md)
+[Triển khai Frontend TV1](./TRIEN-KHAI-FRONTEND-TV1.md) · [Phân công 5 thành viên](./PHAN-CONG-THANH-VIEN.md) · [Thiết kế dữ liệu](./THIET-KE-DATABASE.md)
 
 Để chạy [11 request Postman](postman/TV1.postman_collection.json), chuẩn bị [database thử và tài khoản riêng](tv1-user-auth/README.md) trước. Xem [đầu việc TV2–TV5](tv1-user-auth/PHOI-HOP.md) và [ma trận nghiệm thu](tv1-user-auth/NGHIEM-THU.md).
 
@@ -26,26 +26,29 @@ Mỗi thành viên có thể chủ động chỉnh sửa trong thư mục nghi�
 
 ---
 
-## 2. Cơ chế Mock-First Service Adapter (`featureFlags.ts`)
+## 2. Cấu hình module
 
-Hiện tại ứng dụng chạy mặc định bằng `src/shared/mock/mockStore.ts` để cả nhóm có thể bấm thử toàn bộ hành trình ngay khi chưa có backend.
+Đặt `VITE_REAL_MODULES` trong [`.env` cạnh compose.yaml](DOCKER.md#chọn-chế-độ-frontend) rồi tạo lại frontend. [Vite chạy trực tiếp](KHOI-DONG-DU-AN.md#3-chạy-frontend) đọc `frontend/.env.local` khi khởi động. Kiểm tra biến cùng tên trong shell rồi tải lại trang sau khi đổi cấu hình.
 
-- Cờ bật/tắt nằm tại [frontend/src/shared/api/featureFlags.ts](../frontend/src/shared/api/featureFlags.ts).
-- Để bật API thật cho từng module trên máy cá nhân, tạo file `frontend/.env.local` (Git bỏ qua file này):
+| Giá trị `VITE_REAL_MODULES` | Chức năng ở mốc #7 |
+|---|---|
+| `VITE_REAL_MODULES=` (giá trị rỗng) | Demo theo vai trò, giao dịch bằng ID mẫu, ẩn liên kết quên mật khẩu. |
+| Không khai báo hoặc `auth,user` | Đăng ký, đăng nhập, khôi phục mật khẩu (cần bật mail), hồ sơ và quản lý tài khoản theo quyền. Danh mục mẫu chỉ để xem. |
+| `auth,user,order` | Thêm danh sách đơn của khách, chi tiết, bảo hành và xử lý đơn cho admin. Vẫn thấy trạng thái thanh toán, chưa có liên kết QR hay đánh giá. |
+| `auth,user,order,review` | Thêm đánh giá từ dòng đơn thật đủ điều kiện. Chỉ thêm `review` mà thiếu `order` không mở được trang này. |
 
-```env
-VITE_REAL_MODULES=auth,user
-```
+[featureFlags.ts](../frontend/src/shared/api/featureFlags.ts) luôn thêm `auth,user` cho danh sách khác rỗng, kể cả khi chỉ ghi `order`. Tên lạ không mở thêm tính năng. Cờ cũ `VITE_USE_MOCK=false` nếu có trong Vite sẽ chọn mọi API thật kể cả khi danh sách rỗng. Bỏ cờ này trước khi thử từng cấu hình. Compose hiện chỉ truyền `VITE_REAL_MODULES` để chọn module.
 
-Khởi động lại Vite sau khi thay đổi cấu hình. Khi dùng Docker Compose, đặt `VITE_REAL_MODULES=auth,user` trong môi trường chạy Compose tại thư mục gốc rồi chạy `docker compose up -d --build`. Biến trong `frontend/.env.local` dành cho Vite chạy trực tiếp. Để về demo, bỏ biến ở nơi đã đặt và khởi động lại Vite hoặc tạo lại dịch vụ frontend. Compose mặc định dùng mock.
+[canOpen và adminPageEnabled](../frontend/src/shared/auth/moduleAccess.ts) kiểm tra trang đã tích hợp nguồn dữ liệu tương ứng chưa. Có endpoint hoặc thêm tên module vào cấu hình chưa đủ để mở trang. Ở chế độ thật, `/admin` chuyển tới `/admin/users`. Khách chưa đăng nhập vào trang riêng được đưa về đăng nhập kèm đường dẫn quay lại. Sai vai trò hiển thị 403. Đúng vai trò nhưng tính năng chưa mở thì ẩn liên kết và hiển thị “Chức năng chưa khả dụng” khi mở URL trực tiếp, không gọi API nghiệp vụ. Backend vẫn kiểm tra quyền và chủ sở hữu.
 
-Hai module TV1 bật cùng nhau ngay cả khi chỉ khai báo một trong hai tên. Tránh dùng `VITE_USE_MOCK=false` khi API của các module khác chưa sẵn sàng. Ở chế độ thật, khách có thể xem danh mục mẫu công khai nhưng không thể mua hàng bằng ID thật trên dữ liệu mẫu. Các trang quản trị còn dùng dữ liệu mẫu chuyển ADMIN tới `/admin/users`. Nút điền nhanh, chuyển vai trò và dữ liệu riêng tư trong demo chỉ dùng được khi auth chạy mock.
+### Phối hợp sau #7
 
-**Thứ tự bật API thật bắt buộc (không pha trộn ID giữa PostgreSQL và `mockStore`):**
-1. `auth` + `user` (JWT thật cho `/api/v1/admin/**` và các endpoint yêu cầu đăng nhập)
-2. `catalog` + `inventory` (dữ liệu `products`, `product_variants`, `sku_inventory` thật)
-3. `cart` + `voucher`
-4. `checkout` + `order` + `payment` + `review`
+- **TV5 · #8** nối `catalog,inventory` với ID thật trước khi mở quản trị sản phẩm, kho và nhà cung cấp. Đánh giá công khai cần cả sản phẩm thật và `review`.
+- **TV2 · #9** nối `cart,voucher,checkout` với SKU thật, đơn hàng và phương thức thanh toán tương ứng. Giỏ, checkout và quản trị voucher hiện chỉ có ở demo.
+- **TV3 · #10** thử cả hai cấu hình có `order` với đơn riêng trên PostgreSQL, không cần chờ checkout.
+- **TV4 · #11, PR #12** đồng bộ nhánh với thay đổi của #7. Khi QR và đối soát đã nối với đơn thật, phối hợp TV1 mở `payment` trong `canOpen` với điều kiện cả `order` và `payment` đều dùng API thật. Kiểm tra menu và URL trực tiếp cho khách và admin. Ở mốc #7, thêm cờ `payment` vẫn chưa mở trang QR.
+
+Mỗi PR cập nhật điều kiện mở, kiểm thử menu và URL trực tiếp. Không dùng ID thật để tra dữ liệu riêng trong `mockStore`, gửi ID mẫu tới API thật hoặc tự chuyển về demo khi API lỗi.
 
 ---
 
@@ -78,7 +81,7 @@ return res.data
 Chỉnh lại đường dẫn REST và kiểu request/response ở nhánh `httpClient` cho khớp controller Spring Boot bạn vừa viết.
 
 ### Bước 3: Chuyển phần đọc dữ liệu trên trang sang TanStack Query (`useQuery`)
-Ở giai đoạn demo mock, các trang đang đọc đồng bộ trực tiếp từ `mockStore` (qua `useStoreVersion()`) để phản hồi tức thời. Khi bật `VITE_REAL_MODULES` cho module của bạn:
+Với trang còn đọc trực tiếp từ `mockStore`, hoàn tất các bước sau trước khi mở trong `canOpen`.
 - Chuyển lời gọi đọc trong `features/<module>/pages/*.tsx` sang `useQuery` gọi các hàm đọc trong `features/<module>/api.ts` (ví dụ `fetchCatalogProducts`, `fetchProductDetail`, `fetchCart`, `fetchProductReviews`, `listAdminUsers`...).
 - Sau khi `useMutation` thành công, gọi `queryClient.invalidateQueries(...)` cho các `queryKey` liên quan (ví dụ đặt đơn xong thì làm mới `['cart']`, `['orders']`, `['catalog']`, `['inventory']`).
 
@@ -90,7 +93,7 @@ Có thể thử `POST /api/v1/auth/register` (201), `POST /api/v1/auth/login` (2
 
 1. Đăng ký tại `/register`, dùng lại email đó để kiểm tra lỗi 409 rồi mở `/profile`. Sửa tên, xóa địa chỉ và lưu. Kiểm tra tên ở đầu trang và sau F5.
 2. Mở hồ sơ ở hai tab, F5 cùng lúc rồi đăng xuất ở một tab. Cả hai tab đều phải mất quyền truy cập. Đăng nhập lại ở hai trình duyệt riêng và đổi mật khẩu ở một nơi. Trình duyệt còn lại phải yêu cầu đăng nhập lại khi gọi API được bảo vệ tiếp theo.
-3. Với CUSTOMER, mở `/admin/users` để kiểm tra màn hình 403. Với ADMIN, tìm theo tên hoặc email, đổi trạng thái lọc, xem chi tiết và xác nhận thao tác. Khi thiếu bộ đọc TV3 hoặc TV4, kiểm tra thông báo 503 và xác minh tài khoản vẫn hoạt động.
+3. Với CUSTOMER, mở `/admin/users` để kiểm tra màn hình 403. Với ADMIN, tìm theo tên hoặc email, đổi trạng thái lọc, xem chi tiết và xác nhận thao tác. Thử ngừng một khách tạm không còn giao dịch (204) và khách còn đơn hoặc khoản chờ hoàn (409). Xem [điều kiện ngừng](tv1-user-auth/PHOI-HOP.md#điều-kiện-ngừng-khách-hàng).
 
 Ảnh minh chứng đã che dữ liệu nhạy cảm · [Hồ sơ](demo/tv1/task08/profile.png) · [Quản lý tài khoản](demo/tv1/task08/admin.png)
 
@@ -219,11 +222,7 @@ Ví dụ `GET /api/v1/admin/users?status=ALL&q=an&page=0&size=20&sort=createdAt,
 
 Tham số sai trả 400 `VALIDATION_ERROR`. Đích là ADMIN (kể cả chính mình) trả 403 `ADMIN_ACTION_FORBIDDEN` khi thay đổi trạng thái. ID không tồn tại trả 404 `USER_NOT_FOUND`. Khi ngừng, 409 `USER_HAS_PENDING_ORDERS` hoặc `USER_HAS_PENDING_REFUND` nghĩa là còn giao dịch cần xử lý. Với 503 `ACCOUNT_CHECK_UNAVAILABLE`, chưa thể kiểm tra. Cả 409 và 503 đều giữ nguyên tài khoản và các phiên.
 
-**Giới hạn tích hợp ở Task 09.** Nhánh TV1 chưa có dịch vụ đọc của TV3 và TV4. DELETE trên CUSTOMER đang hoạt động trả 503 cho tới khi đủ cả hai bean của `AccountClosureChecksAdapter`. Kiểm thử PostgreSQL dùng bộ đọc riêng trong mã test theo đề xuất sau.
-
-- TV3 xác nhận `OrderReader.hasPendingOrders` với `PENDING`, `CONFIRMED`, `SHIPPING`, `RETURNING`. Các trạng thái `DELIVERED`, `CANCELLED`, `RETURNED` không tự chặn.
-- TV4 xác nhận `RefundReader.hasPendingRefund` dựa trên `bank_transactions.refund_status=PENDING` qua `order_id → orders.user_id`, kể cả đơn đã hủy. TV3 và TV4 còn cần chốt `REVIEW_REQUIRED` và giao dịch chưa gắn đơn. Không suy ra người mua từ nội dung chuyển khoản. Chỉ trả false khi đã xác nhận không có vướng mắc. Nếu không xác định được, ném ngoại lệ để API trả 503.
-- TV2 cần xác nhận checkout khóa và kiểm tra lại tài khoản CUSTOMER trước khi ghi đơn trong cùng giao dịch. TV3 và TV4 cần thống nhất khóa tài khoản trước khi ghi các thay đổi ảnh hưởng điều kiện ngừng. Kiểm thử hiện tại mô phỏng checkout theo thứ tự khóa này. Chờ TV2–TV4 nghiệm thu lại với dịch vụ thật.
+**Lịch sử Task 09.** Khi nhánh TV1 còn thiếu bộ đọc của TV3 và TV4, ngừng khách đang hoạt động luôn trả 503. Backend hiện đã tích hợp cả hai bộ đọc. Khách đủ điều kiện được ngừng với 204 và bị thu hồi phiên dù frontend chưa mở trang đơn hoặc thanh toán. Xem [truy vấn và thứ tự kiểm tra](tv1-user-auth/PHOI-HOP.md#điều-kiện-ngừng-khách-hàng).
 
 ### Dùng danh tính đã xác thực ở backend
 
@@ -231,23 +230,23 @@ Tiêm `com.laptopstore.common.identity.CurrentUserProvider` qua constructor. Tro
 
 TV2–TV5 tự kiểm tra quyền sở hữu của từng tài nguyên. Ví dụ khi đọc đơn của tôi, lọc theo cả ID đơn và `current.userId()`. Không dùng ID người mua trong body hoặc query để quyết định quyền. Thử lại bằng khách B trên dữ liệu khách A sau khi có API nghiệp vụ. Các route phân quyền thử trong test không có trên server thật.
 
-## 5. Danh sách endpoint `/api/v1/*` đề xuất đang chờ trong `api.ts`
+## 5. Đối chiếu endpoint theo module
 
-Các đường dẫn dưới đây là bản nháp thống nhất ban đầu (nhóm có thể điều chỉnh khi chốt hợp đồng REST):
+Đường dẫn dưới đây dùng tiền tố `/api/v1`. Kiểm tra phương thức và dữ liệu trong [controller](../backend/src/main/java/com/laptopstore/) hoặc Swagger UI trước khi sửa `api.ts`. Phạm vi giao diện xem mục 2.
 
-| Module | Endpoint đề xuất |
+| Module | Ví dụ API |
 |---|---|
-| **TV1 (`auth`, `user`)** | React dùng 14 API ở mục 4. Chờ nghiệm thu điều kiện ngừng với TV2–TV4. |
-| **TV5 (`catalog`, `inventory`)** | Khách chưa đăng nhập có thể gọi `GET /products`, `GET /products/:slug` và `GET /catalog/metadata` khi tích hợp controller TV5. ADMIN dùng `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
-| **TV2 (`cart`, `voucher`, `checkout`)** | `GET /cart`, `PATCH/DELETE /cart/items/:id`, `POST /vouchers/preview`, `POST/PUT /admin/vouchers`, `POST /checkout/orders` |
-| **TV3 (`order`, `review`)** | `POST /orders/:id/cancel`, `POST /admin/orders/:id/{confirm,ship,deliver,returning,returned}`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |
-| **TV4 (`payment`)** | `POST /orders/:id/payment/report`, `POST /admin/payments/transactions`, `POST /admin/payments/orders/:id/verify`, `PATCH /admin/payments/transactions/:id/refund`, `POST /admin/payments/expire-overdue` |
+| **TV1** | 14 thao tác tài khoản ở mục 4. |
+| **TV5** | Công khai `GET /products`, `GET /products/{slug}`, `GET /catalog/metadata`. ADMIN dùng `GET /admin/products`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `GET /admin/suppliers`. |
+| **TV2** | Đề xuất, chưa có controller trên nhánh này. `GET /cart`, `PATCH/DELETE /cart/items/{id}`, `POST /vouchers/preview`, `POST /admin/vouchers`, `POST /checkout/orders`. |
+| **TV3** | `GET /orders`, `GET /orders/{id}`, `GET /orders/{id}/warranties`, `POST /orders/{id}/cancel`, `POST /admin/orders/{id}/confirm`, `GET /products/{id}/reviews`, `GET/POST /orders/{id}/reviews`. |
+| **TV4** | `POST /orders/{id}/payment/report`, `POST /admin/payments/transactions`, `POST /admin/payments/orders/{id}/verify`, `PATCH /admin/payments/transactions/{id}/refund`, `POST /admin/payments/expire-overdue`. |
 
 ---
 
 ## 6. Checklist trước khi gửi Pull Request sửa frontend
 
-1. Kéo mới nhất từ nhánh nền (`git pull`) và chỉ sửa các file thuộc phạm vi module của mình.
+1. Làm trên nhánh riêng từ `main` đã cập nhật theo [quy trình Git và CI](PHAN-CONG-THANH-VIEN.md#6-quy-trình-git-và-ci-bắt-buộc).
 2. Chạy kiểm thử và build TypeScript sạch:
    ```powershell
    Set-Location frontend

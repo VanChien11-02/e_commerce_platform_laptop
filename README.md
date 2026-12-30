@@ -4,7 +4,7 @@
 
 Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc laptop theo giá, hãng và thông số, chọn một cấu hình có sẵn, đặt hàng rồi theo dõi giao nhận và thời hạn bảo hành. Cửa hàng quản lý giá và tồn kho theo từng mã cấu hình (SKU).
 
-**[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · React dùng dữ liệu mẫu mặc định. Để thử đăng nhập JWT, hồ sơ và quản lý tài khoản trên Spring Boot và PostgreSQL, xem [demo TV1](docs/tv1-user-auth/README.md). Các nghiệp vụ bán hàng vẫn chờ API của TV2–TV5.
+**[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · React mặc định dùng API tài khoản thật (`auth,user`). Xem [hướng dẫn TV1](docs/tv1-user-auth/README.md) để đăng nhập và thử quản lý tài khoản. Xem [cấu hình module](docs/HUONG-DAN-TICH-HOP-API-FRONTEND.md#2-cấu-hình-module) để bật thêm đơn hàng, đánh giá theo đơn hoặc chuyển sang demo.
 
 [Triển khai TV1 và 14 API](docs/tv1-user-auth/TRIEN-KHAI.md) · [Phối hợp TV2–TV5](docs/tv1-user-auth/PHOI-HOP.md) · [Kiểm thử và giới hạn tích hợp](docs/tv1-user-auth/NGHIEM-THU.md) · [Postman TV1](docs/postman/TV1.postman_collection.json)
 
