@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
+import { HomePage } from '../features/catalog/pages/HomePage'
 import { ProductDetailPage } from '../features/catalog/pages/ProductDetailPage'
 import { AdminOrdersPage } from '../features/order/pages/AdminOrdersPage'
 import { OrderDetailPage } from '../features/order/pages/OrderDetailPage'
@@ -82,6 +83,24 @@ it('giữ giỏ và thanh toán demo cho khách, tách riêng lối tắt quản
   const admin = render(<StoreLayout />, 'ADMIN', '')
   expect(admin).toContain('href="/admin/payments"')
   expect(admin).not.toMatch(/href="\/(orders|cart|checkout)/)
+})
+
+it.each([
+  [null, 'auth,user'],
+  ['CUSTOMER', 'auth,user,order,checkout,voucher,payment'],
+  ['ADMIN', ''],
+] as const)('trang chủ chỉ giới thiệu danh mục khi %s không thể đặt hàng với %s', (role, modules) => {
+  const html = render(<HomePage />, role, modules)
+  expect(html).not.toMatch(/LAP300|COD|QR/)
+  expect(html).toContain('chỉ xem')
+  expect(html).toContain('Xem cấu hình')
+})
+
+it.each([null, 'CUSTOMER'] as const)('trang chủ giữ mã ưu đãi và giờ thanh toán cho %s ở demo', role => {
+  const html = render(<HomePage />, role, '')
+  expect(html).toContain('Sao chép mã LAP300')
+  expect(html).toContain('COD cả ngày')
+  expect(html).toContain('QR 08:00')
 })
 
 it('sản phẩm mẫu chỉ cho xem khi đã nối đơn và đánh giá thật', () => {
