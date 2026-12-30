@@ -1,6 +1,7 @@
 package com.laptopstore.order.repository;
 
 import com.laptopstore.common.exception.AppException;
+import com.laptopstore.inventory.exception.InventoryErrorCode;
 import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.OrderInventoryPort;
 import com.laptopstore.order.port.ReturnStockLineCommand;
@@ -68,7 +69,7 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireStock(Map<Long, Integer> variantQuantities) {
-        TreeMap<Long, Integer> sorted = validatePositiveQtyMap(variantQuantities, OrderErrorCode.INVALID_STOCK_REQUEST);
+        TreeMap<Long, Integer> sorted = validatePositiveQtyMap(variantQuantities, InventoryErrorCode.INVALID_STOCK_REQUEST);
         Long[] ids = sorted.keySet().toArray(Long[]::new);
         Integer[] qtys = sorted.values().toArray(Integer[]::new);
 
@@ -97,7 +98,7 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
         }
 
         if (!lackingFields.isEmpty()) {
-            throw new AppException(OrderErrorCode.STOCK_UNAVAILABLE, lackingFields);
+            throw new AppException(InventoryErrorCode.STOCK_UNAVAILABLE, lackingFields);
         }
 
         // Gọi hàm PostgreSQL require_stock làm lớp bảo vệ cuối ở DB
@@ -118,10 +119,10 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
         } catch (DataAccessException ex) {
             String msg = NestedExceptionUtils.getMostSpecificCause(ex).getMessage();
             if (msg != null && msg.contains("STOCK_UNAVAILABLE")) {
-                throw new AppException(OrderErrorCode.STOCK_UNAVAILABLE, ex);
+                throw new AppException(InventoryErrorCode.STOCK_UNAVAILABLE, ex);
             }
             if (msg != null && msg.contains("INVALID_STOCK_REQUEST")) {
-                throw new AppException(OrderErrorCode.INVALID_STOCK_REQUEST, ex);
+                throw new AppException(InventoryErrorCode.INVALID_STOCK_REQUEST, ex);
             }
             throw ex;
         }
@@ -131,9 +132,9 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void exportForOrder(Long orderId, Map<Long, Integer> variantQuantities, Long actorId, String reason) {
         if (orderId == null || actorId == null) {
-            throw new AppException(OrderErrorCode.INVALID_EXPORT_REQUEST);
+            throw new AppException(InventoryErrorCode.INVALID_EXPORT_REQUEST);
         }
-        TreeMap<Long, Integer> sorted = validatePositiveQtyMap(variantQuantities, OrderErrorCode.INVALID_EXPORT_REQUEST);
+        TreeMap<Long, Integer> sorted = validatePositiveQtyMap(variantQuantities, InventoryErrorCode.INVALID_EXPORT_REQUEST);
         Long[] ids = sorted.keySet().toArray(Long[]::new);
 
         lockVariantsAscending(sorted.keySet());
@@ -146,7 +147,7 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
                 variantId
             );
             if (Boolean.TRUE.equals(exists)) {
-                throw new AppException(OrderErrorCode.EXPORT_ALREADY_RECORDED);
+                throw new AppException(InventoryErrorCode.EXPORT_ALREADY_RECORDED);
             }
         }
 
@@ -156,7 +157,7 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
             long onHand = inv == null ? 0L : inv.onHand();
             if (onHand < entry.getValue()) {
                 String skuLabel = inv == null ? ("SKU#" + entry.getKey()) : inv.sku();
-                throw OrderErrorCode.INSUFFICIENT_ON_HAND.forField(
+                throw InventoryErrorCode.INSUFFICIENT_ON_HAND.forField(
                     skuLabel,
                     "Trong kho còn " + onHand + ", cần xuất " + entry.getValue() + "."
                 );
@@ -179,7 +180,7 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
                 );
             } catch (DataIntegrityViolationException ex) {
                 if (isStockMovementDuplicate(ex)) {
-                    throw new AppException(OrderErrorCode.EXPORT_ALREADY_RECORDED, ex);
+                    throw new AppException(InventoryErrorCode.EXPORT_ALREADY_RECORDED, ex);
                 }
                 throw ex;
             }
@@ -190,22 +191,22 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void returnForOrder(Long orderId, List<ReturnStockLineCommand> lines, Long actorId) {
         if (orderId == null || actorId == null || lines == null || lines.isEmpty()) {
-            throw new AppException(OrderErrorCode.INVALID_RETURN_REQUEST);
+            throw new AppException(InventoryErrorCode.INVALID_RETURN_REQUEST);
         }
 
         TreeMap<Long, ReturnStockLineCommand> byVariant = new TreeMap<>();
         for (ReturnStockLineCommand line : lines) {
             if (line == null || line.variantId() == null) {
-                throw new AppException(OrderErrorCode.INVALID_RETURN_REQUEST);
+                throw new AppException(InventoryErrorCode.INVALID_RETURN_REQUEST);
             }
             if (line.goodQty() < 0 || line.damagedQty() < 0 || (long) line.goodQty() + (long) line.damagedQty() <= 0) {
-                throw new AppException(OrderErrorCode.INVALID_RETURN_REQUEST);
+                throw new AppException(InventoryErrorCode.INVALID_RETURN_REQUEST);
             }
             if (line.damagedQty() > 0 && (line.reason() == null || line.reason().isBlank())) {
-                throw OrderErrorCode.REASON_REQUIRED.forField("reason", "Bắt buộc nhập lý do khi có máy hoàn bị lỗi.");
+                throw InventoryErrorCode.REASON_REQUIRED.forField("reason", "Bắt buộc nhập lý do khi có máy hoàn bị lỗi.");
             }
             if (byVariant.put(line.variantId(), line) != null) {
-                throw new AppException(OrderErrorCode.INVALID_RETURN_REQUEST);
+                throw new AppException(InventoryErrorCode.INVALID_RETURN_REQUEST);
             }
         }
 
@@ -219,7 +220,7 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
                 line.variantId()
             );
             if (Boolean.TRUE.equals(alreadyReturned)) {
-                throw new AppException(OrderErrorCode.RETURN_ALREADY_RECORDED);
+                throw new AppException(InventoryErrorCode.RETURN_ALREADY_RECORDED);
             }
 
             List<Integer> exportedDeltas = jdbcTemplate.query(
@@ -252,7 +253,7 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
                 );
             } catch (DataIntegrityViolationException ex) {
                 if (isStockMovementDuplicate(ex)) {
-                    throw new AppException(OrderErrorCode.RETURN_ALREADY_RECORDED, ex);
+                    throw new AppException(InventoryErrorCode.RETURN_ALREADY_RECORDED, ex);
                 }
                 throw ex;
             }
@@ -322,7 +323,7 @@ public class JdbcOrderInventoryAdapter implements OrderInventoryPort {
         });
     }
 
-    private static TreeMap<Long, Integer> validatePositiveQtyMap(Map<Long, Integer> input, OrderErrorCode errorCode) {
+    private static TreeMap<Long, Integer> validatePositiveQtyMap(Map<Long, Integer> input, InventoryErrorCode errorCode) {
         if (input == null || input.isEmpty()) {
             throw new AppException(errorCode);
         }

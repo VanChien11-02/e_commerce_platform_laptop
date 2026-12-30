@@ -1,6 +1,7 @@
 package com.laptopstore.order;
 
 import com.laptopstore.common.exception.AppException;
+import com.laptopstore.inventory.exception.InventoryErrorCode;
 import com.laptopstore.order.dto.CompleteReturnLineRequest;
 import com.laptopstore.order.dto.OrderResponse;
 import com.laptopstore.order.entity.Order;
@@ -169,12 +170,12 @@ class OrderServiceTest {
         OrderItem item = orderItem(1001L, 1L, 100L, "A32", 1, 17_900_000L);
         when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
         when(orderItemRepository.findByOrderIdOrderByIdAsc(1L)).thenReturn(List.of(item));
-        doThrow(OrderErrorCode.STOCK_UNAVAILABLE.forField("A32", "Cần 1, còn bán 0."))
+        doThrow(InventoryErrorCode.STOCK_UNAVAILABLE.forField("A32", "Cần 1, còn bán 0."))
             .when(inventoryPort).requireStock(anyMap());
 
         assertThatThrownBy(() -> orderService.confirmCodOrder(1L, ADMIN))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.STOCK_UNAVAILABLE));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(InventoryErrorCode.STOCK_UNAVAILABLE));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
         verify(orderRepository, never()).saveAndFlush(any());
@@ -248,7 +249,7 @@ class OrderServiceTest {
 
         assertThatThrownBy(() -> orderService.cancelOrder(20L, ADMIN, " "))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.REASON_REQUIRED));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(InventoryErrorCode.REASON_REQUIRED));
 
         when(refundPort.markOrderTransactionsPendingRefund(eq(20L), any())).thenReturn(1);
         OrderResponse res = orderService.cancelOrder(20L, ADMIN, "Khách yêu cầu hủy trước giao");
@@ -324,7 +325,7 @@ class OrderServiceTest {
     void markReturningRequiresReasonAndPreservesUnpaidCod() {
         assertThatThrownBy(() -> orderService.markOrderReturning(50L, ADMIN, " "))
             .isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.REASON_REQUIRED));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(InventoryErrorCode.REASON_REQUIRED));
 
         Order shipping = codOrder(50L, OrderStatus.SHIPPING);
         when(orderRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(shipping));
@@ -389,7 +390,7 @@ class OrderServiceTest {
             new CompleteReturnLineRequest(100L, 1, 0, null),
             new CompleteReturnLineRequest(101L, 0, 1, "  ")
         ))).isInstanceOf(AppException.class)
-            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(OrderErrorCode.REASON_REQUIRED));
+            .satisfies(ex -> assertThat(((AppException) ex).errorCode()).isEqualTo(InventoryErrorCode.REASON_REQUIRED));
 
         // Đủ máy: 1 A16 đạt, 1 A32 lỗi có biên bản
         when(refundPort.markOrderTransactionsPendingRefund(eq(60L), any())).thenReturn(1);

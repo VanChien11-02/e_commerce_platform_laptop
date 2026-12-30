@@ -1,6 +1,7 @@
 package com.laptopstore.order.service;
 
 import com.laptopstore.common.exception.AppException;
+import com.laptopstore.inventory.exception.InventoryErrorCode;
 import com.laptopstore.order.dto.CompleteReturnLineRequest;
 import com.laptopstore.order.dto.OrderResponse;
 import com.laptopstore.order.entity.Order;
@@ -178,7 +179,7 @@ public class OrderService {
 
         String reason = cleanOptional(rawReason);
         if (previous == OrderStatus.CONFIRMED && reason == null) {
-            throw OrderErrorCode.REASON_REQUIRED.forField("reason", "Bắt buộc nhập lý do khi hủy đơn đã xác nhận.");
+            throw InventoryErrorCode.REASON_REQUIRED.forField("reason", "Bắt buộc nhập lý do khi hủy đơn đã xác nhận.");
         }
         if (reason == null) {
             reason = actor.isAdmin() ? "Quản trị viên hủy đơn" : "Khách hàng tự hủy trước xác nhận";
@@ -294,7 +295,7 @@ public class OrderService {
     public OrderResponse markOrderReturning(Long orderId, OrderActor admin, String rawReason) {
         String reason = cleanOptional(rawReason);
         if (reason == null) {
-            throw OrderErrorCode.REASON_REQUIRED.forField("reason", "Bắt buộc nhập lý do giao hàng thất bại.");
+            throw InventoryErrorCode.REASON_REQUIRED.forField("reason", "Bắt buộc nhập lý do giao hàng thất bại.");
         }
 
         Order order = lockOrderOrThrow(orderId);
@@ -318,7 +319,7 @@ public class OrderService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse completeOrderReturn(Long orderId, OrderActor admin, List<CompleteReturnLineRequest> lines) {
         if (lines == null || lines.isEmpty()) {
-            throw OrderErrorCode.INVALID_RETURN_REQUEST.forField("lines", "Cần ít nhất một dòng kiểm tra hàng hoàn.");
+            throw InventoryErrorCode.INVALID_RETURN_REQUEST.forField("lines", "Cần ít nhất một dòng kiểm tra hàng hoàn.");
         }
 
         Order order = lockOrderOrThrow(orderId);
@@ -332,10 +333,10 @@ public class OrderService {
         Map<Long, CompleteReturnLineRequest> linesByVariant = new HashMap<>();
         for (CompleteReturnLineRequest line : lines) {
             if (line == null || line.variantId() == null) {
-                throw OrderErrorCode.INVALID_RETURN_REQUEST.forField("lines", "Dòng kiểm tra hàng hoàn không hợp lệ.");
+                throw InventoryErrorCode.INVALID_RETURN_REQUEST.forField("lines", "Dòng kiểm tra hàng hoàn không hợp lệ.");
             }
             if (linesByVariant.put(line.variantId(), line) != null) {
-                throw OrderErrorCode.INVALID_RETURN_REQUEST.forField("lines", "SKU bị trùng trong danh sách kiểm tra hàng hoàn.");
+                throw InventoryErrorCode.INVALID_RETURN_REQUEST.forField("lines", "SKU bị trùng trong danh sách kiểm tra hàng hoàn.");
             }
         }
 
@@ -350,7 +351,7 @@ public class OrderService {
         for (OrderItem item : items) {
             CompleteReturnLineRequest reqLine = linesByVariant.get(item.getVariantId());
             if (reqLine.goodQty() < 0 || reqLine.damagedQty() < 0) {
-                throw OrderErrorCode.INVALID_RETURN_REQUEST.forField(item.getSku(), "Số lượng máy đạt và máy lỗi không được âm.");
+                throw InventoryErrorCode.INVALID_RETURN_REQUEST.forField(item.getSku(), "Số lượng máy đạt và máy lỗi không được âm.");
             }
             if ((long) reqLine.goodQty() + (long) reqLine.damagedQty() != item.getQuantity()) {
                 throw OrderErrorCode.RETURN_QTY_MISMATCH.forField(
@@ -361,7 +362,7 @@ public class OrderService {
             }
             String note = cleanOptional(reqLine.note());
             if (reqLine.damagedQty() > 0 && note == null) {
-                throw OrderErrorCode.REASON_REQUIRED.forField(
+                throw InventoryErrorCode.REASON_REQUIRED.forField(
                     item.getSku(),
                     "Bắt buộc nhập lý do / biên bản kiểm tra khi có máy lỗi."
                 );

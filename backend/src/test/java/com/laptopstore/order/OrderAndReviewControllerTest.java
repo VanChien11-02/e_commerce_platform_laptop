@@ -4,6 +4,7 @@ import com.laptopstore.auth.api.SessionValidationApi;
 import com.laptopstore.common.exception.AppException;
 import com.laptopstore.common.exception.GlobalExceptionHandler;
 import com.laptopstore.config.SecurityConfig;
+import com.laptopstore.inventory.exception.InventoryErrorCode;
 import com.laptopstore.order.controller.AdminOrderController;
 import com.laptopstore.order.controller.CustomerOrderController;
 import com.laptopstore.order.dto.OrderItemResponse;
@@ -339,7 +340,7 @@ class OrderAndReviewControllerTest {
     void mapsAppExceptionToStandardApiErrorJson() throws Exception {
         when(actorResolver.requireAdmin()).thenReturn(ADMIN);
         when(orderService.confirmCodOrder(2L, ADMIN))
-            .thenThrow(OrderErrorCode.STOCK_UNAVAILABLE.forField("A32", "Cần 1, còn bán 0."));
+            .thenThrow(InventoryErrorCode.STOCK_UNAVAILABLE.forField("A32", "Cần 1, còn bán 0."));
 
         mvc.perform(post("/api/v1/admin/orders/2/confirm")
                 .with(csrf())
@@ -347,7 +348,7 @@ class OrderAndReviewControllerTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.status").value(409))
             .andExpect(jsonPath("$.code").value("STOCK_UNAVAILABLE"))
-            .andExpect(jsonPath("$.message").value(OrderErrorCode.STOCK_UNAVAILABLE.message()))
+            .andExpect(jsonPath("$.message").value(InventoryErrorCode.STOCK_UNAVAILABLE.message()))
             .andExpect(jsonPath("$.fieldErrors.A32").value("Cần 1, còn bán 0."));
     }
 

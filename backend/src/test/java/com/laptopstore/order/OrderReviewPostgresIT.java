@@ -3,6 +3,8 @@ package com.laptopstore.order;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.laptopstore.IntegrationDatabase;
 import com.laptopstore.common.exception.AppException;
+import com.laptopstore.config.OrderInventoryAdapter;
+import com.laptopstore.inventory.exception.InventoryErrorCode;
 import com.laptopstore.order.dto.CompleteReturnLineRequest;
 import com.laptopstore.order.dto.OrderResponse;
 import com.laptopstore.order.dto.WarrantyItemResponse;
@@ -13,6 +15,9 @@ import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.order.port.CreateOrderCommand;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.port.OrderInventoryPort;
+import com.laptopstore.order.port.OrderRefundPort;
+import com.laptopstore.order.repository.JdbcOrderInventoryAdapter;
+import com.laptopstore.order.repository.JdbcOrderRefundAdapter;
 import com.laptopstore.order.repository.OrderActor;
 import com.laptopstore.order.service.OrderAccountClosureQuery;
 import com.laptopstore.order.service.OrderCreationService;
@@ -118,6 +123,9 @@ class OrderReviewPostgresIT extends IntegrationDatabase {
     private OrderInventoryPort inventoryPort;
 
     @Autowired
+    private OrderRefundPort refundPort;
+
+    @Autowired
     private ReviewService reviewService;
 
     private Fixture fixture;
@@ -157,6 +165,14 @@ class OrderReviewPostgresIT extends IntegrationDatabase {
         if (fixture != null) {
             cleanupFixture(fixture);
         }
+    }
+
+    @Test
+    void wiresRealInventoryAndRefundAdaptersInsteadOfJdbcFallbacks() {
+        assertThat(inventoryPort)
+            .isInstanceOf(OrderInventoryAdapter.class)
+            .isNotInstanceOf(JdbcOrderInventoryAdapter.class);
+        assertThat(refundPort).isNotInstanceOf(JdbcOrderRefundAdapter.class);
     }
 
     @Test
@@ -226,7 +242,7 @@ class OrderReviewPostgresIT extends IntegrationDatabase {
             .isInstanceOf(AppException.class)
             .satisfies(ex -> {
                 AppException app = (AppException) ex;
-                assertThat(app.errorCode()).isEqualTo(OrderErrorCode.STOCK_UNAVAILABLE);
+                assertThat(app.errorCode()).isEqualTo(InventoryErrorCode.STOCK_UNAVAILABLE);
                 assertThat(app.fieldErrors()).containsKey(fixture.skuA32());
             });
 
