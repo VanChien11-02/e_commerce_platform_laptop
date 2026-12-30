@@ -1,8 +1,9 @@
-import { Clock, Plus, RefreshCw } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Clock, Plus, RefreshCw, Search } from 'lucide-react'
 import { useState } from 'react'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
-import { mockStore } from '../../../shared/mock/mockStore'
 import { STORE_BANK_INFO } from '../../../shared/mock/seedData'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import {
@@ -19,68 +20,168 @@ import {
   useToast,
 } from '../../../shared/ui'
 import { formatDateTimeVN, formatTimeVN } from '../../../shared/utils/format'
-import { getVnNow } from '../../../shared/utils/vnClock'
-import { recordBankTransactionAction, runExpireOverdueQrAction } from '../api'
+import {
+  fetchAdminBankTransactions,
+  fetchAdminQrOrders,
+  recordBankTransactionAction,
+  runExpireOverdueQrAction,
+} from '../api'
 import { BankMatchModal } from '../components/BankMatchModal'
 import { RefundModal } from '../components/RefundModal'
-import type { BankTransaction, Order } from '../types'
+import {
+  describeVerifyOutcome,
+  getAdminQrActionConfig,
+  resolveDefaultCreditedAtIso,
+} from '../paymentViewModel'
+import type {
+  BankTransaction,
+  BankTransactionStatus,
+  OrderStatus,
+  QrOrderQueueItem,
+  RefundStatus,
+} from '../types'
 
 export function AdminPaymentsPage() {
-  useStoreVersion()
+  const storeVersion = useStoreVersion()
   const { user: admin } = useAuth()
   const { toast } = useToast()
+  const queryClient = useQueryClient()
+
   const [tab, setTab] = useState<'queue' | 'transactions'>('queue')
-  const [matchingOrder, setMatchingOrder] = useState<Order | null>(null)
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | OrderStatus>('ALL')
+  const [txStatusFilter, setTxStatusFilter] = useState<'ALL' | BankTransactionStatus>('ALL')
+  const [txRefundFilter, setTxRefundFilter] = useState<'ALL' | RefundStatus>('ALL')
+  const [txKeyword, setTxKeyword] = useState('')
+
+  const [matchingOrder, setMatchingOrder] = useState<QrOrderQueueItem | null>(null)
   const [refundTx, setRefundTx] = useState<BankTransaction | null>(null)
   const [newTxOpen, setNewTxOpen] = useState(false)
+  const [receivingAccount, setReceivingAccount] = useState(STORE_BANK_INFO.receivingAccount)
   const [bankRef, setBankRef] = useState('')
-  const [amount, setAmount] = useState(17_600_000)
+  const [amount, setAmount] = useState('17600000')
   const [content, setContent] = useState('')
+  const [note, setNote] = useState('')
   const [error, setError] = useState('')
+  const [modalError, setModalError] = useState('')
 
-  if (!admin) return null
+  const useMock = isModuleMockEnabled('payment')
+  const mockVersion = useMock ? storeVersion : 0
+  const trimmedKeyword = txKeyword.trim()
 
-  const state = mockStore.getState()
-  const qrOrders = state.orders
-    .filter(o => o.paymentMethod === 'QR')
-    .sort((a, b) => {
-      if (a.status === 'PENDING' && b.status !== 'PENDING') return -1
-      if (a.status !== 'PENDING' && b.status === 'PENDING') return 1
-      const ha = a.holdUntil ? new Date(a.holdUntil).getTime() : Infinity
-      const hb = b.holdUntil ? new Date(b.holdUntil).getTime() : Infinity
-      return ha - hb
-    })
+  const {
+    data: qrOrders = [],
+    isLoading: loadingOrders,
+    error: ordersError,
+  } = useQuery({
+    queryKey: ['payment', 'admin', 'orders', orderStatusFilter, mockVersion],
+    queryFn: () =>
+      fetchAdminQrOrders({
+        status: orderStatusFilter === 'ALL' ? undefined : orderStatusFilter,
+      }),
+    enabled: Boolean(admin),
+  })
 
-  const transactions = state.bankTransactions
-  const unmatchedTxs = transactions.filter(tx => tx.status === 'UNMATCHED')
+  const {
+    data: allQrOrders = [],
+  } = useQuery({
+    queryKey: ['payment', 'admin', 'orders', 'ALL', mockVersion],
+    queryFn: () => fetchAdminQrOrders(),
+    enabled: Boolean(admin) && orderStatusFilter !== 'ALL',
+  })
 
-  const handleExpireNow = async () => {
-    const count = await runExpireOverdueQrAction()
-    toast(
-      count > 0
-        ? `Đã đóng ${count} đơn QR hết hạn giữ 30 phút và giải phóng tồn kho.`
-        : 'Không có đơn QR nào quá hạn giữ tại thời điểm hiện tại.',
-      count > 0 ? 'success' : 'info',
-    )
+  const {
+    data: transactions = [],
+    isLoading: loadingTxs,
+    error: txsError,
+  } = useQuery({
+    queryKey: ['payment', 'admin', 'transactions', txStatusFilter, txRefundFilter, trimmedKeyword, mockVersion],
+    queryFn: () =>
+      fetchAdminBankTransactions({
+        status: txStatusFilter === 'ALL' ? undefined : txStatusFilter,
+        refundStatus: txRefundFilter === 'ALL' ? undefined : txRefundFilter,
+        keyword: trimmedKeyword || undefined,
+      }),
+    enabled: Boolean(admin),
+  })
+
+  const { data: unmatchedTxs = [] } = useQuery({
+    queryKey: ['payment', 'admin', 'transactions', 'unmatched', mockVersion],
+    queryFn: () => fetchAdminBankTransactions({ status: 'UNMATCHED' }),
+    enabled: Boolean(admin),
+  })
+
+  const refreshPaymentData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['payment'] }),
+      queryClient.invalidateQueries({ queryKey: ['orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+    ])
   }
 
-  const handleRecordStandaloneTx = async () => {
-    setError('')
-    try {
-      const tx = await recordBankTransactionAction(admin.id, {
-        receivingAccount: STORE_BANK_INFO.receivingAccount,
+  const expireMutation = useMutation({
+    mutationFn: () => runExpireOverdueQrAction(),
+    onSuccess: async result => {
+      setError('')
+      await refreshPaymentData()
+      toast(
+        result.expiredCount > 0
+          ? `Đã đóng ${result.expiredCount} đơn QR hết hạn giữ 30 phút và giải phóng tồn kho.`
+          : 'Không có đơn QR nào quá hạn giữ tại thời điểm hiện tại.',
+        result.expiredCount > 0 ? 'success' : 'info',
+      )
+    },
+    onError: err => {
+      setError(normalizeApiError(err).message)
+    },
+  })
+
+  const recordTxMutation = useMutation({
+    mutationFn: () => {
+      const parsedAmount = Number(amount)
+      return recordBankTransactionAction(admin!.id, {
+        receivingAccount,
         bankReference: bankRef,
-        amount: Number(amount),
-        creditedAt: getVnNow().toISOString(),
+        amount: parsedAmount,
+        creditedAt: resolveDefaultCreditedAtIso(useMock),
         content,
+        note,
       })
+    },
+    onSuccess: async tx => {
+      setModalError('')
       setNewTxOpen(false)
       setBankRef('')
       setContent('')
+      setNote('')
+      await refreshPaymentData()
       toast(`Đã lưu khoản ghi có ${tx.bankReference} (UNMATCHED).`, 'success')
-    } catch (err) {
-      setError(normalizeApiError(err).message)
+    },
+    onError: err => {
+      setModalError(normalizeApiError(err).message)
+    },
+  })
+
+  if (!admin) return null
+
+  const orderCodeMap = new Map<number, string>()
+  for (const o of orderStatusFilter === 'ALL' ? qrOrders : allQrOrders) {
+    orderCodeMap.set(o.orderId, o.orderCode)
+  }
+
+  const loadError = tab === 'queue' ? ordersError : txsError
+
+  const handleRecordStandaloneTx = () => {
+    setModalError('')
+    const parsedAmount = Number(amount)
+    if (!bankRef.trim()) {
+      setModalError('Mã giao dịch ngân hàng không được để trống.')
+      return
     }
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setModalError('Số tiền ghi có phải lớn hơn 0.')
+      return
+    }
+    recordTxMutation.mutate()
   }
 
   return (
@@ -89,112 +190,210 @@ export function AdminPaymentsPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900">Đối soát QR &amp; Hoàn tiền thủ công</h1>
           <p className="mt-1 text-xs text-slate-500">
-            Ưu tiên đơn QR có hạn giữ gần nhất. Lưu riêng mã giao dịch ngân hàng (chặn trùng) và quản lý hoàn tiền tối đa 1 lần / giao dịch.
+            Ưu tiên đơn QR có hạn giữ gần nhất. Lưu riêng mã giao dịch ngân hàng (chặn trùng) và quản lý hoàn tiền tối
+            đa 1 lần / giao dịch.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => void handleExpireNow()}>
-            <RefreshCw size={14} /> Quét đơn QR hết hạn
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={expireMutation.isPending}
+            onClick={() => expireMutation.mutate()}
+          >
+            <RefreshCw size={14} /> {expireMutation.isPending ? 'Đang quét…' : 'Quét đơn QR hết hạn'}
           </Button>
-          <Button size="sm" onClick={() => setNewTxOpen(true)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setModalError('')
+              setNewTxOpen(true)
+            }}
+          >
             <Plus size={14} /> Ghi nhận khoản thu bảng kê
           </Button>
         </div>
       </div>
 
+      {loadError && <ErrorBanner message={normalizeApiError(loadError).message} />}
       {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
 
-      <div className="flex gap-2">
-        <Button size="sm" variant={tab === 'queue' ? 'primary' : 'outline'} onClick={() => setTab('queue')}>
-          Hàng đợi đơn QR ({qrOrders.length})
-        </Button>
-        <Button size="sm" variant={tab === 'transactions' ? 'primary' : 'outline'} onClick={() => setTab('transactions')}>
-          Giao dịch ngân hàng &amp; Hoàn tiền ({transactions.length})
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <Button size="sm" variant={tab === 'queue' ? 'primary' : 'outline'} onClick={() => setTab('queue')}>
+            Hàng đợi đơn QR ({qrOrders.length})
+          </Button>
+          <Button
+            size="sm"
+            variant={tab === 'transactions' ? 'primary' : 'outline'}
+            onClick={() => setTab('transactions')}
+          >
+            Giao dịch ngân hàng &amp; Hoàn tiền ({transactions.length})
+          </Button>
+        </div>
+
+        {tab === 'queue' ? (
+          <div className="flex flex-wrap gap-1.5">
+            {(['ALL', 'PENDING', 'CONFIRMED', 'CANCELLED'] as const).map(st => (
+              <Button
+                key={st}
+                size="sm"
+                variant={orderStatusFilter === st ? 'primary' : 'outline'}
+                onClick={() => setOrderStatusFilter(st)}
+              >
+                {st === 'ALL' ? 'Tất cả' : st}
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px]">
+              <Search size={14} className="pointer-events-none absolute top-2.5 left-2.5 text-slate-400" />
+              <input
+                value={txKeyword}
+                onChange={e => setTxKeyword(e.target.value)}
+                placeholder="Tìm mã GD, nội dung, mã hoàn..."
+                className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pr-3 pl-8 text-xs focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+            <select
+              aria-label="Lọc trạng thái khớp"
+              value={txStatusFilter}
+              onChange={e => setTxStatusFilter(e.target.value as 'ALL' | BankTransactionStatus)}
+              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="ALL">Mọi khớp đơn</option>
+              <option value="UNMATCHED">UNMATCHED</option>
+              <option value="VERIFIED">VERIFIED</option>
+            </select>
+            <select
+              aria-label="Lọc trạng thái hoàn tiền"
+              value={txRefundFilter}
+              onChange={e => setTxRefundFilter(e.target.value as 'ALL' | RefundStatus)}
+              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="ALL">Mọi hoàn tiền</option>
+              <option value="NONE">NONE</option>
+              <option value="PENDING">PENDING</option>
+              <option value="REFUNDED">REFUNDED</option>
+            </select>
+          </div>
+        )}
       </div>
 
       {tab === 'queue' ? (
-        <DataTable
-          rows={qrOrders}
-          rowKey={o => o.id}
-          empty="Chưa có đơn QR nào. Hãy đặt 1 đơn QR ở cửa hàng (giờ 10:00 VN) để thử đối soát."
-          columns={[
-            {
-              key: 'order',
-              header: 'Đơn / Nội dung CK',
-              render: o => (
-                <div>
-                  <strong className="font-code text-slate-900">{o.orderCode}</strong>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-xs">
-                    <SkuTag sku={o.transferCode ?? '—'} />
-                    {o.reportedAt && <Badge tone="amber">Khách đã báo {formatTimeVN(o.reportedAt)}</Badge>}
-                  </div>
-                </div>
-              ),
-            },
-            {
-              key: 'skus',
-              header: 'SKU',
-              render: o => (
-                <div className="space-y-0.5 text-xs">
-                  {o.items.map(i => (
-                    <div key={i.id}>
-                      <SkuTag sku={i.sku} /> × {i.quantity}
-                    </div>
-                  ))}
-                </div>
-              ),
-            },
-            {
-              key: 'amount',
-              header: 'Cần thu',
-              align: 'right',
-              render: o => <MoneyText amount={o.totalDue} className="text-blue-700" />,
-            },
-            {
-              key: 'hold',
-              header: 'Hạn chuyển / Hạn giữ',
-              render: o => (
-                <div className="text-xs text-slate-600">
-                  <div className="flex items-center gap-1">
-                    <Clock size={12} /> Chuyển: <strong className="font-code">{o.payBy ? formatTimeVN(o.payBy) : '—'}</strong>
-                  </div>
+        loadingOrders ? (
+          <p role="status" className="text-sm text-slate-500">
+            Đang tải hàng đợi đơn QR…
+          </p>
+        ) : (
+          <DataTable
+            rows={qrOrders}
+            rowKey={o => o.orderId}
+            empty="Chưa có đơn QR nào phù hợp bộ lọc hiện tại."
+            columns={[
+              {
+                key: 'order',
+                header: 'Đơn / Nội dung CK',
+                render: o => (
                   <div>
-                    Giữ đến: <strong className="font-code text-amber-700">{o.holdUntil ? formatTimeVN(o.holdUntil) : '—'}</strong>
+                    <strong className="font-code text-slate-900">{o.orderCode}</strong>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs">
+                      <SkuTag sku={o.transferCode ?? '—'} />
+                      {o.reportedAt && <Badge tone="amber">Khách đã báo {formatTimeVN(o.reportedAt)}</Badge>}
+                    </div>
                   </div>
-                </div>
-              ),
-            },
-            {
-              key: 'status',
-              header: 'Trạng thái',
-              render: o => (
-                <div className="flex flex-col items-start gap-1">
-                  <OrderStatusPill status={o.status} />
-                  <PaymentStatusPill status={o.paymentStatus} />
-                </div>
-              ),
-            },
-            {
-              key: 'action',
-              header: 'Thao tác',
-              align: 'right',
-              render: o =>
-                o.status === 'PENDING' || o.status === 'CANCELLED' ? (
-                  <Button size="sm" variant={o.status === 'PENDING' ? 'primary' : 'outline'} onClick={() => setMatchingOrder(o)}>
-                    {o.status === 'PENDING' ? 'Đối chiếu & Duyệt' : 'Ghi nhận tiền về muộn'}
-                  </Button>
-                ) : (
-                  <span className="text-xs text-emerald-700 font-semibold">Đã đối chiếu</span>
                 ),
-            },
-          ]}
-        />
+              },
+              {
+                key: 'skus',
+                header: 'SKU',
+                render: o => (
+                  <div className="space-y-0.5 text-xs">
+                    {o.items.map(i => (
+                      <div key={i.id}>
+                        <SkuTag sku={i.sku} /> × {i.quantity}
+                      </div>
+                    ))}
+                  </div>
+                ),
+              },
+              {
+                key: 'amount',
+                header: 'Tiền đơn / Đã thu',
+                align: 'right',
+                render: o => (
+                  <div className="space-y-0.5 text-xs">
+                    <MoneyText amount={o.totalDue} className="text-blue-700" />
+                    {o.money.received > 0 && (
+                      <div className="text-[11px] text-emerald-700">
+                        Đã thu: <MoneyText amount={o.money.received} />
+                      </div>
+                    )}
+                    {o.money.refundPending > 0 && (
+                      <div className="text-[11px] text-amber-700">
+                        Chờ hoàn: <MoneyText amount={o.money.refundPending} />
+                      </div>
+                    )}
+                    {o.money.refunded > 0 && (
+                      <div className="text-[11px] text-slate-500">
+                        Đã hoàn: <MoneyText amount={o.money.refunded} />
+                      </div>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'hold',
+                header: 'Hạn chuyển / Hạn giữ',
+                render: o => (
+                  <div className="text-xs text-slate-600">
+                    <div className="flex items-center gap-1">
+                      <Clock size={12} /> Chuyển:{' '}
+                      <strong className="font-code">{o.payBy ? formatTimeVN(o.payBy) : '—'}</strong>
+                    </div>
+                    <div>
+                      Giữ đến:{' '}
+                      <strong className="font-code text-amber-700">{o.holdUntil ? formatTimeVN(o.holdUntil) : '—'}</strong>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Trạng thái',
+                render: o => (
+                  <div className="flex flex-col items-start gap-1">
+                    <OrderStatusPill status={o.status} />
+                    <PaymentStatusPill status={o.paymentStatus} />
+                  </div>
+                ),
+              },
+              {
+                key: 'action',
+                header: 'Thao tác',
+                align: 'right',
+                render: o => {
+                  const action = getAdminQrActionConfig(o)
+                  return (
+                    <Button size="sm" variant={action.variant} onClick={() => setMatchingOrder(o)}>
+                      {action.label}
+                    </Button>
+                  )
+                },
+              },
+            ]}
+          />
+        )
+      ) : loadingTxs ? (
+        <p role="status" className="text-sm text-slate-500">
+          Đang tải danh sách giao dịch ngân hàng…
+        </p>
       ) : (
         <DataTable
           rows={transactions}
           rowKey={tx => tx.id}
-          empty="Chưa có giao dịch ngân hàng nào được ghi nhận từ bảng kê mẫu."
+          empty="Chưa có giao dịch ngân hàng nào phù hợp bộ lọc hiện tại."
           columns={[
             {
               key: 'ref',
@@ -225,14 +424,12 @@ export function AdminPaymentsPage() {
             {
               key: 'matched',
               header: 'Khớp đơn',
-              render: tx => {
-                const matched = tx.orderId ? state.orders.find(o => o.id === tx.orderId) : null
-                return matched ? (
-                  <Badge tone="blue">{matched.orderCode}</Badge>
+              render: tx =>
+                tx.orderId ? (
+                  <Badge tone="blue">{orderCodeMap.get(tx.orderId) ?? `#${tx.orderId}`}</Badge>
                 ) : (
                   <Badge tone="amber">UNMATCHED</Badge>
-                )
-              },
+                ),
             },
             {
               key: 'refund',
@@ -272,12 +469,18 @@ export function AdminPaymentsPage() {
 
       {matchingOrder && (
         <BankMatchModal
-          key={matchingOrder.id}
+          key={matchingOrder.orderId}
           order={matchingOrder}
           unmatchedTxs={unmatchedTxs}
           adminId={admin.id}
+          defaultReceivingAccount={STORE_BANK_INFO.receivingAccount}
+          useMockClock={useMock}
           onClose={() => setMatchingOrder(null)}
-          onSuccess={msg => toast(msg, 'success')}
+          onDataChanged={refreshPaymentData}
+          onVerified={result => {
+            const feedback = describeVerifyOutcome(result)
+            toast(feedback.message, feedback.tone)
+          }}
         />
       )}
 
@@ -287,17 +490,41 @@ export function AdminPaymentsPage() {
           tx={refundTx}
           adminId={admin.id}
           onClose={() => setRefundTx(null)}
-          onSuccess={msg => toast(msg, 'success')}
+          onSuccess={async updated => {
+            await refreshPaymentData()
+            toast(
+              `Đã cập nhật trạng thái hoàn tiền (${updated.refundStatus}) cho giao dịch ${updated.bankReference}.`,
+              'success',
+            )
+          }}
         />
       )}
 
-      <Modal open={newTxOpen} onClose={() => { setNewTxOpen(false); setError('') }} title="Ghi nhận giao dịch từ bảng kê mẫu">
+      <Modal
+        open={newTxOpen}
+        onClose={() => {
+          if (recordTxMutation.isPending) return
+          setNewTxOpen(false)
+          setModalError('')
+        }}
+        title="Ghi nhận giao dịch từ bảng kê mẫu"
+      >
         <div className="space-y-3 text-xs">
-          {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
+          {modalError && <ErrorBanner message={modalError} onDismiss={() => setModalError('')} />}
+          <div>
+            <label className="mb-1 block font-semibold text-slate-700">Tài khoản nhận *</label>
+            <input
+              value={receivingAccount}
+              disabled={recordTxMutation.isPending}
+              onChange={e => setReceivingAccount(e.target.value)}
+              className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
           <div>
             <label className="mb-1 block font-semibold text-slate-700">Mã giao dịch ngân hàng *</label>
             <input
               value={bankRef}
+              disabled={recordTxMutation.isPending}
               onChange={e => setBankRef(e.target.value.toUpperCase())}
               placeholder="BANK02"
               className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase"
@@ -308,7 +535,8 @@ export function AdminPaymentsPage() {
             <input
               type="number"
               value={amount}
-              onChange={e => setAmount(Number(e.target.value))}
+              disabled={recordTxMutation.isPending}
+              onChange={e => setAmount(e.target.value)}
               className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
@@ -316,16 +544,29 @@ export function AdminPaymentsPage() {
             <label className="mb-1 block font-semibold text-slate-700">Nội dung chuyển khoản</label>
             <input
               value={content}
+              disabled={recordTxMutation.isPending}
               onChange={e => setContent(e.target.value)}
               placeholder="LT1042 hoặc sai nội dung..."
               className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
+          <div>
+            <label className="mb-1 block font-semibold text-slate-700">Ghi chú (tùy chọn)</label>
+            <input
+              value={note}
+              disabled={recordTxMutation.isPending}
+              onChange={e => setNote(e.target.value)}
+              placeholder="Ghi chú đối soát bảng kê..."
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setNewTxOpen(false)}>
+            <Button variant="outline" disabled={recordTxMutation.isPending} onClick={() => setNewTxOpen(false)}>
               Hủy
             </Button>
-            <Button onClick={() => void handleRecordStandaloneTx()}>Lưu giao dịch</Button>
+            <Button disabled={recordTxMutation.isPending} onClick={handleRecordStandaloneTx}>
+              {recordTxMutation.isPending ? 'Đang lưu…' : 'Lưu giao dịch'}
+            </Button>
           </div>
         </div>
       </Modal>

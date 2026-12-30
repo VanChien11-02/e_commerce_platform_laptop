@@ -1,53 +1,92 @@
 import { useState } from 'react'
 import { normalizeApiError } from '../../../shared/api/httpClient'
-import { STORE_BANK_INFO } from '../../../shared/mock/seedData'
 import { Button, ErrorBanner, Modal, MoneyText, SkuTag } from '../../../shared/ui'
-import { getVnNow } from '../../../shared/utils/vnClock'
 import { recordBankTransactionAction, verifyQrOrderAction } from '../api'
-import type { BankTransaction, Order } from '../types'
+import { resolveDefaultCreditedAtIso } from '../paymentViewModel'
+import type { BankTransaction, QrOrderQueueItem, VerifyQrOrderResult } from '../types'
 
 export function BankMatchModal({
   order,
   unmatchedTxs,
   adminId,
+  defaultReceivingAccount,
+  useMockClock,
   onClose,
-  onSuccess,
+  onDataChanged,
+  onVerified,
 }: {
-  order: Order | null
+  order: QrOrderQueueItem | null
   unmatchedTxs: BankTransaction[]
   adminId: number
+  defaultReceivingAccount: string
+  useMockClock: boolean
   onClose: () => void
-  onSuccess: (msg: string) => void
+  onDataChanged: () => Promise<void>
+  onVerified: (result: VerifyQrOrderResult) => void
 }) {
+  const remainingDue = order
+    ? Math.max(0, order.totalDue - (order.money.received - order.money.refundPending - order.money.refunded))
+    : 0
   const [mode, setMode] = useState<'new' | 'existing'>('new')
-  const [bankRef, setBankRef] = useState('BANK01')
-  const [amount, setAmount] = useState<string>(order ? String(order.totalDue) : '0')
+  const [receivingAccount, setReceivingAccount] = useState(defaultReceivingAccount)
+  const [bankRef, setBankRef] = useState('')
+  const [amount, setAmount] = useState<string>(order ? String(remainingDue || order.totalDue) : '0')
   const [content, setContent] = useState(order?.transferCode ?? '')
+  const [note, setNote] = useState('')
   const [selectedTxIds, setSelectedTxIds] = useState<number[]>([])
+  const [createdTxId, setCreatedTxId] = useState<number | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   if (!order) return null
 
+  const matchableTxs = unmatchedTxs.filter(tx => tx.status === 'UNMATCHED' && tx.refundStatus === 'NONE')
+
   const handleSubmit = async () => {
+    if (submitting) return
     setError('')
+    setSubmitting(true)
     try {
+      let result: VerifyQrOrderResult
       if (mode === 'new') {
-        const tx = await recordBankTransactionAction(adminId, {
-          receivingAccount: STORE_BANK_INFO.receivingAccount,
-          bankReference: bankRef,
-          amount: Number(amount),
-          creditedAt: getVnNow().toISOString(),
-          content,
-        })
-        await verifyQrOrderAction(order.id, [tx.id], adminId)
-        onSuccess(`Đã ghi nhận ${tx.bankReference} và duyệt thanh toán cho đơn ${order.orderCode}.`)
+        let txId = createdTxId
+        if (txId === null) {
+          const parsedAmount = Number(amount)
+          if (!bankRef.trim()) {
+            setError('Vui lòng nhập mã giao dịch ngân hàng.')
+            return
+          }
+          if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+            setError('Số tiền thực nhận phải lớn hơn 0.')
+            return
+          }
+          const tx = await recordBankTransactionAction(adminId, {
+            receivingAccount,
+            bankReference: bankRef,
+            amount: parsedAmount,
+            creditedAt: resolveDefaultCreditedAtIso(useMockClock),
+            content,
+            note,
+          })
+          txId = tx.id
+          setCreatedTxId(tx.id)
+          await onDataChanged()
+        }
+        result = await verifyQrOrderAction(order.orderId, [txId], adminId)
       } else {
-        await verifyQrOrderAction(order.id, selectedTxIds, adminId)
-        onSuccess(`Đã đối chiếu khoản thu và duyệt đơn ${order.orderCode}.`)
+        if (selectedTxIds.length === 0) {
+          setError('Vui lòng chọn ít nhất một giao dịch ngân hàng chưa khớp.')
+          return
+        }
+        result = await verifyQrOrderAction(order.orderId, selectedTxIds, adminId)
       }
+      await onDataChanged()
+      onVerified(result)
       onClose()
     } catch (err) {
       setError(normalizeApiError(err).message)
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -58,32 +97,67 @@ export function BankMatchModal({
           <div>
             Nội dung dự kiến: <SkuTag sku={order.transferCode ?? '—'} />
           </div>
-          <div>
-            Tổng cần thu: <MoneyText amount={order.totalDue} className="text-blue-700" />
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              Tổng đơn: <MoneyText amount={order.totalDue} className="text-blue-700" />
+            </span>
+            {order.money.received > 0 && (
+              <span>
+                Đã đối chiếu: <MoneyText amount={order.money.received} className="text-emerald-700" />
+              </span>
+            )}
           </div>
         </div>
 
         {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
 
         <div className="flex gap-2">
-          <Button size="sm" variant={mode === 'new' ? 'primary' : 'outline'} onClick={() => setMode('new')}>
+          <Button
+            size="sm"
+            variant={mode === 'new' ? 'primary' : 'outline'}
+            disabled={submitting}
+            onClick={() => setMode('new')}
+          >
             Nhập mới từ bảng kê mẫu
           </Button>
-          <Button size="sm" variant={mode === 'existing' ? 'primary' : 'outline'} onClick={() => setMode('existing')}>
-            Chọn GD chưa khớp ({unmatchedTxs.length})
+          <Button
+            size="sm"
+            variant={mode === 'existing' ? 'primary' : 'outline'}
+            disabled={submitting}
+            onClick={() => setMode('existing')}
+          >
+            Chọn GD chưa khớp ({matchableTxs.length})
           </Button>
         </div>
 
         {mode === 'new' ? (
           <div className="space-y-3">
-            <div>
-              <label className="mb-1 block font-semibold text-slate-700">Mã giao dịch ngân hàng (duy nhất) *</label>
-              <input
-                value={bankRef}
-                onChange={e => setBankRef(e.target.value.toUpperCase())}
-                placeholder="BANK01"
-                className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Tài khoản nhận *</label>
+                <input
+                  value={receivingAccount}
+                  onChange={e => {
+                    setReceivingAccount(e.target.value)
+                    setCreatedTxId(null)
+                  }}
+                  disabled={submitting}
+                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Mã giao dịch ngân hàng *</label>
+                <input
+                  value={bankRef}
+                  onChange={e => {
+                    setBankRef(e.target.value.toUpperCase())
+                    setCreatedTxId(null)
+                  }}
+                  disabled={submitting}
+                  placeholder="BANK01"
+                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase"
+                />
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -91,7 +165,11 @@ export function BankMatchModal({
                 <input
                   type="number"
                   value={amount}
-                  onChange={e => setAmount(e.target.value)}
+                  onChange={e => {
+                    setAmount(e.target.value)
+                    setCreatedTxId(null)
+                  }}
+                  disabled={submitting}
                   className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -99,21 +177,39 @@ export function BankMatchModal({
                 <label className="mb-1 block font-semibold text-slate-700">Nội dung ghi có</label>
                 <input
                   value={content}
-                  onChange={e => setContent(e.target.value)}
+                  onChange={e => {
+                    setContent(e.target.value)
+                    setCreatedTxId(null)
+                  }}
+                  disabled={submitting}
                   className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
             </div>
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">Ghi chú bảng kê (tùy chọn)</label>
+              <input
+                value={note}
+                onChange={e => {
+                  setNote(e.target.value)
+                  setCreatedTxId(null)
+                }}
+                disabled={submitting}
+                placeholder="Ví dụ: Đối chiếu sao kê VCB sáng nay"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
             <p className="text-[11px] text-slate-500">
-              Lưu ý: Chỉ đối chiếu trực tiếp từ bảng kê ghi có trên tài khoản cửa hàng, tuyệt đối không duyệt chỉ dựa vào ảnh chụp biên lai.
+              Lưu ý: Chỉ đối chiếu trực tiếp từ bảng kê ghi có trên tài khoản cửa hàng, tuyệt đối không duyệt chỉ dựa
+              vào ảnh chụp biên lai.
             </p>
           </div>
         ) : (
           <div className="space-y-2 max-h-52 overflow-y-auto">
-            {unmatchedTxs.length === 0 ? (
-              <p className="text-slate-500 py-4 text-center">Chưa có giao dịch UNMATCHED nào.</p>
+            {matchableTxs.length === 0 ? (
+              <p className="text-slate-500 py-4 text-center">Chưa có giao dịch UNMATCHED hợp lệ nào.</p>
             ) : (
-              unmatchedTxs.map(tx => {
+              matchableTxs.map(tx => {
                 const checked = selectedTxIds.includes(tx.id)
                 return (
                   <label
@@ -126,15 +222,14 @@ export function BankMatchModal({
                       <input
                         type="checkbox"
                         checked={checked}
+                        disabled={submitting}
                         onChange={() =>
-                          setSelectedTxIds(prev =>
-                            checked ? prev.filter(x => x !== tx.id) : [...prev, tx.id],
-                          )
+                          setSelectedTxIds(prev => (checked ? prev.filter(x => x !== tx.id) : [...prev, tx.id]))
                         }
                       />
                       <div>
                         <code className="font-code font-bold">{tx.bankReference}</code>
-                        <p className="text-[11px] text-slate-500">{tx.content}</p>
+                        <p className="text-[11px] text-slate-500">{tx.content || '—'}</p>
                       </div>
                     </div>
                     <MoneyText amount={tx.amount} className="text-blue-700" />
@@ -146,10 +241,12 @@ export function BankMatchModal({
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={submitting} onClick={onClose}>
             Hủy
           </Button>
-          <Button onClick={() => void handleSubmit()}>Xác nhận đối chiếu</Button>
+          <Button disabled={submitting} onClick={() => void handleSubmit()}>
+            {submitting ? 'Đang đối chiếu…' : 'Xác nhận đối chiếu'}
+          </Button>
         </div>
       </div>
     </Modal>
