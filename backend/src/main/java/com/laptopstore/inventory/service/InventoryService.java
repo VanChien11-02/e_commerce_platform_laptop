@@ -20,7 +20,7 @@ import com.laptopstore.inventory.exception.InventoryErrorCode;
 import com.laptopstore.inventory.repository.InventoryReadRepository;
 import com.laptopstore.inventory.repository.StockMovementRepository;
 import com.laptopstore.inventory.repository.SupplierRepository;
-import com.laptopstore.payment.exception.PaymentErrorCode;
+import com.laptopstore.order.exception.OrderErrorCode;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessException;
@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -224,6 +225,35 @@ public class InventoryService {
         TreeMap<Long, Integer> sorted = validatePositiveQtyMap(variantQuantities, InventoryErrorCode.INVALID_STOCK_REQUEST);
         Long[] ids = sorted.keySet().toArray(Long[]::new);
         Integer[] qtys = sorted.values().toArray(Integer[]::new);
+
+        // Khóa product_variants theo thứ tự ID tăng dần và kiểm tra từng SKU trước khi gọi hàm SQL
+        // để giữ chi tiết SKU trong fieldErrors mà không truy vấn tiếp trên transaction đã bị PostgreSQL đánh dấu lỗi.
+        Map<Long, InventoryReadRepository.VariantLockState> lockedStates = readRepo.lockVariantStatesAscending(sorted.keySet());
+        Map<Long, SkuInventoryRow> invMap = catalogReadRepo.getInventoryByVariantIds(sorted.keySet());
+
+        Map<String, String> lackingFields = new LinkedHashMap<>();
+        for (Map.Entry<Long, Integer> entry : sorted.entrySet()) {
+            Long variantId = entry.getKey();
+            int needed = entry.getValue();
+            InventoryReadRepository.VariantLockState state = lockedStates.get(variantId);
+            if (state == null) {
+                lackingFields.put("SKU#" + variantId, "SKU không tồn tại.");
+                continue;
+            }
+            if (!state.variantActive() || !state.productActive()) {
+                lackingFields.put(state.sku(), "Sản phẩm đã ngừng bán.");
+                continue;
+            }
+            SkuInventoryRow inv = invMap.get(variantId);
+            long available = inv == null ? 0L : inv.availableQty();
+            if (available < needed) {
+                lackingFields.put(state.sku(), "Cần " + needed + ", còn bán " + available + ".");
+            }
+        }
+        if (!lackingFields.isEmpty()) {
+            throw new AppException(InventoryErrorCode.STOCK_UNAVAILABLE, lackingFields);
+        }
+
         try {
             readRepo.callRequireStock(ids, qtys);
         } catch (DataAccessException ex) {
@@ -247,7 +277,7 @@ public class InventoryService {
 
         // 1. Khóa đơn hàng TRƯỚC (thống nhất với TV3/TV4 theo THIET-KE-DATABASE.md, chống AB-BA deadlock 40P01)
         String status = readRepo.lockOrderAndGetStatus(orderId)
-            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
 
         // 2. Sau đó khóa variant tăng dần
         lockVariants(sorted.keySet());
@@ -311,7 +341,7 @@ public class InventoryService {
 
         // 1. Khóa đơn hàng TRƯỚC (thống nhất orders -> product_variants tăng dần)
         String status = readRepo.lockOrderAndGetStatus(orderId)
-            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
 
         // 2. Khóa các SKU theo ID tăng dần
         lockVariants(byVariant.keySet());

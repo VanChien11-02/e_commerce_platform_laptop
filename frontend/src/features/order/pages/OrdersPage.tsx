@@ -1,11 +1,14 @@
+import { useQuery } from '@tanstack/react-query'
 import { Package, QrCode, Star } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
+import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
-import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
-import { Badge, Button, Card, EmptyState, MoneyText, OrderStatusPill, PaymentStatusPill, SkuTag } from '../../../shared/ui'
+import { Badge, Button, Card, EmptyState, ErrorBanner, MoneyText, OrderStatusPill, PaymentStatusPill, SkuTag } from '../../../shared/ui'
 import { formatDateTimeVN } from '../../../shared/utils/format'
+import { fetchMyOrders } from '../api'
 import type { OrderStatus } from '../types'
 
 const FILTER_TABS: Array<{ value: 'ALL' | OrderStatus; label: string }> = [
@@ -18,14 +21,18 @@ const FILTER_TABS: Array<{ value: 'ALL' | OrderStatus; label: string }> = [
 ]
 
 export function OrdersPage() {
-  useStoreVersion()
+  const storeVersion = useStoreVersion()
   const { user } = useAuth()
   const [statusFilter, setStatusFilter] = useState<'ALL' | OrderStatus>('ALL')
+  const mockVersion = isModuleMockEnabled('order') ? storeVersion : 0
+
+  const { data: orders = [], isLoading, error } = useQuery({
+    queryKey: ['orders', 'my', user?.id, statusFilter, mockVersion],
+    queryFn: () => fetchMyOrders(user!.id, statusFilter === 'ALL' ? undefined : statusFilter),
+    enabled: Boolean(user),
+  })
 
   if (!user) return null
-
-  const allOrders = mockStore.listOrders(user.id).filter(o => (user.role === 'ADMIN' ? o.userId === user.id : true))
-  const orders = statusFilter === 'ALL' ? allOrders : allOrders.filter(o => o.status === statusFilter)
 
   return (
     <div className="container-app space-y-6 py-8">
@@ -49,7 +56,11 @@ export function OrdersPage() {
         ))}
       </div>
 
-      {orders.length === 0 ? (
+      {error && <ErrorBanner message={normalizeApiError(error).message} />}
+
+      {isLoading ? (
+        <p role="status" className="text-sm text-slate-500">Đang tải danh sách đơn hàng…</p>
+      ) : orders.length === 0 ? (
         <EmptyState
           icon={<Package size={24} />}
           title="Chưa có đơn hàng nào ở trạng thái này"

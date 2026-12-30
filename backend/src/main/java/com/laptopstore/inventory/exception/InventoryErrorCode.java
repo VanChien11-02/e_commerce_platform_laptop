@@ -55,4 +55,8 @@ public enum InventoryErrorCode implements ErrorCode {
     public AppException forField(String field) {
         return new AppException(this, Map.of(field, message));
     }
+
+    public AppException forField(String field, String detail) {
+        return new AppException(this, Map.of(field, detail));
+    }
 }

@@ -4,7 +4,6 @@ import com.laptopstore.common.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 public enum PaymentErrorCode implements ErrorCode {
-    ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện thao tác trên đơn hàng này."),
     INVALID_QR_STATE(HttpStatus.BAD_REQUEST, "Đơn hàng không ở trạng thái hợp lệ cho thanh toán QR."),
     QR_PAYBY_EXPIRED(HttpStatus.BAD_REQUEST, "Đã hết thời gian 15 phút để báo đã chuyển khoản."),

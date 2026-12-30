@@ -1,9 +1,10 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
-import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import {
   Badge,
@@ -20,21 +21,25 @@ import {
 } from '../../../shared/ui'
 import { formatDateTimeVN } from '../../../shared/utils/format'
 import {
-  cancelOrderAction,
+  cancelAdminOrderAction,
   completeReturnOrderAction,
   confirmCodOrderAction,
   deliverOrderAction,
+  fetchAdminOrderById,
+  fetchAdminOrders,
   markReturningOrderAction,
   shipOrderAction,
 } from '../api'
 import { OrderActionButtons } from '../components/OrderActionButtons'
 import { OrderTimeline } from '../components/OrderTimeline'
+import { resolveCollectOnDelivery } from '../orderViewModel'
 import type { Order, OrderStatus } from '../types'
 
 export function AdminOrdersPage() {
-  useStoreVersion()
+  const storeVersion = useStoreVersion()
   const { user: admin } = useAuth()
   const { toast } = useToast()
+  const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | OrderStatus>('ALL')
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null)
@@ -47,39 +52,39 @@ export function AdminOrdersPage() {
   const [returnModalOrder, setReturnModalOrder] = useState<Order | null>(null)
   const [returnCounts, setReturnCounts] = useState<Record<number, { good: number; damaged: number; note: string }>>({})
 
+  const mockVersion = isModuleMockEnabled('order') ? storeVersion : 0
+  const trimmedSearch = search.trim()
+
+  const { data: orders = [], isLoading, error: loadError } = useQuery({
+    queryKey: ['orders', 'admin', statusFilter, trimmedSearch, mockVersion],
+    queryFn: () =>
+      fetchAdminOrders({
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        keyword: trimmedSearch || undefined,
+      }),
+    enabled: Boolean(admin),
+  })
+
+  const { data: selectedOrderDetail } = useQuery({
+    queryKey: ['orders', 'admin', 'detail', selectedOrderId, mockVersion],
+    queryFn: () => fetchAdminOrderById(selectedOrderId!),
+    enabled: Boolean(admin) && selectedOrderId !== null,
+  })
+
   if (!admin) return null
 
-  // Sort: PENDING & RETURNING first (oldest first), then newest
-  const orders = [...mockStore.getState().orders]
-    .filter(o => {
-      if (statusFilter !== 'ALL' && o.status !== statusFilter) return false
-      if (search.trim()) {
-        const q = search.trim().toLowerCase()
-        return (
-          o.orderCode.toLowerCase().includes(q) ||
-          o.recipientPhone.toLowerCase().includes(q) ||
-          o.recipientName.toLowerCase().includes(q) ||
-          o.items.some(i => i.sku.toLowerCase().includes(q))
-        )
-      }
-      return true
-    })
-    .sort((a, b) => {
-      const prio = (s: OrderStatus) => (s === 'PENDING' ? 0 : s === 'RETURNING' ? 1 : s === 'CONFIRMED' ? 2 : 3)
-      const diff = prio(a.status) - prio(b.status)
-      if (diff !== 0) return diff
-      if (a.status === 'PENDING') {
-        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-      }
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    })
+  const selectedOrder =
+    selectedOrderId !== null
+      ? (selectedOrderDetail ?? orders.find(o => o.id === selectedOrderId) ?? null)
+      : null
 
-  const selectedOrder = selectedOrderId ? mockStore.getState().orders.find(o => o.id === selectedOrderId) ?? null : null
+  const refreshOrders = () => queryClient.invalidateQueries({ queryKey: ['orders'] })
 
   const runAction = async (fn: () => Promise<Order>, successMsg: string) => {
     setError('')
     try {
       await fn()
+      await refreshOrders()
       toast(successMsg, 'success')
     } catch (err) {
       setError(normalizeApiError(err).message)
@@ -107,6 +112,7 @@ export function AdminOrdersPage() {
     }))
     try {
       await completeReturnOrderAction(returnModalOrder.id, admin.id, payload)
+      await refreshOrders()
       toast(`Đã ghi nhận nhận lại hàng cho đơn ${returnModalOrder.orderCode}.`, 'success')
       setReturnModalOrder(null)
     } catch (err) {
@@ -130,6 +136,7 @@ export function AdminOrdersPage() {
         </Link>
       </div>
 
+      {loadError && <ErrorBanner message={normalizeApiError(loadError).message} />}
       {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -151,107 +158,111 @@ export function AdminOrdersPage() {
         </div>
       </div>
 
-      <DataTable
-        rows={orders}
-        rowKey={o => o.id}
-        columns={[
-          {
-            key: 'code',
-            header: 'Mã đơn / Khách',
-            render: o => (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedOrderId(o.id)}
-                  className="font-code font-black text-blue-700 hover:underline cursor-pointer"
-                >
-                  {o.orderCode}
-                </button>
-                <p className="text-xs text-slate-600">
-                  {o.recipientName} · <span className="font-code">{o.recipientPhone}</span>
-                </p>
-                <p className="text-[11px] text-slate-400">{formatDateTimeVN(o.createdAt)}</p>
-              </div>
-            ),
-          },
-          {
-            key: 'items',
-            header: 'SKU & Số lượng',
-            render: o => (
-              <div className="space-y-1">
-                {o.items.map(i => (
-                  <div key={i.id} className="flex items-center gap-1.5 text-xs">
-                    <SkuTag sku={i.sku} />
-                    <span className="font-code font-bold">× {i.quantity}</span>
-                  </div>
-                ))}
-              </div>
-            ),
-          },
-          {
-            key: 'total',
-            header: 'Cần thu / PTTT',
-            align: 'right',
-            render: o => (
-              <div className="text-xs">
-                <MoneyText amount={o.totalDue} className="text-slate-900" />
-                <div className="mt-0.5 flex justify-end gap-1">
-                  <Badge tone="blue">{o.paymentMethod}</Badge>
+      {isLoading ? (
+        <p role="status" className="text-sm text-slate-500">Đang tải danh sách đơn hàng…</p>
+      ) : (
+        <DataTable
+          rows={orders}
+          rowKey={o => o.id}
+          columns={[
+            {
+              key: 'code',
+              header: 'Mã đơn / Khách',
+              render: o => (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderId(o.id)}
+                    className="font-code font-black text-blue-700 hover:underline cursor-pointer"
+                  >
+                    {o.orderCode}
+                  </button>
+                  <p className="text-xs text-slate-600">
+                    {o.recipientName} · <span className="font-code">{o.recipientPhone}</span>
+                  </p>
+                  <p className="text-[11px] text-slate-400">{formatDateTimeVN(o.createdAt)}</p>
                 </div>
-              </div>
-            ),
-          },
-          {
-            key: 'status',
-            header: 'Trạng thái',
-            render: o => (
-              <div className="flex flex-col items-start gap-1">
-                <OrderStatusPill status={o.status} />
-                <PaymentStatusPill status={o.paymentStatus} />
-              </div>
-            ),
-          },
-          {
-            key: 'actions',
-            header: 'Thao tác hợp lệ',
-            align: 'right',
-            render: o => (
-              <div className="flex justify-end">
-                <OrderActionButtons
-                  order={o}
-                  onConfirmCod={() =>
-                    void runAction(
-                      () => confirmCodOrderAction(o.id, admin.id),
-                      `Đã xác nhận đơn COD ${o.orderCode} và giữ máy theo SKU.`,
-                    )
-                  }
-                  onCancel={() => {
-                    setReasonText('')
-                    setReasonModal({ mode: 'cancel', order: o })
-                  }}
-                  onShip={() =>
-                    void runAction(
-                      () => shipOrderAction(o.id, admin.id),
-                      `Đã xuất kho bàn giao vận chuyển cho đơn ${o.orderCode}.`,
-                    )
-                  }
-                  onDeliver={() =>
-                    void runAction(
-                      () => deliverOrderAction(o.id, admin.id),
-                      `Đã giao thành công đơn ${o.orderCode} và kích hoạt bảo hành.`,
-                    )
-                  }
-                  onReturning={() => {
-                    setReasonText('')
-                    setReasonModal({ mode: 'returning', order: o })
-                  }}
-                  onCompleteReturn={() => openReturnInspection(o)}
-                />
-              </div>
-            ),
-          },
-        ]}
-      />
+              ),
+            },
+            {
+              key: 'items',
+              header: 'SKU & Số lượng',
+              render: o => (
+                <div className="space-y-1">
+                  {o.items.map(i => (
+                    <div key={i.id} className="flex items-center gap-1.5 text-xs">
+                      <SkuTag sku={i.sku} />
+                      <span className="font-code font-bold">× {i.quantity}</span>
+                    </div>
+                  ))}
+                </div>
+              ),
+            },
+            {
+              key: 'total',
+              header: 'Cần thu / PTTT',
+              align: 'right',
+              render: o => (
+                <div className="text-xs">
+                  <MoneyText amount={o.totalDue} className="text-slate-900" />
+                  <div className="mt-0.5 flex justify-end gap-1">
+                    <Badge tone="blue">{o.paymentMethod}</Badge>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: 'status',
+              header: 'Trạng thái',
+              render: o => (
+                <div className="flex flex-col items-start gap-1">
+                  <OrderStatusPill status={o.status} />
+                  <PaymentStatusPill status={o.paymentStatus} />
+                </div>
+              ),
+            },
+            {
+              key: 'actions',
+              header: 'Thao tác hợp lệ',
+              align: 'right',
+              render: o => (
+                <div className="flex justify-end">
+                  <OrderActionButtons
+                    order={o}
+                    onConfirmCod={() =>
+                      void runAction(
+                        () => confirmCodOrderAction(o.id, admin.id),
+                        `Đã xác nhận đơn COD ${o.orderCode} và giữ máy theo SKU.`,
+                      )
+                    }
+                    onCancel={() => {
+                      setReasonText('')
+                      setReasonModal({ mode: 'cancel', order: o })
+                    }}
+                    onShip={() =>
+                      void runAction(
+                        () => shipOrderAction(o.id, admin.id),
+                        `Đã xuất kho bàn giao vận chuyển cho đơn ${o.orderCode}.`,
+                      )
+                    }
+                    onDeliver={() =>
+                      void runAction(
+                        () => deliverOrderAction(o.id, admin.id),
+                        `Đã giao thành công đơn ${o.orderCode} và kích hoạt bảo hành.`,
+                      )
+                    }
+                    onReturning={() => {
+                      setReasonText('')
+                      setReasonModal({ mode: 'returning', order: o })
+                    }}
+                    onCompleteReturn={() => openReturnInspection(o)}
+                  />
+                </div>
+              ),
+            },
+          ]}
+        />
+      )}
 
       {/* Detail modal */}
       <Modal
@@ -273,7 +284,7 @@ export function AdminOrdersPage() {
               <p><strong>Địa chỉ:</strong> {selectedOrder.shippingAddress}</p>
               <p><strong>Thu hộ khi giao:</strong>{' '}
                 <MoneyText
-                  amount={selectedOrder.paymentMethod === 'QR' && selectedOrder.paymentStatus === 'PAID' ? 0 : selectedOrder.totalDue}
+                  amount={resolveCollectOnDelivery(selectedOrder)}
                   className="text-blue-700"
                 />
               </p>
@@ -338,10 +349,12 @@ export function AdminOrdersPage() {
                 const { mode, order } = reasonModal
                 try {
                   if (mode === 'cancel') {
-                    await cancelOrderAction(order.id, admin.id, reasonText || 'Quản trị viên hủy đơn')
+                    await cancelAdminOrderAction(order.id, admin.id, reasonText || 'Quản trị viên hủy đơn')
+                    await refreshOrders()
                     toast(`Đã hủy đơn ${order.orderCode}.`, 'success')
                   } else {
                     await markReturningOrderAction(order.id, admin.id, reasonText || 'Khách từ chối nhận')
+                    await refreshOrders()
                     toast(`Đã chuyển đơn ${order.orderCode} sang Chờ hàng về.`, 'success')
                   }
                   setReasonModal(null)

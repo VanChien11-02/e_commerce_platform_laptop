@@ -1,8 +1,8 @@
 import { ShieldCheck, ShieldOff } from 'lucide-react'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { STORE_BANK_INFO } from '../../../shared/mock/seedData'
 import { Badge, Card, SkuTag } from '../../../shared/ui'
-import { computeWarrantyStatus, formatDateVN } from '../../../shared/utils/format'
-import { getVnNow } from '../../../shared/utils/vnClock'
+import { formatCalendarDateVN, resolveItemWarranty } from '../orderViewModel'
 import type { Order } from '../types'
 
 /**
@@ -21,18 +21,22 @@ export function WarrantyCard({ order }: { order: Order }) {
     )
   }
 
-  const now = getVnNow()
+  const useMockClock = isModuleMockEnabled('order')
+  const startsOnDisplay = formatCalendarDateVN(
+    (!useMockClock && order.items[0]?.warrantyStartsOn) || order.deliveredAt,
+  )
 
   return (
     <Card className="p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold text-slate-900">Tra cứu thời hạn bảo hành</h2>
-        <span className="text-xs text-slate-500">Ngày nhận hàng: <strong>{formatDateVN(order.deliveredAt)}</strong></span>
+        <span className="text-xs text-slate-500">Ngày nhận hàng: <strong>{startsOnDisplay}</strong></span>
       </div>
 
       <div className="space-y-2.5">
         {order.items.map(item => {
-          const w = computeWarrantyStatus(order.deliveredAt!, item.warrantyMonths, now)
+          const warranty = resolveItemWarranty(order, item, { useMockClock })
+          if (!warranty) return null
           return (
             <div
               key={item.id}
@@ -45,12 +49,12 @@ export function WarrantyCard({ order }: { order: Order }) {
                 </div>
                 <p className="text-slate-500">
                   Thời hạn chốt lúc đặt: <strong>{item.warrantyMonths} tháng</strong> · Hết hạn hết ngày{' '}
-                  <strong>{formatDateVN(w.expiresAt)}</strong>
+                  <strong>{warranty.expiresOnLabel}</strong>
                 </p>
               </div>
-              <Badge tone={w.active ? 'emerald' : 'rose'}>
-                {w.active ? <ShieldCheck size={13} /> : <ShieldOff size={13} />}
-                {w.active ? 'Đang bảo hành' : 'Đã hết hạn'}
+              <Badge tone={warranty.active ? 'emerald' : 'rose'}>
+                {warranty.active ? <ShieldCheck size={13} /> : <ShieldOff size={13} />}
+                {warranty.active ? 'Đang bảo hành' : 'Đã hết hạn'}
               </Badge>
             </div>
           )

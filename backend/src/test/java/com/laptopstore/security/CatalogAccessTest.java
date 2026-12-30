@@ -33,7 +33,13 @@ class CatalogAccessTest {
     @TestComponent
     @RestController
     static class Routes {
-        @GetMapping({"/api/v1/products", "/api/v1/products/{slug}", "/api/v1/catalog/metadata"})
+        @GetMapping({
+                "/api/v1/products",
+                "/api/v1/products/{slug}",
+                "/api/v1/products/{productId}/reviews",
+                "/api/v1/products/{productId}/reviews/summary",
+                "/api/v1/catalog/metadata"
+        })
         String catalog() { return "catalog"; }
 
         @PostMapping("/api/v1/admin/inventory/imports")
@@ -41,19 +47,31 @@ class CatalogAccessTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/products?page=1", "/api/v1/products/laptop-15", "/api/v1/catalog/metadata"})
+    @ValueSource(strings = {
+            "/api/v1/products?page=1",
+            "/api/v1/products/laptop-15",
+            "/api/v1/products/42/reviews",
+            "/api/v1/products/42/reviews/summary",
+            "/api/v1/catalog/metadata"
+    })
     void anonymousVisitorsCanBrowseCatalog(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isOk());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/products/42/reviews", "/api/v1/catalog/other"})
+    @ValueSource(strings = {"/api/v1/products/42/other", "/api/v1/catalog/other"})
     void otherCatalogReadsStillRequireLogin(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/products", "/api/v1/products/laptop-15", "/api/v1/catalog/metadata"})
+    @ValueSource(strings = {
+            "/api/v1/products",
+            "/api/v1/products/laptop-15",
+            "/api/v1/products/42/reviews",
+            "/api/v1/products/42/reviews/summary",
+            "/api/v1/catalog/metadata"
+    })
     void publicReadAccessDoesNotAllowAnonymousWrites(String path) throws Exception {
         mvc.perform(post(path).with(csrf())).andExpect(status().isUnauthorized());
     }

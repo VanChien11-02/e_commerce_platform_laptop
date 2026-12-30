@@ -7,6 +7,11 @@ spring:
     hibernate:
       ddl-auto: validate
 
+app:
+  payment:
+    scheduler:
+      enabled: false
+
 # Negative constraint tests can include whole rows in PostgreSQL error details.
 logging:
   level:

@@ -1,9 +1,10 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, QrCode, Star } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
-import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import {
   Badge,
@@ -19,32 +20,57 @@ import {
   useToast,
 } from '../../../shared/ui'
 import { formatDateTimeVN } from '../../../shared/utils/format'
-import { getVnNow } from '../../../shared/utils/vnClock'
-import { cancelOrderAction } from '../api'
+import { cancelOrderAction, fetchOrderById } from '../api'
 import { OrderTimeline } from '../components/OrderTimeline'
 import { WarrantyCard } from '../components/WarrantyCard'
+import { canCustomerCancelOrder, resolveCollectOnDelivery } from '../orderViewModel'
 
 export function OrderDetailPage() {
-  useStoreVersion()
+  const storeVersion = useStoreVersion()
   const { id } = useParams()
   const { user } = useAuth()
   const { toast } = useToast()
+  const queryClient = useQueryClient()
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [error, setError] = useState('')
+  const [realNowMs, setRealNowMs] = useState(() => Date.now())
+
+  const orderId = Number(id)
+  const validOrderId = Number.isInteger(orderId) && orderId > 0
+  const useMockClock = isModuleMockEnabled('order')
+  const mockVersion = useMockClock ? storeVersion : 0
+
+  const { data: order, isLoading, error: loadError } = useQuery({
+    queryKey: ['orders', 'detail', orderId, user?.id, mockVersion],
+    queryFn: () => fetchOrderById(orderId, user!.id),
+    enabled: Boolean(user) && validOrderId,
+  })
+
+  useEffect(() => {
+    if (useMockClock || !order || order.status !== 'PENDING' || order.paymentMethod !== 'QR' || !order.payBy) {
+      return
+    }
+    const remainingMs = new Date(order.payBy).getTime() - Date.now()
+    if (remainingMs <= 0) {
+      setRealNowMs(Date.now())
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setRealNowMs(Date.now())
+      void queryClient.invalidateQueries({ queryKey: ['orders', 'detail', order.id] })
+    }, remainingMs + 50)
+    return () => window.clearTimeout(timer)
+  }, [useMockClock, order?.id, order?.status, order?.paymentMethod, order?.payBy, queryClient])
 
   if (!user) return null
-  const orderId = Number(id)
 
-  let order
-  try {
-    order = mockStore.getOrderById(orderId, user.id)
-  } catch (err) {
+  if (!validOrderId) {
     return (
       <div className="container-app py-12">
         <EmptyState
           title="Không thể xem đơn hàng"
-          description={normalizeApiError(err).message}
+          description="Mã đơn hàng không hợp lệ."
           action={
             <Link to="/orders">
               <Button>Về danh sách đơn hàng</Button>
@@ -55,16 +81,41 @@ export function OrderDetailPage() {
     )
   }
 
-  const now = getVnNow()
-  const canCustomerCancel =
-    order.status === 'PENDING' &&
-    (order.paymentMethod === 'COD' ||
-      (!order.reportedAt && Boolean(order.payBy && now.getTime() < new Date(order.payBy).getTime())))
+  if (isLoading) {
+    return (
+      <div className="container-app py-12">
+        <p role="status" className="text-sm text-slate-500">Đang tải thông tin đơn hàng…</p>
+      </div>
+    )
+  }
+
+  if (loadError || !order) {
+    return (
+      <div className="container-app py-12">
+        <EmptyState
+          title="Không thể xem đơn hàng"
+          description={loadError ? normalizeApiError(loadError).message : 'Không tìm thấy đơn hàng.'}
+          action={
+            <Link to="/orders">
+              <Button>Về danh sách đơn hàng</Button>
+            </Link>
+          }
+        />
+      </div>
+    )
+  }
+
+  const canCustomerCancel = canCustomerCancelOrder(order, {
+    useMockClock,
+    now: useMockClock ? undefined : new Date(realNowMs),
+  })
+  const collectOnDelivery = resolveCollectOnDelivery(order)
 
   const handleCancel = async () => {
     setError('')
     try {
       await cancelOrderAction(order.id, user.id, cancelReason || 'Khách hàng tự hủy trước xác nhận')
+      await queryClient.invalidateQueries({ queryKey: ['orders'] })
       setCancelOpen(false)
       toast(`Đã hủy đơn ${order.orderCode}.`, 'info')
     } catch (err) {
@@ -163,12 +214,12 @@ export function OrderDetailPage() {
                 <span>{order.shippingFee === 0 ? 'Miễn phí' : `${order.shippingFee.toLocaleString('vi-VN')} đ`}</span>
               </div>
               <div className="flex justify-between border-t border-slate-200 pt-2 text-sm">
-                <span className="font-bold text-slate-900">
-                  {order.paymentMethod === 'QR' && order.paymentStatus === 'PAID'
-                    ? 'Tổng đơn (thu hộ khi giao: 0 đ)'
-                    : 'Tổng cần thanh toán'}
-                </span>
+                <span className="font-bold text-slate-900">Tổng giá trị đơn</span>
                 <MoneyText amount={order.totalDue} className="text-lg text-blue-700" />
+              </div>
+              <div className="flex justify-between text-xs text-slate-600">
+                <span>Thu hộ khi giao</span>
+                <MoneyText amount={collectOnDelivery} className="text-slate-900" />
               </div>
             </div>
           </Card>

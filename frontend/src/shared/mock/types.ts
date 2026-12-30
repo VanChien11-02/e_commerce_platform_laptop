@@ -134,6 +134,14 @@ export interface Voucher {
   active: boolean
 }
 
+export interface OrderMoneySummary {
+  totalDue: number
+  received: number
+  refundPending: number
+  refunded: number
+  collectOnDelivery: number
+}
+
 export interface OrderItem {
   id: number
   orderId: number
@@ -146,6 +154,10 @@ export interface OrderItem {
   quantity: number
   lineTotal: number
   warrantyMonths: number
+  warrantyStartsOn?: string | null
+  warrantyExpiresOn?: string | null
+  warrantyActive?: boolean | null
+  reviewed?: boolean
 }
 
 export interface OrderStatusHistory {
@@ -180,11 +192,14 @@ export interface Order {
   payBy: string | null
   holdUntil: string | null
   reportedAt: string | null
+  paidAt?: string | null
   shippingTrackingCode: string | null
   cancelReason: string | null
   failureReason: string | null
   deliveredAt: string | null
   createdAt: string
+  customerCancellable?: boolean
+  money?: OrderMoneySummary
   items: OrderItem[]
   history: OrderStatusHistory[]
 }

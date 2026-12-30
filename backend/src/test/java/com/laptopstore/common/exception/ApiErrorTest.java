@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.laptopstore.auth.exception.AuthErrorCode;
 import com.laptopstore.catalog.exception.CatalogErrorCode;
 import com.laptopstore.inventory.exception.InventoryErrorCode;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.payment.exception.PaymentErrorCode;
+import com.laptopstore.review.exception.ReviewErrorCode;
 import com.laptopstore.security.exception.SecurityErrorCode;
 import com.laptopstore.user.exception.UserErrorCode;
 import java.util.HashMap;
@@ -22,7 +24,7 @@ class ApiErrorTest {
         var codes = Stream.of(CommonErrorCode.values(), UserErrorCode.values(),
                         AuthErrorCode.values(), SecurityErrorCode.values(),
                         PaymentErrorCode.values(), CatalogErrorCode.values(),
-                        InventoryErrorCode.values())
+                        InventoryErrorCode.values(), OrderErrorCode.values(), ReviewErrorCode.values())
                 .flatMap(java.util.Arrays::stream).map(ErrorCode::code).toList();
         assertThat(codes).doesNotHaveDuplicates().allMatch(code -> code.matches("[A-Z][A-Z0-9_]+"));
     }

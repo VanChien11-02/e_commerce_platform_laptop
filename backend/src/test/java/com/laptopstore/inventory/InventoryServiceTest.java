@@ -162,6 +162,11 @@ class InventoryServiceTest {
 
     @Test
     void requireStockMapsPostgresExceptions() {
+        when(readRepo.lockVariantStatesAscending(any()))
+            .thenReturn(Map.of(10L, new InventoryReadRepository.VariantLockState(10L, "A15-32", true, true)));
+        when(catalogReadRepo.getInventoryByVariantIds(any()))
+            .thenReturn(Map.of(10L, new SkuInventoryRow(10L, "A15-32", 5, 0, 0, 5)));
+
         doThrow(new InvalidDataAccessResourceUsageException("ERROR: STOCK_UNAVAILABLE"))
             .when(readRepo).callRequireStock(any(), any());
 
@@ -183,6 +188,29 @@ class InventoryServiceTest {
                 assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.BAD_REQUEST);
                 assertThat(ex.errorCode().code()).isEqualTo("INVALID_STOCK_REQUEST");
             });
+    }
+
+    @Test
+    void requireStockReportsLackingSkuDetailsBeforeCallingSqlFunction() {
+        when(readRepo.lockVariantStatesAscending(any())).thenReturn(Map.of(
+            10L, new InventoryReadRepository.VariantLockState(10L, "A15-16", true, true),
+            11L, new InventoryReadRepository.VariantLockState(11L, "A15-32", true, true)
+        ));
+        when(catalogReadRepo.getInventoryByVariantIds(any())).thenReturn(Map.of(
+            10L, new SkuInventoryRow(10L, "A15-16", 2, 0, 0, 2),
+            11L, new SkuInventoryRow(11L, "A15-32", 1, 0, 1, 0)
+        ));
+
+        assertThatThrownBy(() -> service.requireStock(Map.of(10L, 1, 11L, 1)))
+            .isInstanceOf(AppException.class)
+            .satisfies(e -> {
+                AppException ex = (AppException) e;
+                assertThat(ex.errorCode().status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(ex.errorCode().code()).isEqualTo("STOCK_UNAVAILABLE");
+                assertThat(ex.fieldErrors()).containsKey("A15-32").doesNotContainKey("A15-16");
+            });
+
+        verify(readRepo, never()).callRequireStock(any(), any());
     }
 
     @Test

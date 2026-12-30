@@ -67,6 +67,8 @@ public class SecurityConfig {
                         "/v3/api-docs", "/v3/api-docs/**").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/{slug}",
+                            "/api/v1/products/{productId}/reviews",
+                            "/api/v1/products/{productId}/reviews/summary",
                             "/api/v1/catalog/metadata").permitAll()
                     .requestMatchers(recovery).permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register",

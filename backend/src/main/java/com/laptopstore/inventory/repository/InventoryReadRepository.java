@@ -68,6 +68,9 @@ public class InventoryReadRepository {
         jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))::text", String.class, refCode);
     }
 
+    public record VariantLockState(Long variantId, String sku, boolean variantActive, boolean productActive) {
+    }
+
     public List<Long> lockVariantsForUpdateAscending(Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();
@@ -83,6 +86,43 @@ public class InventoryReadRepository {
                     List<Long> out = new ArrayList<>();
                     while (rs.next()) {
                         out.add(rs.getLong("id"));
+                    }
+                    return out;
+                }
+            } finally {
+                arr.free();
+            }
+        });
+    }
+
+    public Map<Long, VariantLockState> lockVariantStatesAscending(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        Long[] sortedIds = new TreeSet<>(ids).toArray(Long[]::new);
+        return jdbc.execute((ConnectionCallback<Map<Long, VariantLockState>>) con -> {
+            Array arr = con.createArrayOf("bigint", sortedIds);
+            try (PreparedStatement stmt = con.prepareStatement(
+                """
+                SELECT v.id, v.sku, v.active AS variant_active, p.active AS product_active
+                FROM product_variants v
+                JOIN products p ON p.id = v.product_id
+                WHERE v.id = ANY(?::bigint[])
+                ORDER BY v.id
+                FOR UPDATE OF v
+                """
+            )) {
+                stmt.setArray(1, arr);
+                try (ResultSet rs = stmt.executeQuery()) {
+                    Map<Long, VariantLockState> out = new LinkedHashMap<>();
+                    while (rs.next()) {
+                        long id = rs.getLong("id");
+                        out.put(id, new VariantLockState(
+                            id,
+                            rs.getString("sku"),
+                            rs.getBoolean("variant_active"),
+                            rs.getBoolean("product_active")
+                        ));
                     }
                     return out;
                 }

@@ -10,7 +10,7 @@ import com.laptopstore.IntegrationDatabase;
 import com.laptopstore.auth.entity.AuthSession;
 import com.laptopstore.auth.repository.AuthSessionRepository;
 import com.laptopstore.common.exception.AppException;
-import com.laptopstore.config.AccountClosureChecksAdapter.OrderReader;
+import com.laptopstore.config.OrderPaymentAdapter;
 import com.laptopstore.payment.dto.BankTransactionResponse;
 import com.laptopstore.payment.dto.ExpireOverdueResponse;
 import com.laptopstore.payment.dto.RecordBankTransactionRequest;
@@ -21,10 +21,12 @@ import com.laptopstore.payment.dto.VerifyQrOutcome;
 import com.laptopstore.payment.entity.RefundStatus;
 import com.laptopstore.payment.exception.PaymentDbExceptions;
 import com.laptopstore.payment.exception.PaymentErrorCode;
+import com.laptopstore.payment.port.OrderPaymentPort;
 import com.laptopstore.payment.port.OrderRefundHook;
 import com.laptopstore.payment.port.PaymentClock;
 import com.laptopstore.payment.port.QrPaymentPolicy;
 import com.laptopstore.payment.port.QrSessionTerms;
+import com.laptopstore.payment.repository.JdbcOrderPaymentAdapter;
 import com.laptopstore.payment.service.PaymentService;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -72,6 +74,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -91,7 +95,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @ActiveProfiles("it")
 @TestPropertySource(properties = "app.payment.scheduler.enabled=false")
-@Import({PaymentPostgresIT.ControllableClockConfig.class, PaymentPostgresIT.TestOrderReaderConfig.class})
+@Import(PaymentPostgresIT.ControllableClockConfig.class)
 class PaymentPostgresIT extends IntegrationDatabase {
 
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -121,6 +125,9 @@ class PaymentPostgresIT extends IntegrationDatabase {
 
     @Autowired
     private QrPaymentPolicy qrPaymentPolicy;
+
+    @Autowired
+    private OrderPaymentPort orderPaymentPort;
 
     @Autowired
     private OrderRefundHook orderRefundHook;
@@ -189,6 +196,19 @@ class PaymentPostgresIT extends IntegrationDatabase {
         createdGpuIds.clear();
         createdSupplierIds.clear();
         createdUserIds.clear();
+    }
+
+    @Test
+    void wiresOrderPaymentAdapterInsteadOfJdbcFallback() {
+        assertThat(orderPaymentPort)
+            .isInstanceOf(OrderPaymentAdapter.class)
+            .isNotInstanceOf(JdbcOrderPaymentAdapter.class);
+        Object paymentServiceTarget = AopTestUtils.getUltimateTargetObject(paymentService);
+        Object policyTarget = AopTestUtils.getUltimateTargetObject(qrPaymentPolicy);
+        assertThat(ReflectionTestUtils.getField(paymentServiceTarget, "orderPaymentPort"))
+            .isSameAs(orderPaymentPort);
+        assertThat(ReflectionTestUtils.getField(policyTarget, "orderPaymentPort"))
+            .isSameAs(orderPaymentPort);
     }
 
     @Test
@@ -1542,20 +1562,6 @@ class PaymentPostgresIT extends IntegrationDatabase {
         @Primary
         MutablePaymentClock mutablePaymentClock(JdbcTemplate jdbcTemplate) {
             return new MutablePaymentClock(jdbcTemplate);
-        }
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class TestOrderReaderConfig {
-        @Bean
-        OrderReader testOrderReader(JdbcTemplate db) {
-            return userId -> Boolean.TRUE.equals(db.queryForObject("""
-                SELECT EXISTS (
-                    SELECT 1 FROM orders
-                    WHERE user_id = ?
-                      AND status IN ('PENDING', 'CONFIRMED', 'SHIPPING', 'RETURNING')
-                )
-                """, Boolean.class, userId));
         }
     }
 

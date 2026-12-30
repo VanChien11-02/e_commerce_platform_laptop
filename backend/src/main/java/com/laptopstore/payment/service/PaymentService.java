@@ -1,6 +1,7 @@
 package com.laptopstore.payment.service;
 
 import com.laptopstore.common.exception.AppException;
+import com.laptopstore.order.exception.OrderErrorCode;
 import com.laptopstore.payment.config.PaymentProperties;
 import com.laptopstore.payment.dto.BankInfoResponse;
 import com.laptopstore.payment.dto.BankTransactionResponse;
@@ -98,7 +99,7 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public OrderPaymentDetailResponse getOrderPaymentDetail(Long orderId, PaymentActor actor) {
         OrderPaymentDetailView detail = orderPaymentPort.findOrderPaymentDetail(orderId)
-            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
 
         if (!actor.isAdmin() && !Objects.equals(actor.id(), detail.userId())) {
             throw new AppException(PaymentErrorCode.FORBIDDEN);
@@ -148,7 +149,7 @@ public class PaymentService {
     @Transactional
     public ReportTransferResponse reportTransfer(Long orderId, PaymentActor actor) {
         LockedQrOrder order = orderPaymentPort.lockOrderAndVariants(orderId)
-            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
 
         if (!Objects.equals(actor.id(), order.userId())) {
             throw new AppException(PaymentErrorCode.FORBIDDEN);
@@ -279,7 +280,7 @@ public class PaymentService {
         List<Long> uniqueIds = extractUniqueTransactionIds(request);
 
         LockedQrOrder order = orderPaymentPort.lockOrderAndVariants(orderId)
-            .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
+            .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
 
         if (!PAYMENT_METHOD_QR.equals(order.paymentMethod())) {
             throw new AppException(PaymentErrorCode.NOT_QR_ORDER);
@@ -387,7 +388,7 @@ public class PaymentService {
 
         if (initialOrderId != null) {
             lockedOrder = orderPaymentPort.lockOrderAndVariants(initialOrderId)
-                .orElseThrow(() -> new AppException(PaymentErrorCode.ORDER_NOT_FOUND));
+                .orElseThrow(() -> new AppException(OrderErrorCode.ORDER_NOT_FOUND));
             orderTxs = bankTransactionRepository.findAllByOrderIdOrderByIdAscForUpdate(initialOrderId);
             tx = orderTxs.stream()
                 .filter(candidate -> txId.equals(candidate.getId()))

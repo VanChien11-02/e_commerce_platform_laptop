@@ -87,11 +87,10 @@ class AdminUsersIT extends AdminHttpTestSupport {
     }
 
     @Test
-    void missingReadersFailClosedButDoNotPreventRestorationOrRepeatedRequests() throws Exception {
-        closeAccount(customerId).andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("ACCOUNT_CHECK_UNAVAILABLE"));
-        me(customer).andExpect(status().isOk());
-        db.update("update users set deleted_at = now() where id = ?", customerId);
+    void clearCustomerClosureRevokesSessionsAndSupportsIdempotentDeleteAndRestore() throws Exception {
+        closeAccount(customerId).andExpect(status().isNoContent());
+        me(customer).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
         closeAccount(customerId).andExpect(status().isNoContent());
         restore(customerId).andExpect(status().isNoContent());
         restore(customerId).andExpect(status().isNoContent());
