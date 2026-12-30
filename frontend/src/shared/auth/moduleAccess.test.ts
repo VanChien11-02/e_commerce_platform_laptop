@@ -1,0 +1,42 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { configuredModules } from '../api/featureFlags'
+import { adminPageEnabled, canOpen } from './moduleAccess'
+
+afterEach(() => vi.unstubAllEnvs())
+
+it('chỉ mở quản lý người dùng theo cấu hình mặc định', () => {
+  const modules = configuredModules(undefined)
+  expect(canOpen('users', modules)).toBe(true)
+  expect(canOpen('orders', modules)).toBe(false)
+  expect(canOpen('orderReview', modules)).toBe(false)
+})
+
+it('tách quyền vào đơn và đánh giá theo dòng đơn', () => {
+  const orders = configuredModules('auth,user,order')
+  expect(canOpen('orders', orders)).toBe(true)
+  expect(canOpen('orderReview', orders)).toBe(false)
+  expect(canOpen('orderReview', configuredModules('review'))).toBe(false)
+  expect(canOpen('orderReview', configuredModules('order,review'))).toBe(true)
+})
+
+it.each(['auth', 'user'])('từ chối tập module thiếu %s', missing => {
+  const modules = configuredModules('order,review')
+  modules.delete(missing)
+  expect(canOpen('users', modules)).toBe(false)
+  expect(canOpen('orders', modules)).toBe(false)
+  expect(canOpen('orderReview', modules)).toBe(false)
+})
+
+it.each([
+  'productReviews', 'payment', 'cart', 'checkout', 'productsAdmin', 'inventory', 'voucher', 'dashboard',
+] as const)('chỉ mở %s ở demo kể cả khi bật mọi API thật', feature => {
+  expect(canOpen(feature, configuredModules(''))).toBe(true)
+  expect(canOpen(feature, configuredModules('', 'false'))).toBe(false)
+})
+
+it('không cho phép URL quản trị ngoài danh sách ngay cả ở demo', () => {
+  vi.stubEnv('VITE_USE_MOCK', 'true')
+  vi.stubEnv('VITE_REAL_MODULES', '')
+  expect(adminPageEnabled('/admin')).toBe(true)
+  expect(adminPageEnabled('/admin/unknown')).toBe(false)
+})

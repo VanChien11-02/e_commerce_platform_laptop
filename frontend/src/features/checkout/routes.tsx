@@ -7,7 +7,7 @@ export const checkoutRoutes: RouteObject[] = [
   {
     path: '/checkout',
     element: (
-      <RequireCustomer>
+      <RequireCustomer feature="checkout">
         <CheckoutPage />
       </RequireCustomer>
     ),

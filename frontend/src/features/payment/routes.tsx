@@ -8,7 +8,7 @@ export const paymentRoutes: RouteObject[] = [
   {
     path: '/orders/:id/payment',
     element: (
-      <RequireCustomer>
+      <RequireCustomer feature="payment">
         <OrderPaymentPage />
       </RequireCustomer>
     ),
