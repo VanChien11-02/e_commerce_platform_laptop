@@ -91,7 +91,7 @@ docker compose config --format json | ConvertFrom-Json | ForEach-Object { '[' + 
 
 **File** — Tạo `src/shared/auth/moduleAccess.ts`, `src/shared/auth/moduleAccess.test.ts`, `src/app/routes.test.tsx`. Sửa `src/shared/auth/RouteGuards.tsx`, `src/app/routes.tsx` và `src/features/{cart,checkout,order,review,payment}/routes.tsx`. Dùng lại `src/shared/auth/routeAccess.ts` và test phân quyền hiện có.
 
-- [ ] Viết test cho `canOpen(feature: AccessFeature, modules?: ReadonlySet<string>): boolean`. Tập rỗng đại diện demo. Luôn truyền tập đã chuẩn hóa của 7.1 trong ứng dụng.
+- [x] Viết test cho `canOpen(feature: AccessFeature, modules?: ReadonlySet<string>): boolean`. Tập rỗng đại diện demo. Luôn truyền tập đã chuẩn hóa của 7.1 trong ứng dụng.
 
 ```ts
 import { expect, it } from 'vitest'
@@ -110,7 +110,7 @@ it('tách quyền vào đơn, đánh giá và thanh toán', () => {
 })
 ```
 
-- [ ] Chạy `npm test -- src/shared/auth/moduleAccess.test.ts src/shared/auth/routeAccess.test.ts` trong frontend. Xác nhận test mới thất bại vì thiếu quy tắc. Tạo hàm tập trung, nêu rõ các tính năng chỉ có bản demo ở mốc #7.
+- [x] Chạy `npm test -- src/shared/auth/moduleAccess.test.ts src/shared/auth/routeAccess.test.ts` trong frontend. Xác nhận test mới thất bại vì thiếu quy tắc. Tạo hàm tập trung, nêu rõ các tính năng chỉ có bản demo ở mốc #7.
 
 ```ts
 import { configuredModules } from '../api/featureFlags'
@@ -131,8 +131,8 @@ export function canOpen(feature: AccessFeature, modules: ReadonlySet<string> =
 }
 ```
 
-- [ ] Giữ thứ tự kiểm tra phiên → vai trò → khả năng mở tính năng → render. Khách chưa đăng nhập về login kèm đường dẫn nội bộ. Sai vai trò giữ giao diện 403. Đúng vai trò nhưng thiếu module hiển thị thông báo chưa khả dụng và đường quay lại, không render trang con hoặc gọi API. Không thay hành vi `RequireAuth` của hồ sơ.
-- [ ] Thêm prop bắt buộc `feature: AccessFeature` cho `RequireCustomer`. Thay nhánh chặn mọi CUSTOMER khi auth thật bằng kiểm tra feature trong Guard sau khi đã xét vai trò. Khai báo `feature?: AccessFeature` ở Guard, dùng `Props & { feature: AccessFeature }` ở RequireCustomer và chuyển tiếp qua `{...props}`. Gắn `orders` cho cả hai route đơn, `orderReview` cho đánh giá, `payment` cho QR, `cart` và `checkout` cho hai trang tương ứng.
+- [x] Giữ thứ tự kiểm tra phiên → vai trò → khả năng mở tính năng → render. Khách chưa đăng nhập về login kèm đường dẫn nội bộ. Sai vai trò giữ giao diện 403. Đúng vai trò nhưng thiếu module hiển thị thông báo chưa khả dụng và đường quay lại, không render trang con hoặc gọi API. Không thay hành vi `RequireAuth` của hồ sơ.
+- [x] Thêm prop bắt buộc `feature: AccessFeature` cho `RequireCustomer`. Thay nhánh chặn mọi CUSTOMER khi auth thật bằng kiểm tra feature trong Guard sau khi đã xét vai trò. Khai báo `feature?: AccessFeature` ở Guard, dùng `Props & { feature: AccessFeature }` ở RequireCustomer và chuyển tiếp qua `{...props}`. Gắn `orders` cho cả hai route đơn, `orderReview` cho đánh giá, `payment` cho QR, `cart` và `checkout` cho hai trang tương ứng.
 
 ```tsx
 // Ví dụ trong features/order/routes.tsx
@@ -143,7 +143,7 @@ if (feature && !canOpen(feature)) {
 }
 ```
 
-- [ ] Trong `moduleAccess.ts` dùng chung bản đồ dưới đây cho router admin và menu. Bọc phần tử admin sau `RequireAdmin` bằng component đọc `canOpen` tại lúc render. Với URL admin chưa khai báo, chặn mặc định. Riêng `/admin` giữ dashboard ở demo, chuyển đến `/admin/users` ở chế độ thật. Không chuyển hướng `/admin/orders` nếu đã bật order.
+- [x] Trong `moduleAccess.ts` dùng chung bản đồ dưới đây cho router admin và menu. Bọc phần tử admin sau `RequireAdmin` bằng component đọc `canOpen` tại lúc render. Với URL admin chưa khai báo, chặn mặc định. Riêng `/admin` giữ dashboard ở demo, chuyển đến `/admin/users` ở chế độ thật. Không chuyển hướng `/admin/orders` nếu đã bật order.
 
 ```ts
 export const adminFeature: Partial<Record<string, AccessFeature>> = {
@@ -158,7 +158,7 @@ export function adminPageEnabled(path: string): boolean {
 }
 ```
 
-- [ ] Tạo test router với `MemoryRouter`, `useRoutes`, `renderToStaticMarkup` như `src/features/auth/passwordReset.test.tsx`. Giả lập layout bằng Outlet để kiểm tra đúng trang đích. Sau đó thêm các vai trò và đường dẫn bên dưới.
+- [x] Tạo test router với `MemoryRouter`, `useRoutes`, `renderToStaticMarkup` như `src/features/auth/passwordReset.test.tsx`. Giả lập layout bằng Outlet để kiểm tra đúng trang đích. Sau đó thêm các vai trò và đường dẫn bên dưới.
 
 ```tsx
 import { afterEach, expect, it, vi } from 'vitest'
@@ -190,8 +190,14 @@ it('chỉ render danh sách đơn khi đúng vai trò và module', () => {
 })
 ```
 
-- [ ] Trong frontend chạy `npm test -- src/shared/auth/routeAccess.test.ts src/shared/auth/moduleAccess.test.ts src/app/routes.test.tsx`. Kiểm tra thêm admin khi tắt order, đường dẫn chi tiết, QR và review khi tắt phụ thuộc. Trên trình duyệt thử reload, phiên đang phục hồi, điều hướng về URL nội bộ sau đăng nhập và truy cập sai vai trò. SSR không chạy hiệu ứng chuyển hướng.
-- [ ] Commit đề xuất `feat(tv1): kiểm tra quyền và module riêng cho từng route`.
+- [x] Trong frontend chạy `npm test -- src/shared/auth/routeAccess.test.ts src/shared/auth/moduleAccess.test.ts src/app/routes.test.tsx`. Kiểm tra thêm admin khi tắt order, đường dẫn chi tiết, QR và review khi tắt phụ thuộc. Trên trình duyệt thử reload, phiên đang phục hồi, điều hướng về URL nội bộ sau đăng nhập và truy cập sai vai trò. SSR không chạy hiệu ứng chuyển hướng.
+- [x] Đã commit `9239992` — `feat(tv1): kiểm tra quyền và module riêng cho từng route`.
+
+### Kết quả 7.2
+
+- Trước khi sửa, 14/16 ca router mới thất bại. Sau khi sửa, 33/33 ca tập trung, 131/131 ca toàn frontend và kiểm tra TypeScript đạt. Vite build thành công với cấu hình mặc định, thêm order, thêm order và review, và demo. Vẫn có cảnh báo gói JS trên 500 kB.
+- Trên Chromium với phản hồi API giả lập, khách chờ khôi phục phiên, đăng nhập rồi trở về đúng `/orders?tab=mine` và tải lại được trang. Bật order mở danh sách và chi tiết cho khách, `/admin/orders` cho admin. Chỉ bật order chưa mở đánh giá. Bật thêm review cho phép vào trang đánh giá theo đơn.
+- Sai vai trò hiển thị 403. Đúng vai trò nhưng thiếu module hiển thị thông báo chưa khả dụng và không gửi yêu cầu nghiệp vụ của trang bị chặn. Đã kiểm tra hồ sơ, chuyển hướng `/admin`, URL quản trị lạ và giữ dashboard demo. Đây là kiểm thử điều hướng frontend. Nghiệm thu quyền sở hữu dữ liệu trên backend thật thuộc 7.4.
 
 ## 7.3 · Đồng bộ menu và liên kết bên trong trang
 
