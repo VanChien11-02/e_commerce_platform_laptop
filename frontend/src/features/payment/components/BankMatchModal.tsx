@@ -34,13 +34,18 @@ export function BankMatchModal({
   const [content, setContent] = useState(order?.transferCode ?? '')
   const [note, setNote] = useState('')
   const [selectedTxIds, setSelectedTxIds] = useState<number[]>([])
-  const [createdTxId, setCreatedTxId] = useState<number | null>(null)
+  const [createdTx, setCreatedTx] = useState<{ id: number; bankReference: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   if (!order) return null
 
   const matchableTxs = unmatchedTxs.filter(tx => tx.status === 'UNMATCHED' && tx.refundStatus === 'NONE')
+
+  const handleClose = () => {
+    if (submitting) return
+    onClose()
+  }
 
   const handleSubmit = async () => {
     if (submitting) return
@@ -49,15 +54,19 @@ export function BankMatchModal({
     try {
       let result: VerifyQrOrderResult
       if (mode === 'new') {
-        let txId = createdTxId
+        let txId = createdTx?.id ?? null
         if (txId === null) {
           const parsedAmount = Number(amount)
+          if (!receivingAccount.trim()) {
+            setError('Vui lòng nhập tài khoản nhận.')
+            return
+          }
           if (!bankRef.trim()) {
             setError('Vui lòng nhập mã giao dịch ngân hàng.')
             return
           }
-          if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-            setError('Số tiền thực nhận phải lớn hơn 0.')
+          if (!Number.isInteger(parsedAmount) || parsedAmount <= 0) {
+            setError('Số tiền thực nhận phải là số nguyên VND lớn hơn 0.')
             return
           }
           const tx = await recordBankTransactionAction(adminId, {
@@ -69,7 +78,7 @@ export function BankMatchModal({
             note,
           })
           txId = tx.id
-          setCreatedTxId(tx.id)
+          setCreatedTx({ id: tx.id, bankReference: tx.bankReference })
           await onDataChanged()
         }
         result = await verifyQrOrderAction(order.orderId, [txId], adminId)
@@ -90,8 +99,10 @@ export function BankMatchModal({
     }
   }
 
+  const fieldsLocked = submitting || createdTx !== null
+
   return (
-    <Modal open={Boolean(order)} onClose={onClose} title={`Đối chiếu giao dịch ngân hàng — ${order.orderCode}`}>
+    <Modal open={Boolean(order)} onClose={handleClose} title={`Đối chiếu giao dịch ngân hàng — ${order.orderCode}`}>
       <div className="space-y-4 text-xs">
         <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -108,6 +119,14 @@ export function BankMatchModal({
             )}
           </div>
         </div>
+
+        {createdTx && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
+            Khoản ghi có <code className="font-code font-bold">{createdTx.bankReference}</code> (#{createdTx.id}) đã
+            được lưu ở trạng thái <strong>UNMATCHED</strong>. Bấm <strong>Xác nhận đối chiếu</strong> để thử khớp lại
+            khoản này hoặc chuyển sang tab <strong>Chọn GD chưa khớp</strong>.
+          </div>
+        )}
 
         {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
 
@@ -137,25 +156,19 @@ export function BankMatchModal({
                 <label className="mb-1 block font-semibold text-slate-700">Tài khoản nhận *</label>
                 <input
                   value={receivingAccount}
-                  onChange={e => {
-                    setReceivingAccount(e.target.value)
-                    setCreatedTxId(null)
-                  }}
-                  disabled={submitting}
-                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  onChange={e => setReceivingAccount(e.target.value)}
+                  disabled={fieldsLocked}
+                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
                 />
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">Mã giao dịch ngân hàng *</label>
                 <input
                   value={bankRef}
-                  onChange={e => {
-                    setBankRef(e.target.value.toUpperCase())
-                    setCreatedTxId(null)
-                  }}
-                  disabled={submitting}
+                  onChange={e => setBankRef(e.target.value.toUpperCase())}
+                  disabled={fieldsLocked}
                   placeholder="BANK01"
-                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase"
+                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase disabled:bg-slate-100"
                 />
               </div>
             </div>
@@ -164,25 +177,21 @@ export function BankMatchModal({
                 <label className="mb-1 block font-semibold text-slate-700">Số tiền thực nhận (VND) *</label>
                 <input
                   type="number"
+                  step={1}
+                  min={1}
                   value={amount}
-                  onChange={e => {
-                    setAmount(e.target.value)
-                    setCreatedTxId(null)
-                  }}
-                  disabled={submitting}
-                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  onChange={e => setAmount(e.target.value)}
+                  disabled={fieldsLocked}
+                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
                 />
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">Nội dung ghi có</label>
                 <input
                   value={content}
-                  onChange={e => {
-                    setContent(e.target.value)
-                    setCreatedTxId(null)
-                  }}
-                  disabled={submitting}
-                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  onChange={e => setContent(e.target.value)}
+                  disabled={fieldsLocked}
+                  className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
                 />
               </div>
             </div>
@@ -190,13 +199,10 @@ export function BankMatchModal({
               <label className="mb-1 block font-semibold text-slate-700">Ghi chú bảng kê (tùy chọn)</label>
               <input
                 value={note}
-                onChange={e => {
-                  setNote(e.target.value)
-                  setCreatedTxId(null)
-                }}
-                disabled={submitting}
+                onChange={e => setNote(e.target.value)}
+                disabled={fieldsLocked}
                 placeholder="Ví dụ: Đối chiếu sao kê VCB sáng nay"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
               />
             </div>
             <p className="text-[11px] text-slate-500">
@@ -241,11 +247,11 @@ export function BankMatchModal({
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" disabled={submitting} onClick={onClose}>
+          <Button variant="outline" disabled={submitting} onClick={handleClose}>
             Hủy
           </Button>
           <Button disabled={submitting} onClick={() => void handleSubmit()}>
-            {submitting ? 'Đang đối chiếu…' : 'Xác nhận đối chiếu'}
+            {submitting ? 'Đang đối chiếu…' : createdTx ? 'Thử đối chiếu lại' : 'Xác nhận đối chiếu'}
           </Button>
         </div>
       </div>

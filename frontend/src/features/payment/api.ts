@@ -375,7 +375,7 @@ export async function updateBankRefundAction(
   adminId: number,
   input: UpdateBankRefundInput,
 ): Promise<BankTransaction> {
-  const trimmedRef = input.refundReference?.trim()
+  const trimmedRef = input.refundReference?.trim().toUpperCase()
   const trimmedNote = input.note?.trim()
   const payload: UpdateBankRefundInput = {
     status: input.status,

@@ -189,8 +189,12 @@ export function OrderPaymentPage() {
               effectiveNow={effectiveNow}
               reporting={reportMutation.isPending}
               cancelling={cancelMutation.isPending}
-              onReportTransferred={() => reportMutation.mutate()}
-              onCancelUnpaid={() => cancelMutation.mutate()}
+              onReportTransferred={() => {
+                if (!reportMutation.isPending) reportMutation.mutate()
+              }}
+              onCancelUnpaid={() => {
+                if (!cancelMutation.isPending) cancelMutation.mutate()
+              }}
             />
           </div>
           <div className="lg:col-span-4">

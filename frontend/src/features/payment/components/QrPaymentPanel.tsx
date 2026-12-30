@@ -83,13 +83,21 @@ export function QrPaymentPanel({
             <CheckCircle2 size={22} /> Đã xác nhận thanh toán QR
           </div>
           <p className="text-sm text-emerald-950">
-            Đã nhận <MoneyText amount={money.received || detail.totalDue} className="text-emerald-800" />. Đơn đang được
-            chuẩn bị. Khi nhận máy bạn <strong>không cần trả thêm</strong> (thu hộ COD:{' '}
+            Đã nhận <MoneyText amount={money.received || detail.totalDue} className="text-emerald-800" />.{' '}
+            {detail.status === 'CONFIRMED'
+              ? 'Đơn đang được chuẩn bị.'
+              : 'Thanh toán đã hoàn tất theo trạng thái đơn hiện tại.'}{' '}
+            Khi nhận máy bạn <strong>không cần trả thêm</strong> (thu hộ COD:{' '}
             <MoneyText amount={money.collectOnDelivery} className="text-emerald-800" />).
           </p>
           {money.refundPending > 0 && (
             <p className="text-xs font-semibold text-amber-800">
               Cửa hàng ghi nhận khoản chuyển thừa <MoneyText amount={money.refundPending} /> đang chờ hoàn thủ công.
+            </p>
+          )}
+          {money.refunded > 0 && (
+            <p className="text-xs font-semibold text-emerald-800">
+              Đã hoàn trả <MoneyText amount={money.refunded} /> cho đơn hàng này.
             </p>
           )}
         </Card>
@@ -109,6 +117,11 @@ export function QrPaymentPanel({
           {money.refundPending > 0 && (
             <p className="text-xs font-semibold text-amber-900">
               Khoản tiền đã ghi nhận <MoneyText amount={money.refundPending} /> đang ở trạng thái chờ hoàn thủ công.
+            </p>
+          )}
+          {money.refunded > 0 && (
+            <p className="text-xs font-semibold text-emerald-800">
+              Cửa hàng đã hoàn trả <MoneyText amount={money.refunded} /> cho đơn hàng này.
             </p>
           )}
         </Card>

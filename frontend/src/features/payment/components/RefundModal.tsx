@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { normalizeApiError } from '../../../shared/api/httpClient'
-import { Button, ErrorBanner, Modal, MoneyText } from '../../../shared/ui'
+import { Button, ErrorBanner, Modal, MoneyText, RefundStatusPill } from '../../../shared/ui'
 import { updateBankRefundAction } from '../api'
 import type { BankTransaction } from '../types'
 
@@ -18,18 +18,23 @@ export function RefundModal({
   const [status, setStatus] = useState<'PENDING' | 'REFUNDED'>('REFUNDED')
   const [refundAmount, setRefundAmount] = useState<string>(tx ? String(tx.refundAmount || tx.amount) : '0')
   const [refundRef, setRefundRef] = useState(tx?.refundReference ?? '')
-  const [note, setNote] = useState(tx?.note ?? '')
+  const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   if (!tx) return null
 
+  const handleClose = () => {
+    if (submitting) return
+    onClose()
+  }
+
   const handleSave = async () => {
     if (submitting) return
     setError('')
     const parsedAmount = Number(refundAmount)
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > tx.amount) {
-      setError('Số tiền hoàn phải lớn hơn 0 và không vượt số tiền đã nhận.')
+    if (!Number.isInteger(parsedAmount) || parsedAmount <= 0 || parsedAmount > tx.amount) {
+      setError('Số tiền hoàn phải là số nguyên VND lớn hơn 0 và không vượt số tiền đã nhận.')
       return
     }
     if (status === 'REFUNDED' && !refundRef.trim()) {
@@ -42,7 +47,7 @@ export function RefundModal({
         status,
         refundAmount: parsedAmount,
         refundReference: status === 'REFUNDED' ? refundRef.trim().toUpperCase() : undefined,
-        note,
+        note: note.trim() ? note.trim() : undefined,
       })
       await onSuccess(updated)
       onClose()
@@ -54,11 +59,26 @@ export function RefundModal({
   }
 
   return (
-    <Modal open={Boolean(tx)} onClose={onClose} title={`Hoàn tiền thủ công — ${tx.bankReference}`}>
+    <Modal open={Boolean(tx)} onClose={handleClose} title={`Hoàn tiền thủ công — ${tx.bankReference}`}>
       <div className="space-y-4 text-xs">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap justify-between gap-2">
-          <span>Số tiền đã nhận:</span>
-          <MoneyText amount={tx.amount} className="text-slate-900" />
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>Số tiền đã nhận:</span>
+            <MoneyText amount={tx.amount} className="text-slate-900" />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>Trạng thái hoàn hiện tại:</span>
+            <div className="flex items-center gap-2">
+              <RefundStatusPill status={tx.refundStatus} />
+              {tx.refundAmount > 0 && <MoneyText amount={tx.refundAmount} className="text-amber-800" />}
+            </div>
+          </div>
+          {tx.note && (
+            <div className="border-t border-slate-200 pt-1.5 text-[11px] text-slate-600">
+              <span className="font-semibold text-slate-700">Ghi chú hiện có: </span>
+              {tx.note}
+            </div>
+          )}
         </div>
         {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
 
@@ -79,6 +99,8 @@ export function RefundModal({
             <label className="mb-1 block font-semibold text-slate-700">Số tiền hoàn (VND)</label>
             <input
               type="number"
+              step={1}
+              min={1}
               max={tx.amount}
               value={refundAmount}
               disabled={submitting}
@@ -102,13 +124,13 @@ export function RefundModal({
         )}
 
         <div>
-          <label className="mb-1 block font-semibold text-slate-700">Ghi chú đối soát</label>
+          <label className="mb-1 block font-semibold text-slate-700">Ghi chú bổ sung (tùy chọn)</label>
           <textarea
             rows={2}
             value={note}
             disabled={submitting}
             onChange={e => setNote(e.target.value)}
-            placeholder="Ví dụ: Hoàn tiền thừa / Hoàn tiền về sau khi đơn hết giữ..."
+            placeholder="Để trống nếu giữ nguyên ghi chú hiện có..."
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
@@ -119,7 +141,7 @@ export function RefundModal({
         </p>
 
         <div className="flex justify-end gap-2">
-          <Button variant="outline" disabled={submitting} onClick={onClose}>
+          <Button variant="outline" disabled={submitting} onClick={handleClose}>
             Đóng
           </Button>
           <Button disabled={submitting} onClick={() => void handleSave()}>

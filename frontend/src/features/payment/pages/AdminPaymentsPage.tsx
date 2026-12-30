@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, Plus, RefreshCw, Search } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
@@ -37,6 +37,7 @@ import type {
   BankTransaction,
   BankTransactionStatus,
   OrderStatus,
+  PaymentStatus,
   QrOrderQueueItem,
   RefundStatus,
 } from '../types'
@@ -49,9 +50,11 @@ export function AdminPaymentsPage() {
 
   const [tab, setTab] = useState<'queue' | 'transactions'>('queue')
   const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | OrderStatus>('ALL')
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<'ALL' | PaymentStatus>('ALL')
   const [txStatusFilter, setTxStatusFilter] = useState<'ALL' | BankTransactionStatus>('ALL')
   const [txRefundFilter, setTxRefundFilter] = useState<'ALL' | RefundStatus>('ALL')
   const [txKeyword, setTxKeyword] = useState('')
+  const [debouncedKeyword, setDebouncedKeyword] = useState('')
 
   const [matchingOrder, setMatchingOrder] = useState<QrOrderQueueItem | null>(null)
   const [refundTx, setRefundTx] = useState<BankTransaction | null>(null)
@@ -66,17 +69,27 @@ export function AdminPaymentsPage() {
 
   const useMock = isModuleMockEnabled('payment')
   const mockVersion = useMock ? storeVersion : 0
-  const trimmedKeyword = txKeyword.trim()
+
+  useEffect(() => {
+    const trimmed = txKeyword.trim()
+    if (useMock) {
+      setDebouncedKeyword(trimmed)
+      return
+    }
+    const timer = window.setTimeout(() => setDebouncedKeyword(trimmed), 250)
+    return () => window.clearTimeout(timer)
+  }, [txKeyword, useMock])
 
   const {
     data: qrOrders = [],
     isLoading: loadingOrders,
     error: ordersError,
   } = useQuery({
-    queryKey: ['payment', 'admin', 'orders', orderStatusFilter, mockVersion],
+    queryKey: ['payment', 'admin', 'orders', orderStatusFilter, paymentStatusFilter, mockVersion],
     queryFn: () =>
       fetchAdminQrOrders({
         status: orderStatusFilter === 'ALL' ? undefined : orderStatusFilter,
+        paymentStatus: paymentStatusFilter === 'ALL' ? undefined : paymentStatusFilter,
       }),
     enabled: Boolean(admin),
   })
@@ -84,9 +97,9 @@ export function AdminPaymentsPage() {
   const {
     data: allQrOrders = [],
   } = useQuery({
-    queryKey: ['payment', 'admin', 'orders', 'ALL', mockVersion],
+    queryKey: ['payment', 'admin', 'orders', 'ALL', 'ALL', mockVersion],
     queryFn: () => fetchAdminQrOrders(),
-    enabled: Boolean(admin) && orderStatusFilter !== 'ALL',
+    enabled: Boolean(admin) && (orderStatusFilter !== 'ALL' || paymentStatusFilter !== 'ALL'),
   })
 
   const {
@@ -94,12 +107,12 @@ export function AdminPaymentsPage() {
     isLoading: loadingTxs,
     error: txsError,
   } = useQuery({
-    queryKey: ['payment', 'admin', 'transactions', txStatusFilter, txRefundFilter, trimmedKeyword, mockVersion],
+    queryKey: ['payment', 'admin', 'transactions', txStatusFilter, txRefundFilter, debouncedKeyword, mockVersion],
     queryFn: () =>
       fetchAdminBankTransactions({
         status: txStatusFilter === 'ALL' ? undefined : txStatusFilter,
         refundStatus: txRefundFilter === 'ALL' ? undefined : txRefundFilter,
-        keyword: trimmedKeyword || undefined,
+        keyword: debouncedKeyword || undefined,
       }),
     enabled: Boolean(admin),
   })
@@ -164,21 +177,26 @@ export function AdminPaymentsPage() {
   if (!admin) return null
 
   const orderCodeMap = new Map<number, string>()
-  for (const o of orderStatusFilter === 'ALL' ? qrOrders : allQrOrders) {
+  for (const o of orderStatusFilter === 'ALL' && paymentStatusFilter === 'ALL' ? qrOrders : allQrOrders) {
     orderCodeMap.set(o.orderId, o.orderCode)
   }
 
   const loadError = tab === 'queue' ? ordersError : txsError
 
   const handleRecordStandaloneTx = () => {
+    if (recordTxMutation.isPending) return
     setModalError('')
     const parsedAmount = Number(amount)
+    if (!receivingAccount.trim()) {
+      setModalError('Tài khoản nhận không được để trống.')
+      return
+    }
     if (!bankRef.trim()) {
       setModalError('Mã giao dịch ngân hàng không được để trống.')
       return
     }
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setModalError('Số tiền ghi có phải lớn hơn 0.')
+    if (!Number.isInteger(parsedAmount) || parsedAmount <= 0) {
+      setModalError('Số tiền ghi có phải là số nguyên VND lớn hơn 0.')
       return
     }
     recordTxMutation.mutate()
@@ -199,7 +217,9 @@ export function AdminPaymentsPage() {
             size="sm"
             variant="outline"
             disabled={expireMutation.isPending}
-            onClick={() => expireMutation.mutate()}
+            onClick={() => {
+              if (!expireMutation.isPending) expireMutation.mutate()
+            }}
           >
             <RefreshCw size={14} /> {expireMutation.isPending ? 'Đang quét…' : 'Quét đơn QR hết hạn'}
           </Button>
@@ -233,17 +253,32 @@ export function AdminPaymentsPage() {
         </div>
 
         {tab === 'queue' ? (
-          <div className="flex flex-wrap gap-1.5">
-            {(['ALL', 'PENDING', 'CONFIRMED', 'CANCELLED'] as const).map(st => (
-              <Button
-                key={st}
-                size="sm"
-                variant={orderStatusFilter === st ? 'primary' : 'outline'}
-                onClick={() => setOrderStatusFilter(st)}
-              >
-                {st === 'ALL' ? 'Tất cả' : st}
-              </Button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(['ALL', 'PENDING', 'CONFIRMED', 'CANCELLED'] as const).map(st => (
+                <Button
+                  key={st}
+                  size="sm"
+                  variant={orderStatusFilter === st ? 'primary' : 'outline'}
+                  onClick={() => setOrderStatusFilter(st)}
+                >
+                  {st === 'ALL' ? 'Tất cả' : st}
+                </Button>
+              ))}
+            </div>
+            <select
+              aria-label="Lọc trạng thái thanh toán QR"
+              value={paymentStatusFilter}
+              onChange={e => setPaymentStatusFilter(e.target.value as 'ALL' | PaymentStatus)}
+              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="ALL">Mọi thanh toán QR</option>
+              <option value="UNPAID">UNPAID</option>
+              <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+              <option value="REVIEW_REQUIRED">REVIEW_REQUIRED</option>
+              <option value="PAID">PAID</option>
+              <option value="EXPIRED">EXPIRED</option>
+            </select>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
@@ -561,7 +596,14 @@ export function AdminPaymentsPage() {
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" disabled={recordTxMutation.isPending} onClick={() => setNewTxOpen(false)}>
+            <Button
+              variant="outline"
+              disabled={recordTxMutation.isPending}
+              onClick={() => {
+                setModalError('')
+                setNewTxOpen(false)
+              }}
+            >
               Hủy
             </Button>
             <Button disabled={recordTxMutation.isPending} onClick={handleRecordStandaloneTx}>
