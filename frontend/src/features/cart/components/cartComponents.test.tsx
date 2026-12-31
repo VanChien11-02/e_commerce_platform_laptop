@@ -34,7 +34,7 @@ it('keeps repriced rows removable and offers reduction instead of showing an uns
   expect(html).toContain('aria-label="Xóa REAL16 khỏi giỏ"')
 })
 
-it('does not offer a checkout link before the real checkout is integrated', () => {
+it('does not offer a checkout link when the module configuration is incomplete', () => {
   const html = renderToStaticMarkup(<MemoryRouter><CartSummary itemCount={3} subtotal={60000000}
     hasStockIssue={false} checkoutEnabled={false} /></MemoryRouter>)
   expect(html).not.toContain('href="/checkout"')

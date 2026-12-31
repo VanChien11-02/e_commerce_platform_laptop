@@ -5,9 +5,9 @@ import { isModuleMockEnabled } from '../api/featureFlags'
 import { Button, Card } from '../ui'
 import { useAuth } from './AuthContext'
 import { resolveRouteAccess, type RouteRequirement } from './routeAccess'
-import { canOpenCart } from '../../features/cart/cartAccess'
+import { canOpenCart, canOpenCheckout, canOpenOrders } from '../../features/cart/cartAccess'
 
-type Props = { children: ReactNode; feature?: 'cart' }
+type Props = { children: ReactNode; feature?: 'cart' | 'checkout' | 'order' }
 
 function Guard({ children, requirement, feature }: Props & { requirement: RouteRequirement }) {
   const { role, initializing, switchDemoAccount } = useAuth()
@@ -39,7 +39,13 @@ function Guard({ children, requirement, feature }: Props & { requirement: RouteR
   if (requirement === 'CUSTOMER' && feature === 'cart' && !canOpenCart()) {
     return <p className="container-app py-12">Chức năng giỏ hàng chưa khả dụng.</p>
   }
-  if (requirement === 'CUSTOMER' && !isModuleMockEnabled('auth') && feature !== 'cart') {
+  if (requirement === 'CUSTOMER' && feature === 'checkout' && !canOpenCheckout()) {
+    return <p className="container-app py-12">Chức năng đặt hàng chưa khả dụng.</p>
+  }
+  if (requirement === 'CUSTOMER' && feature === 'order' && !canOpenOrders()) {
+    return <p className="container-app py-12">Chức năng đơn hàng chưa khả dụng.</p>
+  }
+  if (requirement === 'CUSTOMER' && !isModuleMockEnabled('auth') && !feature) {
     return <p className="container-app py-12">Chức năng mua hàng hiện chỉ có ở chế độ demo.</p>
   }
   return <>{children}</>

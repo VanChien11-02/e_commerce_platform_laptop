@@ -7,11 +7,13 @@ export function CartSummary({
   subtotal,
   hasStockIssue,
   checkoutEnabled = true,
+  allowItemSelection = false,
 }: {
   itemCount: number
   subtotal: number | null
   hasStockIssue: boolean
   checkoutEnabled?: boolean
+  allowItemSelection?: boolean
 }) {
   return (
     <Card className="p-5 space-y-4 self-start">
@@ -40,12 +42,13 @@ export function CartSummary({
       </div>
 
       {subtotal === null && <p className="text-xs text-amber-800">Giá trị giỏ đã thay đổi vượt giới hạn hỗ trợ. Bạn có thể giảm số lượng hoặc xóa sản phẩm.</p>}
-      {checkoutEnabled && !hasStockIssue && subtotal !== null ? <Link to="/checkout" className="block">
+      {checkoutEnabled && ((!hasStockIssue && subtotal !== null) || allowItemSelection) ? <Link to="/checkout" className="block">
         <Button className="w-full" size="lg">
           Tiến hành đặt hàng <ArrowRight size={16} />
         </Button>
       </Link> : <Button className="w-full" size="lg" disabled>Tiến hành đặt hàng <ArrowRight size={16} /></Button>}
       {!checkoutEnabled && <p className="text-xs text-slate-600">Chưa thể đặt hàng lúc này. Bạn vẫn có thể lưu và chỉnh sửa giỏ.</p>}
+      {checkoutEnabled && allowItemSelection && <p className="text-xs text-slate-600">Bạn có thể chọn riêng các sản phẩm cần mua ở bước tiếp theo.</p>}
     </Card>
   )
 }

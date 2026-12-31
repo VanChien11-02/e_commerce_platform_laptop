@@ -9,7 +9,7 @@ export const orderRoutes: RouteObject[] = [
   {
     path: '/orders',
     element: (
-      <RequireCustomer>
+      <RequireCustomer feature="order">
         <OrdersPage />
       </RequireCustomer>
     ),
@@ -17,7 +17,7 @@ export const orderRoutes: RouteObject[] = [
   {
     path: '/orders/:id',
     element: (
-      <RequireCustomer>
+      <RequireCustomer feature="order">
         <OrderDetailPage />
       </RequireCustomer>
     ),

@@ -2,14 +2,13 @@ import { Laptop, LogOut, Mail, Package, Phone, Search, Shield, ShoppingBag, User
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { useAuth } from '../shared/auth/AuthContext'
 import { STORE_BANK_INFO } from '../shared/mock/seedData'
 import { useStoreVersion } from '../shared/mock/useMockStore'
 import { useToast } from '../shared/ui'
 import { isQrWindowOpen } from '../shared/utils/vnClock'
 import { DemoControlBar } from './DemoControlBar'
-import { canOpenCart } from '../features/cart/cartAccess'
+import { canOpenCart, canOpenOrders } from '../features/cart/cartAccess'
 import { cartQueryKey, fetchCart } from '../features/cart/api'
 
 export function StoreLayout() {
@@ -49,7 +48,7 @@ export function StoreLayout() {
     toast(`Đã ghi nhận email ${email} nhận thông báo ưu đãi cuối tuần (mô phỏng).`, 'success')
   }
 
-  const shopping = isModuleMockEnabled('auth') && user?.role !== 'ADMIN'
+  const shopping = canOpenOrders() && user?.role !== 'ADMIN'
   const cartShopping = canOpenCart() && user?.role !== 'ADMIN'
   const { data: cart = [] } = useQuery({
     queryKey: cartQueryKey(user?.id, mockVersion), queryFn: () => fetchCart(user!.id),

@@ -38,6 +38,14 @@ public class CartRepository {
     };
     public CartRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     public List<CartLineResponse> list(Long userId) { return jdbc.query(READ, ROW, userId); }
+    public List<StoredLine> selected(Long userId, List<Long> ids) {
+        var args = new java.util.ArrayList<Object>(); args.add(userId); args.addAll(ids);
+        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        return jdbc.query("SELECT id, variant_id, quantity FROM cart_items WHERE user_id = ? AND id IN (" + placeholders + ") ORDER BY id", STORED, args.toArray());
+    }
+    public void deleteSelected(Long userId, List<Long> ids) {
+        for (Long id : ids) delete(userId, id);
+    }
     public Optional<StoredLine> owned(Long userId, Long id) {
         return jdbc.query("SELECT id, variant_id, quantity FROM cart_items WHERE user_id = ? AND id = ?", STORED, userId, id)
             .stream().findFirst();

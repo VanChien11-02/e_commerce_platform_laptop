@@ -1,5 +1,7 @@
 # TV2 · Review giỏ hàng thật
 
+Tài liệu này ghi phạm vi commit giỏ `ff0fd19`. Phần tiếp theo đã có [checkout COD thật](../tv2-checkout-cod/README.md); bật thêm `checkout,order` theo hướng dẫn đó để mở nút đặt hàng.
+
 Đầu việc kế tiếp của #9, sau quản trị voucher ở commit `9a00f59`. Giỏ lưu PostgreSQL, giá/tồn đọc lại từ server, không giữ hàng. Không đổi migration hoặc nghiệp vụ catalog/kho/order.
 
 ## Chạy và review
