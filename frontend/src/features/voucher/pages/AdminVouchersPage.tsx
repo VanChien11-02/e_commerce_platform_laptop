@@ -1,276 +1,145 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
-import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import { Badge, Button, DataTable, ErrorBanner, Modal, MoneyText, useToast } from '../../../shared/ui'
-import { formatDateVN } from '../../../shared/utils/format'
-import { saveAdminVoucher, toggleAdminVoucherActive } from '../api'
-import type { DiscountType, Voucher } from '../types'
+import { listAdminVouchers, saveAdminVoucher, setAdminVoucherActive } from '../api'
+import type { AdminVoucher, DiscountType, SaveVoucherPayload } from '../types'
+import { toVietnamInput, validateVoucherForm, type VoucherFormValues } from '../voucherForm'
+
+const inputStyle = 'w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100'
+const formatWindow = (iso: string) => new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
+}).format(new Date(iso))
+
+function formFor(voucher?: AdminVoucher): VoucherFormValues {
+  const now = Date.now()
+  return {
+    code: voucher?.code ?? '', discountType: voucher?.discountType ?? 'FIXED',
+    discountValue: String(voucher?.discountValue ?? 300000),
+    maxDiscount: voucher?.maxDiscount == null ? '' : String(voucher.maxDiscount),
+    minOrderSubtotal: String(voucher?.minOrderSubtotal ?? 15000000),
+    usageLimit: voucher ? String(voucher.usageLimit ?? '') : '50',
+    usageLimitPerUser: voucher ? String(voucher.usageLimitPerUser ?? '') : '2',
+    startsAt: toVietnamInput(voucher?.startsAt ?? new Date(now).toISOString()),
+    endsAt: toVietnamInput(voucher?.endsAt ?? new Date(now + 30 * 86400000).toISOString()),
+    active: voucher?.active ?? true,
+  }
+}
 
 export function AdminVouchersPage() {
-  useStoreVersion()
   const { user: admin } = useAuth()
   const { toast } = useToast()
+  const cache = useQueryClient()
+  const mockVersion = useStoreVersion()
+  const demo = isModuleMockEnabled('voucher')
   const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState<Voucher | null>(null)
-  const [error, setError] = useState('')
-
-  const [code, setCode] = useState('')
-  const [title, setTitle] = useState('')
-  const [discountType, setDiscountType] = useState<DiscountType>('FIXED')
-  const [discountValue, setDiscountValue] = useState(300_000)
-  const [maxDiscount, setMaxDiscount] = useState<string>('')
-  const [minOrderSubtotal, setMinOrderSubtotal] = useState(15_000_000)
-  const [usageLimit, setUsageLimit] = useState<string>('50')
-  const [usageLimitPerUser, setUsageLimitPerUser] = useState<string>('2')
-
-  const vouchers = mockStore.getState().vouchers
-
-  const openCreate = () => {
-    setEditing(null)
-    setCode('')
-    setTitle('')
-    setDiscountType('FIXED')
-    setDiscountValue(300_000)
-    setMaxDiscount('')
-    setMinOrderSubtotal(15_000_000)
-    setUsageLimit('50')
-    setUsageLimitPerUser('2')
-    setError('')
-    setModalOpen(true)
-  }
-
-  const openEdit = (v: Voucher) => {
-    setEditing(v)
-    setCode(v.code)
-    setTitle(v.title)
-    setDiscountType(v.discountType)
-    setDiscountValue(v.discountValue)
-    setMaxDiscount(v.maxDiscount ? String(v.maxDiscount) : '')
-    setMinOrderSubtotal(v.minOrderSubtotal)
-    setUsageLimit(v.usageLimit ? String(v.usageLimit) : '')
-    setUsageLimitPerUser(v.usageLimitPerUser ? String(v.usageLimitPerUser) : '')
-    setError('')
-    setModalOpen(true)
-  }
-
-  const handleSave = async () => {
-    if (!admin) return
-    setError('')
-    try {
-      await saveAdminVoucher(admin.id, {
-        id: editing?.id,
-        code,
-        title: title || `Mã ưu đãi ${code}`,
-        discountType,
-        discountValue: Number(discountValue),
-        maxDiscount: discountType === 'PERCENTAGE' && maxDiscount ? Number(maxDiscount) : null,
-        minOrderSubtotal: Number(minOrderSubtotal),
-        usageLimit: usageLimit ? Number(usageLimit) : null,
-        usageLimitPerUser: usageLimitPerUser ? Number(usageLimitPerUser) : null,
-        startsAt: editing?.startsAt ?? '2026-01-01T00:00:00+07:00',
-        endsAt: editing?.endsAt ?? '2026-12-31T23:59:59+07:00',
-        active: editing?.active ?? true,
-      })
+  const [editing, setEditing] = useState<AdminVoucher>()
+  const [form, setForm] = useState<VoucherFormValues>(() => formFor())
+  const [fields, setFields] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState('')
+  const vouchers = useQuery({
+    queryKey: ['admin-vouchers', admin?.id, demo ? mockVersion : 'real'],
+    queryFn: listAdminVouchers, enabled: admin?.role === 'ADMIN', retry: false,
+  })
+  const save = useMutation({
+    mutationFn: (payload: SaveVoucherPayload & { id?: number }) => saveAdminVoucher(admin!.id, payload),
+    retry: false,
+    onSuccess: async voucher => {
       setModalOpen(false)
-      toast(editing ? `Đã cập nhật mã ${code}.` : `Đã tạo mã ưu đãi ${code}.`, 'success')
-    } catch (err) {
-      setError(normalizeApiError(err).message)
-    }
+      toast('Đã lưu mã ' + voucher.code + '.', 'success')
+      await cache.invalidateQueries({ queryKey: ['admin-vouchers'] })
+    },
+    onError: failure => {
+      const error = normalizeApiError(failure)
+      setFormError(error.message)
+      setFields(error.fieldErrors ?? {})
+    },
+  })
+  const active = useMutation({
+    mutationFn: (voucher: AdminVoucher) => setAdminVoucherActive(admin!.id, voucher.id, !voucher.active),
+    retry: false,
+    onSuccess: async voucher => {
+      toast('Đã ' + (voucher.active ? 'bật' : 'tắt') + ' mã ' + voucher.code + '.', 'success')
+      await cache.invalidateQueries({ queryKey: ['admin-vouchers'] })
+    },
+  })
+  const busy = save.isPending || active.isPending
+  const open = (voucher?: AdminVoucher) => {
+    setEditing(voucher); setForm(formFor(voucher)); setFields({}); setFormError('')
+    save.reset(); active.reset(); setModalOpen(true)
   }
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    const result = validateVoucherForm(form, editing)
+    setFields(result.errors); setFormError('')
+    if (result.payload) save.mutate({ ...result.payload, id: editing?.id })
+  }
+  const change = <K extends keyof VoucherFormValues>(key: K, value: VoucherFormValues[K]) => {
+    setForm(current => ({ ...current, [key]: value }))
+    setFields(current => { const next = { ...current }; delete next[key]; return next })
+  }
+  const field = (key: Exclude<keyof VoucherFormValues, 'discountType' | 'active'>, label: string,
+    type = 'text', placeholder?: string) => <div>
+    <label htmlFor={'voucher-' + key} className="mb-1 block text-xs font-semibold text-slate-700">{label}</label>
+    <input id={'voucher-' + key} type={type} value={form[key]} placeholder={placeholder}
+      step={type === 'number' ? '1' : type === 'datetime-local' ? '0.001' : undefined} min={type === 'number' ? '0' : undefined}
+      maxLength={key === 'code' ? 40 : undefined} className={inputStyle}
+      aria-invalid={!!fields[key]} aria-describedby={fields[key] ? 'error-' + key : undefined}
+      onChange={e => change(key, e.target.value)} />
+    {fields[key] && <p id={'error-' + key} role="alert" className="mt-1 text-xs text-rose-700">{fields[key]}</p>}
+  </div>
 
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">Quản lý Voucher ưu đãi</h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Hỗ trợ giảm cố định (FIXED) hoặc theo phần trăm có trần (PERCENTAGE), giới hạn lượt toàn mã và theo từng khách.
-          </p>
-        </div>
-        <Button onClick={openCreate}>
-          <Plus size={16} /> Tạo mã mới
-        </Button>
-      </div>
-
-      <DataTable
-        rows={vouchers}
-        rowKey={v => v.id}
-        columns={[
-          {
-            key: 'code',
-            header: 'Mã & Mô tả',
-            render: v => (
-              <div>
-                <code className="font-code text-sm font-black text-blue-700">{v.code}</code>
-                <p className="text-xs text-slate-500">{v.title}</p>
-              </div>
-            ),
-          },
-          {
-            key: 'discount',
-            header: 'Mức giảm',
-            render: v =>
-              v.discountType === 'FIXED' ? (
-                <MoneyText amount={v.discountValue} className="text-slate-900" />
-              ) : (
-                <span className="text-xs font-bold text-slate-900">
-                  {v.discountValue}% {v.maxDiscount ? `(trần ${v.maxDiscount.toLocaleString('vi-VN')} đ)` : ''}
-                </span>
-              ),
-          },
-          {
-            key: 'min',
-            header: 'Đơn tối thiểu',
-            align: 'right',
-            render: v => <MoneyText amount={v.minOrderSubtotal} className="text-xs text-slate-700" />,
-          },
-          {
-            key: 'usage',
-            header: 'Lượt đã dùng / Giới hạn',
-            align: 'center',
-            render: v => {
-              const used = mockStore.countVoucherUsage(v.id)
-              return (
-                <span className="font-code text-xs font-bold">
-                  {used} / {v.usageLimit ?? '∞'} (khách: {v.usageLimitPerUser ?? '∞'})
-                </span>
-              )
-            },
-          },
-          {
-            key: 'window',
-            header: 'Hiệu lực',
-            render: v => (
-              <span className="text-xs text-slate-500">
-                {formatDateVN(v.startsAt)} – {formatDateVN(v.endsAt)}
-              </span>
-            ),
-          },
-          {
-            key: 'status',
-            header: 'Trạng thái',
-            render: v => <Badge tone={v.active ? 'emerald' : 'slate'}>{v.active ? 'Đang bật' : 'Tạm ngưng'}</Badge>,
-          },
-          {
-            key: 'actions',
-            header: 'Thao tác',
-            align: 'right',
-            render: v => (
-              <div className="flex justify-end gap-2">
-                <Button size="sm" variant="outline" onClick={() => openEdit(v)}>
-                  Sửa
-                </Button>
-                <Button
-                  size="sm"
-                  variant={v.active ? 'outline' : 'primary'}
-                  onClick={() => admin && void toggleAdminVoucherActive(admin.id, v.id)}
-                >
-                  {v.active ? 'Tắt' : 'Bật'}
-                </Button>
-              </div>
-            ),
-          },
-        ]}
-      />
-
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? `Sửa mã ${editing.code}` : 'Tạo mã ưu đãi mới'}>
-        <div className="space-y-3 text-sm">
-          {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Mã voucher *</label>
-              <input
-                value={code}
-                onChange={e => setCode(e.target.value.toUpperCase())}
-                placeholder="LAP500"
-                className="font-code w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Loại giảm giá</label>
-              <select
-                value={discountType}
-                onChange={e => setDiscountType(e.target.value as DiscountType)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              >
-                <option value="FIXED">Giảm số tiền cố định (FIXED)</option>
-                <option value="PERCENTAGE">Giảm theo phần trăm (PERCENTAGE)</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Mô tả chương trình</label>
-            <input
-              value={title}
-              onChange={e => setTitle(e.target.value)}
-              placeholder="Ưu đãi cuối tuần..."
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                {discountType === 'FIXED' ? 'Số tiền giảm (VND)' : 'Phần trăm giảm (1–100)'}
-              </label>
-              <input
-                type="number"
-                value={discountValue}
-                onChange={e => setDiscountValue(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            {discountType === 'PERCENTAGE' && (
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Trần giảm tối đa (VND)</label>
-                <input
-                  type="number"
-                  value={maxDiscount}
-                  onChange={e => setMaxDiscount(e.target.value)}
-                  placeholder="500000"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-            )}
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Đơn tối thiểu (VND)</label>
-              <input
-                type="number"
-                value={minOrderSubtotal}
-                onChange={e => setMinOrderSubtotal(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Tổng lượt / Lượt mỗi khách</label>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  value={usageLimit}
-                  onChange={e => setUsageLimit(e.target.value)}
-                  placeholder="Tổng"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  type="number"
-                  value={usageLimitPerUser}
-                  onChange={e => setUsageLimitPerUser(e.target.value)}
-                  placeholder="Khách"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              Hủy
-            </Button>
-            <Button onClick={() => void handleSave()}>Lưu mã ưu đãi</Button>
-          </div>
-        </div>
-      </Modal>
+  return <div className="space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h1 className="text-xl font-extrabold text-slate-900">Quản lý Voucher ưu đãi</h1>
+        <p className="mt-1 text-xs text-slate-500">Giảm tiền hoặc phần trăm, thời gian hiệu lực và giới hạn lượt. Thời gian theo giờ Việt Nam (UTC+7).</p></div>
+      <Button disabled={busy} onClick={() => open()}><Plus size={16} /> Tạo mã mới</Button>
     </div>
-  )
+    {vouchers.isLoading && <p role="status">Đang tải voucher…</p>}
+    {vouchers.error && <div className="space-y-2"><ErrorBanner message={normalizeApiError(vouchers.error).message} />
+      <Button variant="outline" onClick={() => void vouchers.refetch()}>Thử lại</Button></div>}
+    {active.error && <ErrorBanner message={normalizeApiError(active.error).message} onDismiss={() => active.reset()} />}
+    {vouchers.data && <DataTable rows={vouchers.data} rowKey={v => v.id} columns={[
+      { key: 'code', header: 'Mã', render: v => <strong className="font-code">{v.code}</strong> },
+      { key: 'discount', header: 'Ưu đãi', render: v => <div>{v.discountType === 'FIXED'
+        ? <MoneyText amount={v.discountValue} /> : <span>{v.discountValue}%{v.maxDiscount != null && <> · tối đa <MoneyText amount={v.maxDiscount} /></>}</span>}</div> },
+      { key: 'min', header: 'Đơn tối thiểu', render: v => <MoneyText amount={v.minOrderSubtotal} /> },
+      { key: 'usage', header: 'Lượt đã dùng / Giới hạn', render: v => <span>{v.usageCount} / {v.usageLimit ?? '∞'}<br /><small>Mỗi khách: {v.usageLimitPerUser ?? '∞'}</small></span> },
+      { key: 'time', header: 'Hiệu lực (UTC+7)', render: v => <span>{formatWindow(v.startsAt)}<br />{formatWindow(v.endsAt)}</span> },
+      { key: 'active', header: 'Trạng thái', render: v => <Badge tone={v.active ? 'emerald' : 'slate'}>{v.active ? 'Đang bật' : 'Tạm ngưng'}</Badge> },
+      { key: 'actions', header: 'Thao tác', align: 'right', render: v => <div className="flex justify-end gap-2">
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => open(v)}>Sửa</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => active.mutate(v)}>{v.active ? 'Tắt' : 'Bật'}</Button>
+      </div> },
+    ]} />}
+    <Modal open={modalOpen} onClose={() => { if (!save.isPending) setModalOpen(false) }} title={editing ? 'Sửa mã ' + editing.code : 'Tạo mã ưu đãi mới'}>
+      <form className="space-y-4" onSubmit={submit} noValidate>
+        {formError && <ErrorBanner message={formError} />}
+        <fieldset disabled={save.isPending} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {field('code', 'Mã voucher *', 'text', 'LAP300')}
+            <div><label htmlFor="voucher-type" className="mb-1 block text-xs font-semibold text-slate-700">Loại giảm giá</label>
+              <select id="voucher-type" value={form.discountType} className={inputStyle} onChange={e => change('discountType', e.target.value as DiscountType)}>
+                <option value="FIXED">Giảm tiền cố định</option><option value="PERCENTAGE">Giảm theo phần trăm</option>
+              </select>{fields.discountType && <p role="alert" className="text-xs text-rose-700">{fields.discountType}</p>}</div>
+            {field('discountValue', form.discountType === 'FIXED' ? 'Tiền giảm (VND) *' : 'Phần trăm giảm (1–100) *', 'number')}
+            {form.discountType === 'PERCENTAGE' && field('maxDiscount', 'Trần giảm (VND, có thể bỏ trống)', 'number')}
+            {field('minOrderSubtotal', 'Đơn tối thiểu (VND) *', 'number')}
+            {field('usageLimit', 'Tổng lượt (trống = không giới hạn)', 'number')}
+            {field('usageLimitPerUser', 'Lượt mỗi khách (trống = không giới hạn)', 'number')}
+            {field('startsAt', 'Bắt đầu (giờ Việt Nam) *', 'datetime-local')}
+            {field('endsAt', 'Kết thúc (giờ Việt Nam) *', 'datetime-local')}
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={e => change('active', e.target.checked)} /> Bật voucher</label>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
+            <Button type="submit">{save.isPending ? 'Đang lưu…' : 'Lưu mã ưu đãi'}</Button></div>
+        </fieldset>
+      </form>
+    </Modal>
+  </div>
 }

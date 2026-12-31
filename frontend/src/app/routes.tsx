@@ -13,6 +13,7 @@ import { orderRoutes } from '../features/order/routes'
 import { reviewRoutes } from '../features/review/routes'
 import { paymentRoutes } from '../features/payment/routes'
 import { voucherRoutes } from '../features/voucher/routes'
+import { canOpenVoucherAdmin } from '../features/voucher/adminVoucherAccess'
 import { inventoryRoutes } from '../features/inventory/routes'
 import { AdminDashboardPage } from './AdminDashboardPage'
 
@@ -63,7 +64,9 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { path: '/admin', element: isModuleMockEnabled('auth') ? <AdminDashboardPage /> : <Navigate to="/admin/users" replace /> },
-      ...adminFeatureRoutes.map(route => isModuleMockEnabled('auth') || route.path === '/admin/users'
+      ...adminFeatureRoutes.map(route => (route.path === '/admin/vouchers'
+        ? canOpenVoucherAdmin()
+        : isModuleMockEnabled('auth') || route.path === '/admin/users')
         ? route
         : { ...route, element: <Navigate to="/admin/users" replace /> }),
     ],
