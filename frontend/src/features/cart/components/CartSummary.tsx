@@ -6,10 +6,12 @@ export function CartSummary({
   itemCount,
   subtotal,
   hasStockIssue,
+  checkoutEnabled = true,
 }: {
   itemCount: number
-  subtotal: number
+  subtotal: number | null
   hasStockIssue: boolean
+  checkoutEnabled?: boolean
 }) {
   return (
     <Card className="p-5 space-y-4 self-start">
@@ -21,7 +23,8 @@ export function CartSummary({
         </div>
         <div className="flex justify-between text-slate-600">
           <span>Tạm tính (trước mã ưu đãi)</span>
-          <MoneyText amount={subtotal} className="text-slate-900" />
+          {subtotal === null ? <span className="font-semibold text-amber-800">Cần kiểm tra lại giá</span>
+            : <MoneyText amount={subtotal} className="text-slate-900" />}
         </div>
         <div className="flex justify-between text-slate-600">
           <span>Phí giao hàng tiêu chuẩn</span>
@@ -32,16 +35,17 @@ export function CartSummary({
       <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-950 flex gap-2">
         <Info size={15} className="mt-0.5 shrink-0 text-blue-600" />
         <span>
-          <strong>Giỏ hàng chưa giữ máy.</strong> Mã ưu đãi (như <code className="font-code font-bold">LAP300</code>) và
-          tồn kho thực tế được kiểm tra lại tại bước Đặt hàng.
+          <strong>Giỏ hàng chưa giữ máy.</strong> Giá, ưu đãi và tồn kho được kiểm tra lại tại bước đặt hàng.
         </span>
       </div>
 
-      <Link to={hasStockIssue ? '#' : '/checkout'} className={hasStockIssue ? 'pointer-events-none block' : 'block'}>
-        <Button className="w-full" size="lg" disabled={hasStockIssue}>
+      {subtotal === null && <p className="text-xs text-amber-800">Giá trị giỏ đã thay đổi vượt giới hạn hỗ trợ. Bạn có thể giảm số lượng hoặc xóa sản phẩm.</p>}
+      {checkoutEnabled && !hasStockIssue && subtotal !== null ? <Link to="/checkout" className="block">
+        <Button className="w-full" size="lg">
           Tiến hành đặt hàng <ArrowRight size={16} />
         </Button>
-      </Link>
+      </Link> : <Button className="w-full" size="lg" disabled>Tiến hành đặt hàng <ArrowRight size={16} /></Button>}
+      {!checkoutEnabled && <p className="text-xs text-slate-600">Chưa thể đặt hàng lúc này. Bạn vẫn có thể lưu và chỉnh sửa giỏ.</p>}
     </Card>
   )
 }

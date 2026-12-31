@@ -5,10 +5,11 @@ import { isModuleMockEnabled } from '../api/featureFlags'
 import { Button, Card } from '../ui'
 import { useAuth } from './AuthContext'
 import { resolveRouteAccess, type RouteRequirement } from './routeAccess'
+import { canOpenCart } from '../../features/cart/cartAccess'
 
-type Props = { children: ReactNode }
+type Props = { children: ReactNode; feature?: 'cart' }
 
-function Guard({ children, requirement }: Props & { requirement: RouteRequirement }) {
+function Guard({ children, requirement, feature }: Props & { requirement: RouteRequirement }) {
   const { role, initializing, switchDemoAccount } = useAuth()
   const location = useLocation()
   const decision = resolveRouteAccess(role, requirement, initializing)
@@ -35,7 +36,10 @@ function Guard({ children, requirement }: Props & { requirement: RouteRequiremen
       </div>
     )
   }
-  if (requirement === 'CUSTOMER' && !isModuleMockEnabled('auth')) {
+  if (requirement === 'CUSTOMER' && feature === 'cart' && !canOpenCart()) {
+    return <p className="container-app py-12">Chức năng giỏ hàng chưa khả dụng.</p>
+  }
+  if (requirement === 'CUSTOMER' && !isModuleMockEnabled('auth') && feature !== 'cart') {
     return <p className="container-app py-12">Chức năng mua hàng hiện chỉ có ở chế độ demo.</p>
   }
   return <>{children}</>

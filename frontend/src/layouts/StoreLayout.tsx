@@ -1,17 +1,19 @@
 import { Laptop, LogOut, Mail, Package, Phone, Search, Shield, ShoppingBag, User as UserIcon } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { useAuth } from '../shared/auth/AuthContext'
-import { mockStore } from '../shared/mock/mockStore'
 import { STORE_BANK_INFO } from '../shared/mock/seedData'
 import { useStoreVersion } from '../shared/mock/useMockStore'
 import { useToast } from '../shared/ui'
 import { isQrWindowOpen } from '../shared/utils/vnClock'
 import { DemoControlBar } from './DemoControlBar'
+import { canOpenCart } from '../features/cart/cartAccess'
+import { cartQueryKey, fetchCart } from '../features/cart/api'
 
 export function StoreLayout() {
-  useStoreVersion()
+  const mockVersion = useStoreVersion()
   const { user, logout } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
@@ -48,9 +50,12 @@ export function StoreLayout() {
   }
 
   const shopping = isModuleMockEnabled('auth') && user?.role !== 'ADMIN'
-  const cartCount = shopping && user
-    ? mockStore.getCart(user.id).reduce((sum, item) => sum + item.quantity, 0)
-    : 0
+  const cartShopping = canOpenCart() && user?.role !== 'ADMIN'
+  const { data: cart = [] } = useQuery({
+    queryKey: cartQueryKey(user?.id, mockVersion), queryFn: () => fetchCart(user!.id),
+    enabled: cartShopping && user?.role === 'CUSTOMER', retry: false,
+  })
+  const cartCount = cartShopping && user ? cart.reduce((sum, item) => sum + item.quantity, 0) : 0
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault()
@@ -120,7 +125,7 @@ export function StoreLayout() {
               </NavLink>
             )}
 
-            {shopping && <Link
+            {cartShopping && <Link
               id="store-cart"
               to="/cart"
               className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-2 text-white hover:bg-blue-500 transition"

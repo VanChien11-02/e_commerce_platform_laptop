@@ -53,7 +53,7 @@ export function ProductDetailPage() {
       ? activeImage
       : (images[0]?.url ?? '/images/products/laptop-silver.svg')
   const qrOpen = isQrWindowOpen()
-  const shopping = isModuleMockEnabled('auth') && user?.role !== 'ADMIN'
+  const shopping = isModuleMockEnabled('auth') && isModuleMockEnabled('cart') && user?.role !== 'ADMIN'
   const canBuy = shopping && Boolean(current && current.active && current.inventory.availableQty > 0)
 
   const handleSelectSku = (sku: string) => {
