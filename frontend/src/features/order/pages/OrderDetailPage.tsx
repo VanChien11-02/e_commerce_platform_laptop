@@ -114,7 +114,7 @@ export function OrderDetailPage() {
   const handleCancel = async () => {
     setError('')
     try {
-      await cancelOrderAction(order.id, user.id, cancelReason || 'Khách hàng tự hủy trước xác nhận')
+      await cancelOrderAction(order.id, user.id, cancelReason.trim() || 'Khách hàng tự hủy trước xác nhận')
       await queryClient.invalidateQueries({ queryKey: ['orders'] })
       setCancelOpen(false)
       toast(`Đã hủy đơn ${order.orderCode}.`, 'info')
@@ -155,7 +155,7 @@ export function OrderDetailPage() {
             </Link>
           )}
           {canCustomerCancel && (
-            <Button variant="danger" onClick={() => setCancelOpen(true)}>
+            <Button variant="danger" onClick={() => { setCancelReason(''); setError(''); setCancelOpen(true) }}>
               Hủy đơn
             </Button>
           )}
@@ -221,6 +221,24 @@ export function OrderDetailPage() {
                 <span>Thu hộ khi giao</span>
                 <MoneyText amount={collectOnDelivery} className="text-slate-900" />
               </div>
+              {order.money && order.money.received > 0 && (
+                <div className="flex justify-between text-xs text-slate-600">
+                  <span>Đã thanh toán</span>
+                  <MoneyText amount={order.money.received} className="text-emerald-700" />
+                </div>
+              )}
+              {order.money && order.money.refundPending > 0 && (
+                <div className="flex justify-between text-xs font-semibold text-amber-800">
+                  <span>Khoản chờ hoàn tiền</span>
+                  <MoneyText amount={order.money.refundPending} className="text-amber-800" />
+                </div>
+              )}
+              {order.money && order.money.refunded > 0 && (
+                <div className="flex justify-between text-xs text-emerald-700">
+                  <span>Đã hoàn tiền</span>
+                  <MoneyText amount={order.money.refunded} className="text-emerald-700" />
+                </div>
+              )}
             </div>
           </Card>
 

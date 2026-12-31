@@ -16,6 +16,8 @@ const FILTER_TABS: Array<{ value: 'ALL' | OrderStatus; label: string }> = [
   { value: 'PENDING', label: 'Chờ xác nhận' },
   { value: 'CONFIRMED', label: 'Đã xác nhận' },
   { value: 'SHIPPING', label: 'Đang giao' },
+  { value: 'RETURNING', label: 'Chờ hàng về' },
+  { value: 'RETURNED', label: 'Đã hoàn hàng' },
   { value: 'DELIVERED', label: 'Đã giao' },
   { value: 'CANCELLED', label: 'Đã hủy' },
 ]
