@@ -171,7 +171,7 @@ it('Order and Review pages read via feature API modules instead of mockStore and
   expect(adminOrdersSource).toContain('cancelAdminOrderAction(')
   expect(adminOrdersSource).not.toContain('cancelOrderAction')
   expect(adminOrdersSource).toContain("'RETURNED'")
-  expect(adminOrdersSource).toContain('refundPending')
+  expect(adminOrdersSource).toContain('OrderMoneyBreakdown')
 
   const ordersSource = readFileSync(resolve(import.meta.dirname, 'pages/OrdersPage.tsx'), 'utf8')
   expect(ordersSource).toContain("value: 'RETURNING'")
@@ -180,5 +180,5 @@ it('Order and Review pages read via feature API modules instead of mockStore and
   const customerDetailSource = readFileSync(resolve(import.meta.dirname, 'pages/OrderDetailPage.tsx'), 'utf8')
   expect(customerDetailSource).toContain('cancelOrderAction(')
   expect(customerDetailSource).not.toContain('cancelAdminOrderAction')
-  expect(customerDetailSource).toContain('refundPending')
+  expect(customerDetailSource).toContain('OrderMoneyBreakdown')
 })

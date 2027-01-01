@@ -31,6 +31,7 @@ import {
   shipOrderAction,
 } from '../api'
 import { OrderActionButtons } from '../components/OrderActionButtons'
+import { OrderMoneyBreakdown } from '../components/OrderMoneyBreakdown'
 import { OrderTimeline } from '../components/OrderTimeline'
 import { resolveCollectOnDelivery } from '../orderViewModel'
 import type { Order, OrderStatus } from '../types'
@@ -290,21 +291,7 @@ export function AdminOrdersPage() {
                   className="text-blue-700"
                 />
               </p>
-              {selectedOrder.money && selectedOrder.money.received > 0 && (
-                <p><strong>Đã thanh toán:</strong>{' '}
-                  <MoneyText amount={selectedOrder.money.received} className="text-emerald-700" />
-                </p>
-              )}
-              {selectedOrder.money && selectedOrder.money.refundPending > 0 && (
-                <p className="text-amber-800"><strong>Chờ hoàn tiền:</strong>{' '}
-                  <MoneyText amount={selectedOrder.money.refundPending} className="text-amber-800" />
-                </p>
-              )}
-              {selectedOrder.money && selectedOrder.money.refunded > 0 && (
-                <p className="text-emerald-700"><strong>Đã hoàn tiền:</strong>{' '}
-                  <MoneyText amount={selectedOrder.money.refunded} className="text-emerald-700" />
-                </p>
-              )}
+              <OrderMoneyBreakdown money={selectedOrder.money} variant="inline" />
             </Card>
             <div>
               <h4 className="mb-2 font-bold text-slate-900">Phiếu soạn hàng theo SKU</h4>

@@ -20,7 +20,7 @@ Mọi dữ liệu trong biên bản chỉ dùng tài khoản thử nghiệm cụ
 Trong quá trình rà soát giao diện nghiệm thu Issue #10, phát hiện 3 thiếu sót nhỏ trong `frontend/src/features/order/` và đã sửa trực tiếp trên nhánh này (không đụng phần route/menu chung của TV1 ở PR #13):
 
 1. **Thiếu bộ lọc trạng thái hoàn hàng:** `AdminOrdersPage` thiếu tab lọc `RETURNED` sau khi chốt nhận lại hàng; `OrdersPage` thiếu tab `RETURNING` (`Chờ hàng về`) và `RETURNED` (`Đã hoàn hàng`).
-2. **Chưa hiển thị khoản tiền đã nhận / chờ hoàn / đã hoàn từ `order.money`:** `OrderDetailPage` và modal chi tiết trên `AdminOrdersPage` trước đó chỉ hiển thị `Thu hộ khi giao`, chưa hiện `Đã thanh toán`, `Chờ hoàn tiền` và `Đã hoàn tiền` khi hủy hoặc hoàn đơn QR đã thu tiền.
+2. **Chưa hiển thị khoản tiền thực nhận / chờ hoàn / đã hoàn từ `order.money`:** `OrderDetailPage` và modal chi tiết trên `AdminOrdersPage` trước đó chỉ hiển thị `Thu hộ khi giao`, chưa hiện `Tổng tiền đã nhận`, `Chờ hoàn tiền` và `Đã hoàn tiền` khi hủy hoặc hoàn đơn QR đã thu tiền.
 3. **Làm sạch trạng thái modal và chuỗi lý do:** Xóa `modalError` cũ khi mở lại modal hủy/giao thất bại trên `AdminOrdersPage`, xóa lý do cũ khi mở lại modal hủy trên `OrderDetailPage`, và `.trim()` lý do trước khi gửi API.
 
 ## 3. Nghiệm thu trực tiếp trên trình duyệt và API thật (`VITE_REAL_MODULES=auth,user,order,review`)

@@ -21,7 +21,7 @@ import com.laptopstore.payment.port.PaymentClock;
 import com.laptopstore.review.dto.CreateReviewRequest;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +35,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -54,13 +55,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Kiểm thử nghiệm thu end-to-end cho Issue #10 (TV3: đơn hàng, bảo hành và đánh giá bằng tài khoản thật).
  * Phối hợp xác thực JWT + CSRF thật (TV1), danh mục/tồn kho V6 thật (TV5), đối soát/hết hạn/hoàn tiền QR (TV4).
  */
+@TestPropertySource(properties = "app.payment.scheduler.enabled=false")
 @Import(Tv3Issue10AcceptanceIT.AcceptanceClockConfig.class)
 class Tv3Issue10AcceptanceIT extends SessionHttpTestSupport {
 
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String RECEIVING_ACCOUNT = "VCB-1029384756";
+    // Đặt mốc cố định 10:00 giờ VN ngày kế tiếp để luôn nằm trong khung 08:00..20:30 VN
+    // và bảo đảm hold_until > statement_timestamp() của view sku_inventory ở mọi thời điểm chạy CI.
     private static final Instant VN_DAYTIME =
-        LocalDateTime.of(2026, 12, 31, 10, 0, 0).atZone(VN_ZONE).toInstant();
+        LocalDate.now(VN_ZONE).plusDays(1).atTime(10, 0).atZone(VN_ZONE).toInstant();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class AcceptanceClockConfig {

@@ -46,7 +46,9 @@ BEGIN
     END IF;
 
     -- Chọn mốc created_at hợp lệ trong khung 08:00..20:30 giờ Việt Nam cho đơn QR đang chờ xử lý
-    IF v_vn_now::time >= time '08:00' AND v_vn_now::time < time '20:30' THEN
+    IF v_vn_now::time < time '08:00' THEN
+        v_live_qr_at := (date_trunc('day', v_vn_now) + interval '9 hours') AT TIME ZONE 'Asia/Ho_Chi_Minh';
+    ELSIF v_vn_now::time < time '20:30' THEN
         v_live_qr_at := date_trunc('second', now());
     ELSE
         v_live_qr_at := ((date_trunc('day', v_vn_now) + interval '1 day') + interval '9 hours') AT TIME ZONE 'Asia/Ho_Chi_Minh';

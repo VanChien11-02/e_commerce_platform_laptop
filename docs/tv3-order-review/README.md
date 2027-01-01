@@ -51,10 +51,12 @@ Get-Content -Raw -Encoding UTF8 docs/tv3-order-review/fixtures/seed-acceptance-o
 | `TV3-ACC-A-QR-PAID` | Khách A | QR | `CONFIRMED` / `PAID` | Kèm giao dịch ngân hàng `BANK-TV3-ACC-01` (`VERIFIED`). Admin hủy đơn QR để kiểm tra nhả tồn, sinh `refund_status = 'PENDING'`, hiển thị khoản chờ hoàn và chặn TV1 ngưng tài khoản (`409 USER_HAS_PENDING_REFUND`). |
 | `TV3-ACC-A-QR-PEND` | Khách A | QR | `PENDING` / `UNPAID` | Giữ tạm 1 máy `A15-16`. Kiểm tra khách hủy trước `pay_by` nhả tồn giữ tạm, hoặc phối hợp TV4 báo chuyển khoản + duyệt `verify` chuyển sang `CONFIRMED` / `PAID`. |
 | `TV3-ACC-B-COD-PEND` | Khách B | COD | `PENDING` / `UNPAID` | Kiểm tra cách ly dữ liệu hai khách (`/orders`, `/orders/:id`, hủy đơn). |
-| `TV3-ACC-B-QR-EXPIRE` | Khách B | QR | `PENDING` / `UNPAID` (quá `hold_until`) | Phối hợp TV4 gọi `POST /api/v1/admin/payments/expire-overdue` chuyển sang `CANCELLED` / `EXPIRED` và nhả tồn giữ tạm. |
+| `TV3-ACC-B-QR-EXPIRE` | Khách B | QR | `PENDING` / `UNPAID` (quá `hold_until`) | Phối hợp TV4 kiểm tra hết hạn QR sang `CANCELLED` / `EXPIRED` và nhả tồn giữ tạm (xem lưu ý tác vụ nền bên dưới). |
 | `TV3-ACC-B-DEL` | Khách B | COD | `DELIVERED` / `PAID` | Kiểm tra Khách A bị chặn 403 khi xem bảo hành hoặc gửi đánh giá vào đơn đã giao của Khách B. |
 
-> **Lưu ý khung giờ QR:** Ràng buộc PostgreSQL `V1__initial_schema.sql` yêu cầu `created_at` của đơn QR nằm trong `08:00..20:30` giờ Việt Nam (`Asia/Ho_Chi_Minh`). Khi chạy fixture trong khung giờ này, `TV3-ACC-A-QR-PEND` lấy đúng thời điểm hiện tại (`pay_by = +15 phút`, `hold_until = +30 phút`); nếu chạy ngoài khung giờ, script tự đặt sang `09:00` ngày kế tiếp theo giờ Việt Nam để vẫn hợp lệ ràng buộc DB.
+> **Lưu ý khung giờ QR:** Ràng buộc PostgreSQL `V1__initial_schema.sql` yêu cầu `created_at` của đơn QR nằm trong `08:00..20:30` giờ Việt Nam (`Asia/Ho_Chi_Minh`). Khi chạy fixture trong khung `08:00..20:29`, `TV3-ACC-A-QR-PEND` lấy đúng thời điểm hiện tại (`pay_by = +15 phút`, `hold_until = +30 phút`); nếu chạy trước `08:00` script đặt `09:00` cùng ngày, còn từ `20:30` trở đi đặt `09:00` ngày kế tiếp theo giờ Việt Nam để vẫn hợp lệ ràng buộc DB.
+>
+> **Lưu ý tác vụ nền hết hạn QR (`PAYMENT_SCHEDULER_ENABLED`):** Mặc định `PAYMENT_SCHEDULER_ENABLED=true`, tác vụ nền `QrExpiryScheduler` của TV4 sẽ tự động quét và đóng `TV3-ACC-B-QR-EXPIRE` trong vòng ~60 giây. Nếu muốn thử gọi tay `POST /api/v1/admin/payments/expire-overdue` và quan sát `expiredCount = 1`, hãy tắt `PAYMENT_SCHEDULER_ENABLED=false` trước khi chạy backend hoặc gọi ngay sau khi nạp fixture.
 
 ## 3. Dọn dữ liệu fixture và chạy lại từ đầu
 
