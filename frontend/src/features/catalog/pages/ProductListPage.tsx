@@ -1,35 +1,62 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { mockStore } from '../../../shared/mock/mockStore'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
-import { Button, EmptyState } from '../../../shared/ui'
+import { Button, EmptyState, ErrorBanner } from '../../../shared/ui'
+import {
+  fetchCatalogMetadata,
+  fetchCatalogProducts,
+  readMockCatalogMetadataSync,
+  readMockCatalogProductsSync,
+} from '../api'
 import { FilterBar } from '../components/FilterBar'
 import { ProductCard } from '../components/ProductCard'
 import type { CatalogFilter } from '../types'
+import {
+  EMPTY_CATALOG_METADATA,
+  catalogQueryKeys,
+  formatApiError,
+  parsePositiveIntQueryParam,
+} from '../viewModel'
 
 export function ProductListPage() {
   useStoreVersion()
+  const isMock = isModuleMockEnabled('catalog')
   const [searchParams, setSearchParams] = useSearchParams()
   const [filter, setFilter] = useState<CatalogFilter>(() => ({
-    q: searchParams.get('q') ?? undefined,
-    ramGb: searchParams.get('ram') ? Number(searchParams.get('ram')) : undefined,
-    ssdGb: searchParams.get('ssd') ? Number(searchParams.get('ssd')) : undefined,
+    q: searchParams.get('q')?.trim() || undefined,
+    ramGb: parsePositiveIntQueryParam(searchParams.get('ram')),
+    ssdGb: parsePositiveIntQueryParam(searchParams.get('ssd')),
     sort: 'price_asc',
   }))
 
   useEffect(() => {
-    const qParam = searchParams.get('q') ?? undefined
-    const ramParam = searchParams.get('ram') ? Number(searchParams.get('ram')) : undefined
-    const ssdParam = searchParams.get('ssd') ? Number(searchParams.get('ssd')) : undefined
     setFilter(prev => ({
       ...prev,
-      q: qParam,
-      ramGb: ramParam,
-      ssdGb: ssdParam,
+      q: searchParams.get('q')?.trim() || undefined,
+      ramGb: parsePositiveIntQueryParam(searchParams.get('ram')),
+      ssdGb: parsePositiveIntQueryParam(searchParams.get('ssd')),
     }))
   }, [searchParams])
 
-  const matches = mockStore.filterCatalogProducts(filter)
+  const metadataQuery = useQuery({
+    queryKey: catalogQueryKeys.metadata,
+    queryFn: fetchCatalogMetadata,
+    enabled: !isMock,
+    staleTime: 60_000,
+  })
+  const productsQuery = useQuery({
+    queryKey: catalogQueryKeys.products(filter),
+    queryFn: () => fetchCatalogProducts(filter),
+    enabled: !isMock,
+    placeholderData: keepPreviousData,
+  })
+
+  const metadata = isMock ? readMockCatalogMetadataSync() : (metadataQuery.data ?? EMPTY_CATALOG_METADATA)
+  const matches = isMock ? readMockCatalogProductsSync(filter) : (productsQuery.data ?? [])
+  const loadingProducts = !isMock && productsQuery.isPending
+  const loadError = !isMock ? (metadataQuery.error ?? productsQuery.error) : null
 
   const handleReset = () => {
     setFilter({ sort: 'price_asc' })
@@ -70,9 +97,33 @@ export function ProductListPage() {
         </div>
       </div>
 
-      <FilterBar filter={filter} totalMatches={matches.length} onChange={setFilter} onReset={handleReset} />
+      <FilterBar
+        filter={filter}
+        metadata={metadata}
+        totalMatches={matches.length}
+        onChange={setFilter}
+        onReset={handleReset}
+      />
 
-      {matches.length === 0 ? (
+      {loadError ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1">
+            <ErrorBanner message={formatApiError(loadError)} />
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void metadataQuery.refetch()
+              void productsQuery.refetch()
+            }}
+          >
+            Thử lại
+          </Button>
+        </div>
+      ) : loadingProducts ? (
+        <p className="py-12 text-center text-xs text-slate-500">Đang tải danh sách laptop...</p>
+      ) : matches.length === 0 ? (
         <EmptyState
           title="Không tìm thấy laptop khớp đồng thời mọi điều kiện"
           description="Giữ nguyên các tiêu chí lọc đang bật để bạn dễ nới rộng ngân sách hoặc bỏ bớt một thông số."
@@ -81,7 +132,7 @@ export function ProductListPage() {
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {matches.map(m => (
-            <ProductCard key={m.product.id} match={m} />
+            <ProductCard key={m.productId} match={m} />
           ))}
         </div>
       )}
