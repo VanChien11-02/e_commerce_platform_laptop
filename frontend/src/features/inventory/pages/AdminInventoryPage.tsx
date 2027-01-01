@@ -1,42 +1,89 @@
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
-import { Badge, Button, DataTable, Modal, MoneyText, OrderStatusPill, SkuTag, useToast } from '../../../shared/ui'
+import {
+  Badge,
+  Button,
+  DataTable,
+  ErrorBanner,
+  Modal,
+  MoneyText,
+  OrderStatusPill,
+  SkuTag,
+  useToast,
+} from '../../../shared/ui'
 import { formatDateTimeVN } from '../../../shared/utils/format'
+import { fetchAdminInventory, fetchAdminMovements, fetchAdminSuppliers } from '../api'
 import { StockAdjustModal } from '../components/StockAdjustModal'
 import { StockImportModal } from '../components/StockImportModal'
-import type { SkuInventory } from '../types'
+import { formatApiError, inventoryQueryKeys, inventoryQueryScope } from '../viewModel'
 
 export function AdminInventoryPage() {
-  useStoreVersion()
+  const storeVersion = useStoreVersion()
+  const isMock = isModuleMockEnabled('inventory')
+  const scope = inventoryQueryScope(isMock, storeVersion)
+  const queryClient = useQueryClient()
   const { user: admin } = useAuth()
   const { toast } = useToast()
+
   const [tab, setTab] = useState<'inventory' | 'movements'>('inventory')
   const [importOpen, setImportOpen] = useState(false)
-  const [adjustInv, setAdjustInv] = useState<SkuInventory | null>(null)
+  const [adjustVariantId, setAdjustVariantId] = useState<number | null>(null)
   const [holdingModalVariantId, setHoldingModalVariantId] = useState<number | null>(null)
+
+  const inventoryQuery = useQuery({
+    queryKey: inventoryQueryKeys.inventory(scope),
+    queryFn: fetchAdminInventory,
+    placeholderData: keepPreviousData,
+  })
+  const movementsQuery = useQuery({
+    queryKey: inventoryQueryKeys.movements(scope),
+    queryFn: () => fetchAdminMovements(),
+    placeholderData: keepPreviousData,
+  })
+  const suppliersQuery = useQuery({
+    queryKey: inventoryQueryKeys.suppliers(scope),
+    queryFn: fetchAdminSuppliers,
+    placeholderData: keepPreviousData,
+  })
 
   if (!admin) return null
 
-  const state = mockStore.getState()
-  const rows = mockStore.getAllSkuInventory().map(inv => {
-    const variant = state.variants.find(v => v.id === inv.variantId)!
-    const product = state.products.find(p => p.id === variant.productId)!
-    return { ...inv, variant, product }
-  })
+  const rows = inventoryQuery.data ?? []
+  const movements = movementsQuery.data ?? []
+  const suppliers = suppliersQuery.data ?? []
 
-  const holdingOrders = holdingModalVariantId ? mockStore.getHoldingOrdersForVariant(holdingModalVariantId) : []
-  const holdingSku = holdingModalVariantId ? state.variants.find(v => v.id === holdingModalVariantId)?.sku : ''
+  const refreshAfterMutation = () => {
+    void queryClient.invalidateQueries({ queryKey: inventoryQueryKeys.allInventoryRoot })
+    void queryClient.invalidateQueries({ queryKey: inventoryQueryKeys.allMovementsRoot })
+    void queryClient.invalidateQueries({ queryKey: inventoryQueryKeys.catalogRoot })
+    void queryClient.invalidateQueries({ queryKey: inventoryQueryKeys.adminProductsRoot })
+    void queryClient.invalidateQueries({ queryKey: inventoryQueryKeys.adminProductRoot })
+  }
+
+  const holdingOrders =
+    isMock && holdingModalVariantId !== null ? mockStore.getHoldingOrdersForVariant(holdingModalVariantId) : []
+  const holdingSku = holdingModalVariantId !== null ? (rows.find(r => r.variantId === holdingModalVariantId)?.sku ?? '') : ''
+
+  const activeError =
+    tab === 'inventory'
+      ? (inventoryQuery.error ?? suppliersQuery.error)
+      : movementsQuery.error
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-slate-900">Tồn kho theo SKU (<code className="font-code text-base">sku_inventory</code>)</h1>
+          <h1 className="text-xl font-extrabold text-slate-900">
+            Tồn kho theo SKU (<code className="font-code text-base">sku_inventory</code>)
+          </h1>
           <p className="mt-1 text-xs text-slate-500">
-            Công thức: <strong>Có thể bán = Trong kho đạt chuẩn − Giữ tạm QR − Giữ cho đơn đã xác nhận</strong>. Bấm vào số đang giữ để xem đơn liên quan.
+            Công thức: <strong>Có thể bán = Trong kho đạt chuẩn − Giữ tạm QR − Giữ cho đơn đã xác nhận</strong>. Bấm vào
+            số đang giữ để xem thông tin liên quan.
           </p>
         </div>
         <Button onClick={() => setImportOpen(true)}>
@@ -44,100 +91,125 @@ export function AdminInventoryPage() {
         </Button>
       </div>
 
+      {activeError && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1">
+            <ErrorBanner message={formatApiError(activeError)} />
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void inventoryQuery.refetch()
+              void movementsQuery.refetch()
+              void suppliersQuery.refetch()
+            }}
+          >
+            Thử lại
+          </Button>
+        </div>
+      )}
+
       <div className="flex gap-2">
         <Button size="sm" variant={tab === 'inventory' ? 'primary' : 'outline'} onClick={() => setTab('inventory')}>
           Tồn khả dụng theo SKU ({rows.length})
         </Button>
         <Button size="sm" variant={tab === 'movements' ? 'primary' : 'outline'} onClick={() => setTab('movements')}>
-          Nhật ký biến động kho ({state.stockMovements.length})
+          Nhật ký biến động kho ({movements.length})
         </Button>
       </div>
 
       {tab === 'inventory' ? (
-        <DataTable
-          rows={rows}
-          rowKey={r => r.variantId}
-          columns={[
-            {
-              key: 'sku',
-              header: 'SKU',
-              render: r => <SkuTag sku={r.sku} />,
-            },
-            {
-              key: 'product',
-              header: 'Mẫu & Cấu hình',
-              render: r => (
-                <div>
-                  <p className="font-bold text-slate-900">{r.product.name}</p>
-                  <p className="text-xs text-slate-500">{mockStore.formatVariantConfig(r.variant)}</p>
-                </div>
-              ),
-            },
-            {
-              key: 'onHand',
-              header: 'Trong kho',
-              align: 'right',
-              render: r => <span className="font-code font-bold text-slate-900">{r.onHand}</span>,
-            },
-            {
-              key: 'temp',
-              header: 'Giữ tạm QR',
-              align: 'right',
-              render: r =>
-                r.temporaryQty > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setHoldingModalVariantId(r.variantId)}
-                    className="font-code rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-800 hover:bg-amber-200 cursor-pointer"
-                  >
-                    {r.temporaryQty}
-                  </button>
-                ) : (
-                  <span className="font-code text-slate-400">0</span>
+        inventoryQuery.isPending && rows.length === 0 ? (
+          <p className="py-8 text-center text-xs text-slate-500">Đang tải tồn kho...</p>
+        ) : (
+          <DataTable
+            rows={rows}
+            rowKey={r => r.variantId}
+            columns={[
+              {
+                key: 'sku',
+                header: 'SKU',
+                render: r => <SkuTag sku={r.sku} />,
+              },
+              {
+                key: 'product',
+                header: 'Mẫu & Cấu hình',
+                render: r => (
+                  <div>
+                    <p className="font-bold text-slate-900">{r.productName}</p>
+                    <p className="text-xs text-slate-500">{r.configuration}</p>
+                  </div>
                 ),
-            },
-            {
-              key: 'conf',
-              header: 'Giữ đã duyệt',
-              align: 'right',
-              render: r =>
-                r.confirmedQty > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setHoldingModalVariantId(r.variantId)}
-                    className="font-code rounded-md bg-blue-100 px-2 py-0.5 font-bold text-blue-800 hover:bg-blue-200 cursor-pointer"
-                  >
-                    {r.confirmedQty}
-                  </button>
-                ) : (
-                  <span className="font-code text-slate-400">0</span>
+              },
+              {
+                key: 'onHand',
+                header: 'Trong kho',
+                align: 'right',
+                render: r => <span className="font-code font-bold text-slate-900">{r.onHand}</span>,
+              },
+              {
+                key: 'temp',
+                header: 'Giữ tạm QR',
+                align: 'right',
+                render: r =>
+                  r.temporaryQty > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setHoldingModalVariantId(r.variantId)}
+                      className="font-code rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-800 hover:bg-amber-200 cursor-pointer"
+                    >
+                      {r.temporaryQty}
+                    </button>
+                  ) : (
+                    <span className="font-code text-slate-400">0</span>
+                  ),
+              },
+              {
+                key: 'conf',
+                header: 'Giữ đã duyệt',
+                align: 'right',
+                render: r =>
+                  r.confirmedQty > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setHoldingModalVariantId(r.variantId)}
+                      className="font-code rounded-md bg-blue-100 px-2 py-0.5 font-bold text-blue-800 hover:bg-blue-200 cursor-pointer"
+                    >
+                      {r.confirmedQty}
+                    </button>
+                  ) : (
+                    <span className="font-code text-slate-400">0</span>
+                  ),
+              },
+              {
+                key: 'avail',
+                header: 'Có thể bán',
+                align: 'right',
+                render: r => (
+                  <Badge tone={r.availableQty === 0 ? 'rose' : r.availableQty === 1 ? 'amber' : 'emerald'}>
+                    <span className="font-code">{r.availableQty}</span>
+                  </Badge>
                 ),
-            },
-            {
-              key: 'avail',
-              header: 'Có thể bán',
-              align: 'right',
-              render: r => (
-                <Badge tone={r.availableQty === 0 ? 'rose' : r.availableQty === 1 ? 'amber' : 'emerald'}>
-                  <span className="font-code">{r.availableQty}</span>
-                </Badge>
-              ),
-            },
-            {
-              key: 'action',
-              header: 'Kiểm kê',
-              align: 'right',
-              render: r => (
-                <Button size="sm" variant="outline" onClick={() => setAdjustInv(r)}>
-                  Điều chỉnh
-                </Button>
-              ),
-            },
-          ]}
-        />
+              },
+              {
+                key: 'action',
+                header: 'Kiểm kê',
+                align: 'right',
+                render: r => (
+                  <Button size="sm" variant="outline" onClick={() => setAdjustVariantId(r.variantId)}>
+                    Điều chỉnh
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        )
+      ) : movementsQuery.isPending && movements.length === 0 ? (
+        <p className="py-8 text-center text-xs text-slate-500">Đang tải nhật ký biến động...</p>
       ) : (
         <DataTable
-          rows={state.stockMovements}
+          rows={movements}
           rowKey={m => m.id}
           columns={[
             {
@@ -183,13 +255,20 @@ export function AdminInventoryPage() {
               header: 'Mã lô / Giá vốn',
               render: m => (
                 <div className="text-xs">
-                  {m.referenceCode && <code className="font-code font-bold">{m.referenceCode}</code>}
+                  {m.referenceCode && (
+                    <div>
+                      <code className="font-code font-bold">{m.referenceCode}</code>
+                      {m.supplierCode && <span className="ml-1 text-slate-400">({m.supplierCode})</span>}
+                    </div>
+                  )}
                   {m.unitCost !== null && (
                     <div className="text-slate-500">
                       Vốn: <MoneyText amount={m.unitCost} />
                     </div>
                   )}
-                  {!m.referenceCode && m.orderId && <span className="font-code text-blue-700">Đơn DH{m.orderId}</span>}
+                  {!m.referenceCode && m.orderId !== null && (
+                    <span className="font-code text-blue-700">Đơn DH{m.orderId}</span>
+                  )}
                 </div>
               ),
             },
@@ -198,8 +277,8 @@ export function AdminInventoryPage() {
               header: 'Lý do & Người thực hiện',
               render: m => (
                 <div className="text-xs">
-                  <p className="text-slate-800">{m.reason}</p>
-                  <p className="text-slate-400">{m.actorName}</p>
+                  <p className="text-slate-800">{m.reason ?? '—'}</p>
+                  <p className="text-slate-400">{m.actorName ?? (m.actorId !== null ? `Admin #${m.actorId}` : '—')}</p>
                 </div>
               ),
             },
@@ -211,18 +290,23 @@ export function AdminInventoryPage() {
         <StockImportModal
           open={importOpen}
           adminId={admin.id}
+          suppliers={suppliers}
+          inventoryRows={rows}
           onClose={() => setImportOpen(false)}
           onSuccess={msg => toast(msg, 'success')}
+          onSettled={refreshAfterMutation}
         />
       )}
 
-      {adjustInv && (
+      {adjustVariantId !== null && (
         <StockAdjustModal
-          key={adjustInv.variantId}
-          inv={adjustInv}
+          key={adjustVariantId}
+          variantId={adjustVariantId}
+          inventoryRows={rows}
           adminId={admin.id}
-          onClose={() => setAdjustInv(null)}
+          onClose={() => setAdjustVariantId(null)}
           onSuccess={msg => toast(msg, 'success')}
+          onSettled={refreshAfterMutation}
         />
       )}
 
@@ -232,7 +316,13 @@ export function AdminInventoryPage() {
         title={`Các đơn hàng đang giữ SKU ${holdingSku}`}
       >
         <div className="space-y-2.5 text-xs">
-          {holdingOrders.length === 0 ? (
+          {!isMock ? (
+            <p className="text-slate-600 leading-relaxed">
+              API tra cứu danh sách đơn đang giữ theo từng SKU thuộc module đơn hàng (TV3) nên chưa mở trên trang kho.
+              Vui lòng kiểm tra các đơn ở trạng thái <strong>PENDING</strong> / <strong>CONFIRMED</strong> tại trang{' '}
+              <strong>Đơn hàng (/admin/orders)</strong>.
+            </p>
+          ) : holdingOrders.length === 0 ? (
             <p className="text-slate-500">Hiện không còn đơn nào giữ SKU này.</p>
           ) : (
             holdingOrders.map(o => (
