@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { canOpen } from '../../../shared/auth/moduleAccess'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import {
   Badge,
@@ -130,11 +131,13 @@ export function AdminOrdersPage() {
             Mặc định ưu tiên đơn chờ xác nhận lâu nhất và đơn chờ hàng quay về. Mỗi đơn chỉ hiện thao tác hợp lệ tiếp theo.
           </p>
         </div>
-        <Link to="/admin/payments">
-          <Button size="sm" variant="outline">
-            Mở hàng đợi đối soát QR →
-          </Button>
-        </Link>
+        {canOpen('payment') && (
+          <Link to="/admin/payments">
+            <Button size="sm" variant="outline">
+              Mở hàng đợi đối soát QR →
+            </Button>
+          </Link>
+        )}
       </div>
 
       {loadError && <ErrorBanner message={normalizeApiError(loadError).message} />}

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { canOpen } from '../../../shared/auth/moduleAccess'
 import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import { Badge, Button, Card, EmptyState, ErrorBanner, MoneyText, SkuTag, useToast } from '../../../shared/ui'
@@ -53,8 +54,10 @@ export function ProductDetailPage() {
       ? activeImage
       : (images[0]?.url ?? '/images/products/laptop-silver.svg')
   const qrOpen = isQrWindowOpen()
-  const shopping = isModuleMockEnabled('auth') && user?.role !== 'ADMIN'
-  const canBuy = shopping && Boolean(current && current.active && current.inventory.availableQty > 0)
+  const demo = isModuleMockEnabled('auth')
+  const shopping = demo && user?.role !== 'ADMIN' && canOpen('cart')
+  const inStock = current?.active && current.inventory.availableQty > 0
+  const canBuy = shopping && inStock
 
   const handleSelectSku = (sku: string) => {
     setError('')
@@ -240,29 +243,38 @@ export function ProductDetailPage() {
                   photo={photo}
                   onAdd={handleAddToCart}
                 />
-              ) : (
-                <Button size="lg" className="flex-1" disabled>
+              ) : !inStock && (
+                <Button size="lg" className="flex-1 whitespace-normal" disabled>
                   <ShoppingBag size={17} />
-                  {!shopping ? 'Mua hàng chỉ dành cho khách hàng demo' : current && !current.active ? 'Phiên bản ngừng kinh doanh' : 'Phiên bản tạm hết hàng — Không thể mua'}
+                  {current && !current.active ? 'Phiên bản ngừng kinh doanh' : 'Phiên bản tạm hết hàng'}
                 </Button>
+              )}
+              {!shopping && (
+                <p className="w-full rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-sm text-sky-950">
+                  {demo
+                    ? 'Tài khoản quản trị chỉ xem thông tin sản phẩm.'
+                    : 'Đây là dữ liệu mẫu. Bạn chỉ xem được thông tin sản phẩm và chưa thể đặt mua.'}
+                </p>
               )}
             </div>
 
-            <div
-              className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
-                qrOpen
-                  ? 'border-blue-200 bg-blue-50/70 text-blue-950'
-                  : 'border-amber-200 bg-amber-50/80 text-amber-950'
-              }`}
-            >
-              <strong>Quy tắc giữ hàng &amp; thanh toán:</strong> Giỏ hàng chưa giữ máy. Đơn <strong>COD</strong> nhận cả
-              ngày và chỉ giữ máy khi cửa hàng xác nhận. Đơn <strong>QR</strong> nhận từ 08:00 đến trước 20:30 giờ VN
-              (giữ máy ngay 30 phút, hạn chuyển 15 phút).{' '}
-              {!qrOpen && <span className="font-bold">Hiện ngoài khung giờ QR — bạn vẫn có thể đặt COD.</span>}
-            </div>
+            {shopping && canOpen('checkout') && canOpen('payment') && (
+              <div
+                className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
+                  qrOpen
+                    ? 'border-blue-200 bg-blue-50/70 text-blue-950'
+                    : 'border-amber-200 bg-amber-50/80 text-amber-950'
+                }`}
+              >
+                <strong>Quy tắc giữ hàng &amp; thanh toán:</strong> Giỏ hàng chưa giữ máy. Đơn <strong>COD</strong> nhận cả
+                ngày và chỉ giữ máy khi cửa hàng xác nhận. Đơn <strong>QR</strong> nhận từ 08:00 đến trước 20:30 giờ VN
+                (giữ máy ngay 30 phút, hạn chuyển 15 phút).{' '}
+                {!qrOpen && <span className="font-bold">Hiện ngoài khung giờ QR — bạn vẫn có thể đặt COD.</span>}
+              </div>
+            )}
           </Card>
 
-          <ProductReviewsSection productId={product.id} />
+          {canOpen('productReviews') && <ProductReviewsSection productId={product.id} />}
         </div>
       </div>
     </div>

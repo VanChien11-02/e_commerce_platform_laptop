@@ -21,7 +21,21 @@ docker compose ps
 
 Thử mở [API qua frontend](http://localhost:5173/api/v1/health). Kết quả mong đợi là `{"status":"UP"}`. Trình duyệt gọi `/api` trên cùng địa chỉ với frontend. Vite chuyển tiếp tới `http://backend:8080`. Spring Boot đợi PostgreSQL sẵn sàng rồi Flyway tự tạo bảng. Không chạy thêm `schema.sql` và không cần cài pgAdmin.
 
-Compose mặc định chạy backend `dev` và giao diện mẫu. Bật `VITE_REAL_MODULES=auth,user` để dùng API thật. Muốn tạo hai khách và một admin trên PostgreSQL, dùng `SPRING_PROFILES_ACTIVE=dev,demo` và nhập ba mật khẩu cục bộ theo [hướng dẫn demo TV1](tv1-user-auth/README.md). Chạy lại `docker compose up -d --build --wait` khi đổi biến môi trường. Bộ khởi tạo giữ nguyên tài khoản đã tồn tại.
+Compose mặc định chạy backend `dev` và dùng API tài khoản thật (`auth,user`). Bạn có thể đăng ký khách mới. Để tạo hai khách và một admin trong PostgreSQL, dùng `SPRING_PROFILES_ACTIVE=dev,demo` và ba mật khẩu cục bộ theo [hướng dẫn TV1](tv1-user-auth/README.md). Chạy lại `docker compose up -d --build --wait`. Profile này giữ nguyên tài khoản đã có và không đổi chế độ giao diện.
+
+## Chọn chế độ frontend
+
+Đặt `VITE_REAL_MODULES` trong `.env` cạnh `compose.yaml`. Bỏ biến cùng tên trong shell nếu nó ghi đè file. `frontend/.env.local` chỉ dành cho Vite chạy trực tiếp.
+
+- Bỏ dòng cấu hình để dùng mặc định. Thêm `VITE_REAL_MODULES=auth,user,order` để thử đơn hàng hoặc thêm tiếp `,review` để đánh giá từ đơn. Xem [các trang đã mở](HUONG-DAN-TICH-HOP-API-FRONTEND.md#2-cấu-hình-module).
+- Để chạy demo bán hàng bằng dữ liệu mẫu, ghi hẳn dòng `VITE_REAL_MODULES=`. Compose dùng `${VITE_REAL_MODULES-auth,user}` nên giữ giá trị rỗng.
+
+Khi đổi chế độ, tạo lại riêng frontend rồi tải lại trang. Lệnh thứ hai in ra một dòng trống ở chế độ demo.
+
+```sh
+docker compose up -d --no-deps --force-recreate --wait frontend
+docker compose exec -T frontend printenv VITE_REAL_MODULES
+```
 
 ## Khi đang code
 
@@ -35,7 +49,7 @@ Chỉnh code trên máy trong thư mục vừa clone. Compose gắn trực tiế
 | `package.json`, file khóa, `vite.config.ts`, `tsconfig.json` hoặc Dockerfile frontend | Chạy `docker compose up -d --build --wait frontend`. Commit cả `package-lock.json` khi đổi thư viện. |
 | Vừa pull code và chưa rõ những gì thay đổi | Chạy lại `docker compose up -d --build --wait`. |
 
-Nếu chỉ làm frontend, có thể chạy `docker compose up -d --build --no-deps frontend`. Giao diện hiển thị API ngoại tuyến. Nếu chỉ cần PostgreSQL để chạy backend trong IDE, dùng `docker compose up -d --wait db` và đặt `DB_URL=jdbc:postgresql://localhost:5433/laptop_store` cùng tài khoản ở mục tiếp theo.
+Để chạy demo riêng, đặt giá trị rỗng như trên rồi chạy `docker compose up -d --build --no-deps frontend`. Khi thiếu backend, các API thật không hoạt động và giao diện không tự chuyển sang demo. Nếu chỉ cần PostgreSQL để chạy backend trong IDE, dùng `docker compose up -d --wait db` và đặt `DB_URL=jdbc:postgresql://localhost:5433/laptop_store` cùng tài khoản ở mục tiếp theo.
 
 ## Cấu hình riêng và dữ liệu
 

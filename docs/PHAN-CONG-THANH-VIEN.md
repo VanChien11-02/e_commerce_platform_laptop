@@ -81,7 +81,7 @@ Các thư mục nghiệp vụ trên nằm trong `frontend/src/features/` theo c�
 - **Duyệt QR** — TV4 đối chiếu khoản thu, gọi thao tác của TV3 để khóa và kiểm tra đơn, chốt kết quả trong cùng giao dịch. Đơn đã giữ tạm chỉ đổi loại giữ. Tiền về sau hủy xử lý trên đơn gốc.
 - **Bàn giao và nhận lại** — TV3 điều phối chuyển trạng thái, gọi TV5 ghi biến động vật lý trong cùng giao dịch. Mỗi SKU chỉ xuất một lần. Hàng quay về cần kiểm tra trước khi cộng lại.
 - **Phân quyền** — TV1 cung cấp danh tính và vai trò. Mỗi thành viên dùng danh tính đó để kiểm tra quyền sở hữu dữ liệu tại API của mình. TV1 kiểm thử chéo bằng tài khoản khách khác và tài khoản admin.
-- **Ngừng tài khoản** — TV2 phối hợp khóa người mua khi checkout, TV3 kiểm tra đơn và TV4 kiểm tra hoàn tiền. Khi chưa có đủ hai bộ đọc, ngừng khách đang hoạt động trả 503. Tra [việc cần bàn giao theo thành viên](tv1-user-auth/PHOI-HOP.md) và [ca kiểm thử còn chờ](tv1-user-auth/NGHIEM-THU.md).
+- **Ngừng tài khoản** — TV2 phối hợp khóa người mua khi checkout, TV3 kiểm tra đơn và TV4 kiểm tra hoàn tiền. Khi còn đơn đang xử lý hoặc khoản chờ hoàn, API trả 409. Nếu chưa thể kiểm tra, API trả 503. Xem [việc cần bàn giao theo thành viên](tv1-user-auth/PHOI-HOP.md) và [kết quả nghiệm thu](tv1-user-auth/NGHIEM-THU.md#nghiệm-thu-docker-cho-issue-7).
 
 ## 5. Tiến độ và tiêu chí hoàn thành
 

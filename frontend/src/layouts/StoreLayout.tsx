@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { useAuth } from '../shared/auth/AuthContext'
+import { adminPageEnabled, canOpen } from '../shared/auth/moduleAccess'
 import { mockStore } from '../shared/mock/mockStore'
 import { STORE_BANK_INFO } from '../shared/mock/seedData'
 import { useStoreVersion } from '../shared/mock/useMockStore'
@@ -47,8 +48,14 @@ export function StoreLayout() {
     toast(`Đã ghi nhận email ${email} nhận thông báo ưu đãi cuối tuần (mô phỏng).`, 'success')
   }
 
-  const shopping = isModuleMockEnabled('auth') && user?.role !== 'ADMIN'
-  const cartCount = shopping && user
+  const admin = user?.role === 'ADMIN'
+  const showOrders = user?.role === 'CUSTOMER' && canOpen('orders')
+  const showCart = !admin && canOpen('cart')
+  const showCheckout = !admin && canOpen('checkout')
+  const showPayment = showCheckout && canOpen('payment')
+  const adminHome = adminPageEnabled('/admin') ? '/admin' : '/admin/users'
+  const demoCart = showCart && isModuleMockEnabled('auth')
+  const cartCount = demoCart && user
     ? mockStore.getCart(user.id).reduce((sum, item) => sum + item.quantity, 0)
     : 0
 
@@ -68,7 +75,7 @@ export function StoreLayout() {
       <header ref={headerRef} className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#081224] text-white shadow-md">
         <div className="container-app flex flex-wrap items-center justify-between gap-3 py-3.5">
           <Link to="/" className="flex items-center gap-2.5 font-extrabold tracking-tight">
-            <span className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-500/30 ${isHome ? 'max-[380px]:hidden' : ''}`}>
+            <span className="hidden h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-500/30 min-[420px]:flex">
               <Laptop size={20} />
             </span>
             <span className="text-lg">
@@ -95,7 +102,7 @@ export function StoreLayout() {
             </div>
           </form>
 
-          <nav className="flex items-center gap-2 text-xs font-semibold">
+          <nav className="flex flex-wrap items-center gap-1 text-xs font-semibold sm:gap-2">
             <NavLink
               to="/products"
               className={({ isActive }) =>
@@ -107,34 +114,35 @@ export function StoreLayout() {
               Danh mục
             </NavLink>
 
-            {shopping && user && (
+            {showOrders && (
               <NavLink
                 to="/orders"
+                title="Đơn hàng"
                 className={({ isActive }) =>
-                  `hidden items-center gap-1.5 rounded-lg px-3 py-2 transition lg:inline-flex ${
+                  `inline-flex items-center gap-1.5 rounded-lg p-2 transition lg:px-3 ${
                     isActive ? 'bg-white/15 text-sky-300' : 'text-slate-200 hover:bg-white/10 hover:text-white'
                   }`
                 }
               >
-                <Package size={15} /> Đơn hàng
+                <Package size={15} /> <span className="max-lg:sr-only">Đơn hàng</span>
               </NavLink>
             )}
 
-            {shopping && <Link
+            {showCart && <Link
               id="store-cart"
               to="/cart"
-              className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-2 text-white hover:bg-blue-500 transition"
+              className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 p-2 text-white hover:bg-blue-500 transition sm:px-3.5"
             >
               <ShoppingBag size={15} />
-              <span className={isHome ? 'max-sm:sr-only' : undefined}>Giỏ hàng</span>
+              <span className="max-sm:sr-only">Giỏ hàng</span>
               <span className="font-code rounded-full bg-white/20 px-1.5 py-0.2 text-[11px]">{cartCount}</span>
             </Link>}
 
             {user ? (
               <div className="flex items-center gap-1.5">
-                {user.role === 'ADMIN' && (
+                {admin && (
                   <Link
-                    to="/admin"
+                    to={adminHome}
                     className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/15 px-3 py-2 text-sky-300 hover:bg-sky-500/25"
                   >
                     <Shield size={14} /> Admin
@@ -142,7 +150,7 @@ export function StoreLayout() {
                 )}
                 <Link
                   to="/profile"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-slate-100 hover:bg-white/15"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 p-2 text-slate-100 hover:bg-white/15 sm:px-3"
                   title="Hồ sơ cá nhân"
                 >
                   <UserIcon size={14} />
@@ -174,7 +182,7 @@ export function StoreLayout() {
         </div>
 
         {/* Blue campaign strip */}
-        <div className={`bg-gradient-to-r from-blue-700 via-blue-600 to-sky-600 text-white ${isHome ? 'max-md:hidden' : ''}`}>
+        {showCheckout && canOpen('voucher') && <div className={`bg-gradient-to-r from-blue-700 via-blue-600 to-sky-600 text-white ${isHome ? 'max-md:hidden' : ''}`}>
           <div className="container-app flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <span>Ưu đãi laptop cuối tuần · Mã</span>
@@ -187,9 +195,9 @@ export function StoreLayout() {
               </button>
               <span>giảm 300.000 đ cho đơn từ 15 triệu</span>
             </div>
-            <span className="text-blue-100">Chuyển khoản QR: 08:00–20:30 giờ VN · COD nhận cả ngày</span>
+            {showPayment && <span className="text-blue-100">Chuyển khoản QR: 08:00–20:30 giờ VN · COD nhận cả ngày</span>}
           </div>
-        </div>
+        </div>}
       </header>
 
       <main className="flex-1">
@@ -215,26 +223,30 @@ export function StoreLayout() {
 
             {/* Column 2 */}
             <div className="border-t border-slate-700/70 pt-6">
-              <h3 className="text-base font-semibold text-sky-300">Mua sắm &amp; Hỗ trợ</h3>
+              <h3 className="text-base font-semibold text-sky-300">{showCart ? 'Mua sắm & Hỗ trợ' : 'Tài khoản'}</h3>
               <ul className="font-code mt-5 space-y-2.5 text-xs text-slate-400">
-                <li><Link to="/cart" className="transition hover:text-white">Giỏ hàng theo SKU</Link></li>
-                <li><Link to="/checkout" className="transition hover:text-white">Đặt hàng &amp; Mã LAP300</Link></li>
-                <li><Link to="/orders" className="transition hover:text-white">Theo dõi đơn &amp; Bảo hành</Link></li>
-                <li><Link to="/profile" className="transition hover:text-white">Hồ sơ &amp; Địa chỉ giao</Link></li>
-                <li className="text-slate-500">COD nhận đơn cả ngày</li>
-                <li className="text-slate-500">QR đối chiếu 08:00–20:30 VN</li>
-                <li className="text-slate-500">Bảo hành tính từ ngày giao</li>
+                {showCart && <li><Link to="/cart" className="transition hover:text-white">Giỏ hàng theo SKU</Link></li>}
+                {showCheckout && <li><Link to="/checkout" className="transition hover:text-white">Đặt hàng{canOpen('voucher') && ' & Mã LAP300'}</Link></li>}
+                {showOrders && <li><Link to="/orders" className="transition hover:text-white">Theo dõi đơn &amp; Bảo hành</Link></li>}
+                {user
+                  ? <li><Link to="/profile" className="transition hover:text-white">Hồ sơ cá nhân</Link></li>
+                  : <li><Link to="/login" className="transition hover:text-white">Đăng nhập</Link></li>}
+                {showCheckout && <li className="text-slate-500">COD nhận đơn cả ngày</li>}
+                {showPayment && <li className="text-slate-500">QR đối chiếu 08:00–20:30 VN</li>}
+                {showOrders && <li className="text-slate-500">Bảo hành tính từ ngày giao</li>}
               </ul>
             </div>
 
             {/* Column 3 */}
             <div className="border-t border-slate-700/70 pt-6">
-              <h3 className="text-base font-semibold text-sky-300">Cửa hàng &amp; Quản trị</h3>
+              <h3 className="text-base font-semibold text-sky-300">{admin ? 'Cửa hàng & Quản trị' : 'Cửa hàng'}</h3>
               <ul className="font-code mt-5 space-y-2.5 text-xs text-slate-400">
-                <li><Link to="/admin" className="transition hover:text-white">Tổng quan quản trị</Link></li>
-                <li><Link to="/admin/orders" className="transition hover:text-white">Xử lý đơn hàng</Link></li>
-                <li><Link to="/admin/payments" className="transition hover:text-white">Đối soát QR &amp; Hoàn tiền</Link></li>
-                <li><Link to="/admin/inventory" className="transition hover:text-white">Tồn kho sku_inventory</Link></li>
+                {admin && <>
+                  <li><Link to={adminHome} className="transition hover:text-white">{adminHome === '/admin' ? 'Tổng quan quản trị' : 'Quản lý tài khoản'}</Link></li>
+                  {adminPageEnabled('/admin/orders') && <li><Link to="/admin/orders" className="transition hover:text-white">Xử lý đơn hàng</Link></li>}
+                  {adminPageEnabled('/admin/payments') && <li><Link to="/admin/payments" className="transition hover:text-white">Đối soát QR &amp; Hoàn tiền</Link></li>}
+                  {adminPageEnabled('/admin/inventory') && <li><Link to="/admin/inventory" className="transition hover:text-white">Tồn kho SKU</Link></li>}
+                </>}
                 <li className="text-slate-500">Hotline: {STORE_BANK_INFO.supportPhone}</li>
                 <li className="text-slate-500">{STORE_BANK_INFO.storeAddress}</li>
               </ul>
@@ -243,7 +255,7 @@ export function StoreLayout() {
             {/* Column 4: Newsletter signup */}
             <div className="border-t border-slate-700/70 pt-6">
               <h3 className="text-base font-semibold leading-snug text-sky-300">
-                Đăng ký nhận ưu đãi laptop cuối tuần
+                Đăng ký nhận ưu đãi laptop cuối tuần (mô phỏng)
               </h3>
               <form onSubmit={handleNewsletter} className="mt-5 space-y-3">
                 <input
@@ -271,9 +283,9 @@ export function StoreLayout() {
                 >
                   <Phone size={15} />
                 </a>
-                <Link to="/orders" title="Tra cứu đơn & bảo hành" className="transition hover:text-sky-300" aria-label="Đơn hàng">
+                {showOrders && <Link to="/orders" title="Tra cứu đơn & bảo hành" className="transition hover:text-sky-300" aria-label="Đơn hàng">
                   <Package size={15} />
-                </Link>
+                </Link>}
                 <a
                   href="mailto:support@laptopstore.demo.vn"
                   title="support@laptopstore.demo.vn"
@@ -312,7 +324,7 @@ export function StoreLayout() {
 
           {/* Bottom Status & Legal Bar */}
           <div className="font-code flex flex-wrap items-center justify-between gap-4 border-t border-slate-800/70 pt-5 text-[11px] text-slate-400">
-            <div className="flex items-center gap-2">
+            {showPayment && <div className="flex items-center gap-2">
               <span
                 className={`h-2 w-2 rounded-full ${qrOpen ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]' : 'bg-amber-400'}`}
               />
@@ -321,13 +333,13 @@ export function StoreLayout() {
                   ? 'Hệ thống sẵn sàng · QR mở 08:00–20:30 VN · COD 24/7'
                   : 'Ngoài giờ nhận QR · Hệ thống vẫn nhận đơn COD 24/7'}
               </span>
-            </div>
+            </div>}
             <div className="flex flex-wrap items-center gap-6">
-              <Link to="/orders" className="transition hover:text-white">
-                Chính sách bảo hành (12–24T)
-              </Link>
+              {showOrders && <Link to="/orders" className="transition hover:text-white">
+                Tra cứu bảo hành
+              </Link>}
               <Link to="/products" className="transition hover:text-white">
-                Quy tắc mua theo SKU
+                Danh mục laptop
               </Link>
             </div>
           </div>

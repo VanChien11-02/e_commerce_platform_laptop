@@ -1,0 +1,36 @@
+import { configuredModules } from '../api/featureFlags'
+
+export type AccessFeature = 'users' | 'orders' | 'orderReview' | 'productReviews'
+  | 'payment' | 'cart' | 'checkout' | 'productsAdmin' | 'inventory' | 'voucher' | 'dashboard'
+
+export function canOpen(
+  feature: AccessFeature,
+  modules: ReadonlySet<string> = configuredModules(import.meta.env.VITE_REAL_MODULES, import.meta.env.VITE_USE_MOCK),
+): boolean {
+  if (modules.size === 0) return true
+  if (!modules.has('auth') || !modules.has('user')) return false
+
+  switch (feature) {
+    case 'users': return true
+    case 'orders': return modules.has('order')
+    case 'orderReview': return modules.has('order') && modules.has('review')
+    // Các màn hình còn lại vẫn dùng dữ liệu demo, kể cả khi đã bật API.
+    default: return false
+  }
+}
+
+export const adminFeature: Partial<Record<string, AccessFeature>> = {
+  '/admin': 'dashboard',
+  '/admin/users': 'users',
+  '/admin/orders': 'orders',
+  '/admin/payments': 'payment',
+  '/admin/products': 'productsAdmin',
+  '/admin/inventory': 'inventory',
+  '/admin/suppliers': 'inventory',
+  '/admin/vouchers': 'voucher',
+}
+
+export function adminPageEnabled(path: string): boolean {
+  const feature = adminFeature[path]
+  return !!feature && canOpen(feature)
+}

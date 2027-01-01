@@ -1,6 +1,6 @@
 # Triển khai Frontend — Vai trò TV1 (Blue Retail Pro v3)
 
-Tài liệu mô tả giao diện khách hàng và quản trị của **TV1** ở chế độ demo mặc định. Khi bật `VITE_REAL_MODULES=auth,user`, đăng ký, đăng nhập, ba bước quên mật khẩu, hồ sơ và quản lý tài khoản gọi API thật. Các chức năng mua hàng và quản trị còn dùng dữ liệu mẫu chỉ mở ở chế độ demo. Xem [hướng dẫn bật API thật](./HUONG-DAN-TICH-HOP-API-FRONTEND.md). Dùng làm tài liệu tham chiếu chung cho cả nhóm 5 thành viên khi chạy thử, góp ý nghiệp vụ và chụp bằng chứng báo cáo.
+Docker và Vite mặc định dùng API thật cho `auth,user`. Danh mục mẫu chỉ để xem. Thêm `order` để khách và admin mở đơn thật theo quyền, thêm tiếp `review` để đánh giá từ đơn. Chức năng mua hàng, QR và quản trị còn dùng dữ liệu mẫu chỉ mở khi [chọn demo](#3-chạy-thử-frontend--sử-dụng-thanh-demo-mock). Xem [ma trận cấu hình](HUONG-DAN-TICH-HOP-API-FRONTEND.md#2-cấu-hình-module).
 
 **Tài liệu liên quan:** [Phân công 5 thành viên](./PHAN-CONG-THANH-VIEN.md) · [Hướng dẫn tích hợp API cho TV2–TV5](./HUONG-DAN-TICH-HOP-API-FRONTEND.md) · [Thiết kế chi tiết TV1](./superpowers/specs/2026-12-24-tv1-frontend-ui-design.md) · [Kế hoạch 8 task](./superpowers/plans/2026-12-24-tv1-frontend-ui.md)
 
@@ -8,7 +8,7 @@ Tài liệu mô tả giao diện khách hàng và quản trị của **TV1** ở
 
 ## 1. Kiến trúc giao diện
 
-Xem [demo hai phiên trên PostgreSQL](tv1-user-auth/README.md) và [kết quả kiểm thử](tv1-user-auth/NGHIEM-THU.md). Ở chế độ thật, nút điền nhanh tài khoản mẫu được ẩn. Mỗi ô mật khẩu trên `/login`, `/register` và `/profile` có nút mắt riêng, mặc định che. Nút hoạt động bằng bàn phím và không gửi biểu mẫu. Quy tắc xử lý khoảng trắng giữ nguyên. Thao tác ngừng khách đang hoạt động trên `/admin/users` hiện bị chặn với 503 trong khi chờ TV3 và TV4.
+Xem [demo hai phiên trên PostgreSQL](tv1-user-auth/README.md) và [kết quả kiểm thử](tv1-user-auth/NGHIEM-THU.md). Ở chế độ thật, nút điền nhanh tài khoản mẫu được ẩn. Mỗi ô mật khẩu trên `/login`, `/register` và `/profile` có nút mắt riêng, mặc định che. Nút hoạt động bằng bàn phím và không gửi biểu mẫu. Quy tắc xử lý khoảng trắng giữ nguyên. Trên `/admin/users`, backend kiểm tra [đơn đang xử lý và khoản chờ hoàn](tv1-user-auth/PHOI-HOP.md#điều-kiện-ngừng-khách-hàng) trước khi ngừng khách.
 
 - **Stack:** React 19, TypeScript 5.9 (`strict`), Vite 7, Tailwind CSS v4, React Router v7, TanStack Query v5, React Hook Form, Axios, Lucide React, Vitest 4. Không thêm thư viện ngoài `frontend/package.json` và không dùng ảnh/font CDN ngoài.
 - **Phong cách Blue Retail Pro v3:**
@@ -19,7 +19,7 @@ Xem [demo hai phiên trên PostgreSQL](tv1-user-auth/README.md) và [kết quả
   - Cuộn xuống để mở dần nắp và xoay laptop từ góc nghiêng về chính diện. Cuộn lên để gập lại. Cuộn tiếp để xem danh mục hoặc bấm **Lọc máy** để đến thẳng phần mua sắm.
   - Bấm màn hình laptop hoặc nút **←** và **→** để đổi giữa `A15/A32`, `B14/B32` và `C16/C16G`. **Xem cấu hình** mở trang chi tiết với đúng SKU đang hiển thị. Bấm thẻ **LAP300** để sao chép mã.
   - [StudioLaptop](../frontend/src/features/catalog/components/StudioLaptop.tsx) dựng thân máy và màn hình bằng CSS 3D. [StudioLaptopHero](../frontend/src/features/catalog/components/StudioLaptopHero.tsx) điều khiển góc mở theo vị trí cuộn tự nhiên. Khi bật chế độ giảm chuyển động, máy mở sẵn ở chính diện, bỏ qua đoạn cuộn hiệu ứng và tắt parallax.
-- **Thêm sản phẩm vào giỏ ở trang chi tiết**
+- **Thêm sản phẩm vào giỏ ở trang chi tiết (demo)**
   - Chọn SKU còn hàng và số lượng rồi bấm **Thêm vào giỏ hàng**. Khi thêm thành công, ảnh thu nhỏ bay về biểu tượng giỏ ở đầu trang. Nếu ảnh đã cuộn khỏi màn hình, hiệu ứng bắt đầu từ nút. Chế độ giảm chuyển động hiển thị xác nhận ngay.
   - Thanh tóm tắt hiển thị SKU vừa thêm, tổng số máy và tạm tính của toàn bộ giỏ. **Thanh toán ngay** mở trang xác nhận đơn để khách kiểm tra trước khi đặt hàng. Nếu có dòng vượt tồn kho, **Kiểm tra giỏ** mở giỏ để điều chỉnh.
 
@@ -27,7 +27,7 @@ Xem [demo hai phiên trên PostgreSQL](tv1-user-auth/README.md) và [kết quả
 
 ## 2. Bản đồ 20 màn hình demo và 3 bước khôi phục mật khẩu qua API thật
 
-Toàn bộ route được cấu hình trong [frontend/src/app/routes.tsx](../frontend/src/app/routes.tsx), tách thành 2 layout độc lập: `StoreLayout` (khu khách hàng) và `AdminLayout` (bọc `RequireAdmin`).
+Toàn bộ route được cấu hình trong [frontend/src/app/routes.tsx](../frontend/src/app/routes.tsx), tách thành 2 layout độc lập: `StoreLayout` (khu khách hàng) và `AdminLayout` (bọc `RequireAdmin`). Bảng dưới liệt kê cả trang demo. Với tài khoản thật, `/admin` chuyển tới `/admin/users` và `/admin/orders` cần `order`. Các trang quản trị còn lại chưa mở.
 
 ### Khu Khách hàng (`StoreLayout`)
 
@@ -71,7 +71,7 @@ Toàn bộ route được cấu hình trong [frontend/src/app/routes.tsx](../fro
 | Cuộn để mở laptop và xoay về chính diện, sau đó chuyển từ A32 sang B32 và C16G | [Xem demo 3D](demo/tv1/studio-3d.webm) | [Máy tính](demo/tv1/trang-chu.png) · [Điện thoại](demo/tv1/mobile.png) |
 | Thêm B32 vào giỏ và xem thanh tóm tắt với nút **Thanh toán ngay** | [Xem demo giỏ hàng](demo/tv1/them-vao-gio.webm) | [Sau khi thêm](demo/tv1/them-vao-gio.png) |
 
-Không cần chạy Spring Boot hay PostgreSQL để kiểm tra toàn bộ giao diện:
+Để dùng thanh Demo không cần backend, ghi dòng `VITE_REAL_MODULES=` trong `frontend/.env.local` nếu chạy npm hoặc trong `.env` cạnh `compose.yaml` nếu chạy Docker. Bỏ biến ghi đè trong shell và cờ Vite cũ `VITE_USE_MOCK=false` nếu có. Chọn một trong hai cách dưới đây từ thư mục gốc. Bỏ dòng cấu hình rồi khởi động lại Vite hoặc [tạo lại frontend](DOCKER.md#chọn-chế-độ-frontend) để trở về mặc định.
 
 Lần đầu chạy `npm run dev` hoặc `npm run build` trên máy mới, [prepare-cabinet.mjs](../frontend/scripts/prepare-cabinet.mjs) tải tệp WOFF2 từ Fontshare vào `frontend/public/fonts/`. Tệp Cabinet được lưu cục bộ và không đưa vào Git. Nếu chưa có tệp và máy ngoại tuyến, trình duyệt dùng phông dự phòng. Lần chạy tiếp theo có mạng sẽ thử lại.
 
@@ -82,7 +82,7 @@ npm.cmd ci      # chỉ cần chạy lần đầu hoặc khi đổi package-lock
 npm.cmd run dev
 
 # Cách 2: Chạy bằng Docker Compose (chỉ dịch vụ frontend)
-docker compose up -d --build --no-deps frontend
+docker compose up -d --build --no-deps --force-recreate --wait frontend
 ```
 
 Mở trình duyệt tại `http://localhost:5173/`. Ở **góc dưới bên phải** có nút **`Demo: ...`** ([DemoControlBar.tsx](../frontend/src/layouts/DemoControlBar.tsx)) hỗ trợ:
@@ -110,6 +110,8 @@ Phạm vi kiểm thử tự động
 - `src/shared/auth/session.test.ts` kiểm tra khôi phục phiên, đăng xuất, đổi tài khoản, cô lập cache và điều phối refresh giữa các tab.
 - `src/features/user/api.test.ts` kiểm tra hai chế độ dữ liệu, phân trang, lọc trạng thái và chuẩn hóa mật khẩu.
 - `src/app/routes.test.ts` kiểm tra quyền mua hàng và xác nhận đủ 20 route khách & admin khớp chính xác, không rơi về `*`.
+- `src/shared/api/featureFlags.test.ts` và `src/shared/auth/moduleAccess.test.ts` kiểm tra mặc định, demo và phụ thuộc giữa các module.
+- `src/app/routes.test.tsx` và `src/layouts/moduleNavigation.test.tsx` kiểm tra trang đích, menu và liên kết theo vai trò và cấu hình.
 - `src/shared/mock/mockStore.test.ts` kiểm tra lọc đồng thời trên cùng 1 SKU (`RAM 32 GB`, `< 17tr`, `SSD 1 TB`), voucher `LAP300`/`SV10`/`HETLUOT`, giữ hàng QR chặn đơn COD `DH1041`, idempotency `requestKey` qua mốc `20:30`, từ chối duyệt QR quá hạn giữ & chặn trùng `bankReference`, khóa hoàn tiền đơn lẻ & tự gắn `PENDING` cho khoản chuyển thiếu khi đơn hết hạn/hủy, bảo toàn bản chụp giá/bảo hành đơn cũ, kiểm soát quyền sở hữu đơn và tính hạn bảo hành theo múi giờ `Asia/Ho_Chi_Minh`.
 - `src/shared/auth/routeAccess.test.ts` kiểm tra khởi tạo phiên và ma trận quyền `GUEST` / `CUSTOMER` / `ADMIN`.
 - `src/features/catalog/utils/laptopPose.test.ts` (3 test) kiểm tra tư thế đầu và cuối, chiều mở và xoay khi cuộn hai chiều, giới hạn khi cuộn quá đoạn hiệu ứng và khi không có khoảng cuộn.

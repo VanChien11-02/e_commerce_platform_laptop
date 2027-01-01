@@ -7,7 +7,7 @@ export const cartRoutes: RouteObject[] = [
   {
     path: '/cart',
     element: (
-      <RequireCustomer>
+      <RequireCustomer feature="cart">
         <CartPage />
       </RequireCustomer>
     ),

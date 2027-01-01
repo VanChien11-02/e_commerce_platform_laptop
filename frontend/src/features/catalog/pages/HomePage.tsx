@@ -1,6 +1,9 @@
-import { ArrowRight, Clock, ShieldCheck, Truck } from 'lucide-react'
+import { ArrowRight, Clock, Eye, ShieldCheck, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
+import { useAuth } from '../../../shared/auth/AuthContext'
+import { canOpen } from '../../../shared/auth/moduleAccess'
 import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import { Button, Card, EmptyState } from '../../../shared/ui'
@@ -11,12 +14,16 @@ import type { CatalogFilter } from '../types'
 
 export function HomePage() {
   useStoreVersion()
+  const { user } = useAuth()
+  const showCheckout = user?.role !== 'ADMIN' && canOpen('checkout')
+  const showPromo = showCheckout && isModuleMockEnabled('auth') && canOpen('voucher')
+  const showPayment = showCheckout && canOpen('payment')
   const [filter, setFilter] = useState<CatalogFilter>({ sort: 'price_asc' })
   const matches = mockStore.filterCatalogProducts(filter)
 
   return (
     <div>
-      <StudioLaptopHero />
+      <StudioLaptopHero showPromo={showPromo} />
 
       <div id="home-catalog" className="container-app scroll-mt-(--store-header) space-y-8 py-8">
         {/* Quick trust strip */}
@@ -32,11 +39,15 @@ export function HomePage() {
           </Card>
           <Card className="flex items-start gap-3 p-4">
             <span className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
-              <Clock size={20} />
+              {showPayment ? <Clock size={20} /> : <Eye size={20} />}
             </span>
             <div className="text-xs">
-              <p className="font-bold text-slate-900">COD cả ngày · QR 08:00–20:30</p>
-              <p className="mt-0.5 text-slate-600">QR giữ máy 30 phút sau khi khóa đủ kho. COD giữ khi xác nhận.</p>
+              <p className="font-bold text-slate-900">{showPayment ? 'COD cả ngày · QR 08:00–20:30' : 'Danh mục mẫu · chỉ xem'}</p>
+              <p className="mt-0.5 text-slate-600">
+                {showPayment
+                  ? 'QR giữ máy 30 phút sau khi khóa đủ kho. COD giữ khi xác nhận.'
+                  : 'Lọc theo RAM và SSD, sau đó chọn máy để xem cấu hình và giá tham khảo.'}
+              </p>
             </div>
           </Card>
           <Card className="flex items-start gap-3 p-4">

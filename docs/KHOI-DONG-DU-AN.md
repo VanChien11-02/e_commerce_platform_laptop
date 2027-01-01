@@ -16,7 +16,7 @@ CREATE DATABASE laptop_store OWNER laptop_store;
 
 Lệnh `\password` thuộc psql. Trong pgAdmin, tạo login và database bằng giao diện, đặt login làm chủ database.
 
-**Để Flyway khởi tạo database của ứng dụng.** Không nạp trước `database/schema.sql` vào database này. Nếu đã chạy SQL thủ công, giữ nguyên database cũ và dùng một database trống khác. Khi khởi động, Spring Boot áp dụng các [migration V1–V5](../backend/src/main/resources/db/migration/) còn thiếu và ghi nhận phiên bản trong `flyway_schema_history`. [Gửi OTP qua email](tv1-user-auth/README.md#4-khôi-phục-mật-khẩu-qua-gmail) mặc định tắt.
+**Để Flyway khởi tạo database của ứng dụng.** Không nạp trước `database/schema.sql` vào database này. Nếu đã chạy SQL thủ công, giữ nguyên database cũ và dùng một database trống khác. Khi khởi động, Spring Boot áp dụng các [migration V1–V6](../backend/src/main/resources/db/migration/) còn thiếu và ghi nhận phiên bản trong `flyway_schema_history`. [Gửi OTP qua email](tv1-user-auth/README.md#4-khôi-phục-mật-khẩu-qua-gmail) mặc định tắt.
 
 ## 2. Chạy backend
 
@@ -48,29 +48,31 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Mở địa chỉ Vite in ra, thường là [trang khách](http://localhost:5173/) và [trang quản trị](http://localhost:5173/admin). Cài lại bằng `npm ci` sau khi file khóa thay đổi. Không cần backend để dựng giao diện. Khi backend đã chạy, bấm nút trạng thái API để kiểm tra kết nối.
+Mở địa chỉ Vite in ra, thường là [trang khách](http://localhost:5173/) và [trang quản trị](http://localhost:5173/admin). Cài lại bằng `npm ci` sau khi file khóa thay đổi. Mặc định Vite dùng API tài khoản thật (`auth,user`). Bạn cần backend để đăng ký, đăng nhập và thử hồ sơ.
 
 Vite chuyển tiếp `/api` đến `http://127.0.0.1:8080`. Muốn đổi, tạo `frontend/.env.local` theo [file mẫu](../frontend/.env.example), sửa `API_TARGET` và khởi động lại Vite. Không đưa mật khẩu, khóa ký hay thông tin tài khoản vào frontend.
 
+Để thử đơn hàng, đặt `VITE_REAL_MODULES=auth,user,order` trong `frontend/.env.local`. Thêm `,review` để thử đánh giá từ đơn. Để thử mua hàng không cần backend, ghi dòng `VITE_REAL_MODULES=`. Bỏ dòng này sẽ trở về mặc định. Kiểm tra biến ghi đè trong shell và bỏ cờ cũ `VITE_USE_MOCK=false` trước khi thử demo. Khởi động lại Vite rồi tải lại trang. Với Compose, [đặt biến ở thư mục gốc và tạo lại frontend](DOCKER.md#chọn-chế-độ-frontend).
+
 ## 4. Mỗi thành viên bắt đầu ở đâu?
 
-Backend đặt tại `backend/src/main/java/com/laptopstore/`. Mỗi package nghiệp vụ đã có `package-info.java`. Tạo `controller`, `service`, `repository`, `entity` và `dto` bên trong package khi cần. Frontend đặt tại `frontend/src/features/<module>/`. Thay từng `FeaturePage` trong `routes.tsx` của module bằng trang thật. Thêm route mới trong cùng file.
+Backend đặt tại `backend/src/main/java/com/laptopstore/`. Mỗi package nghiệp vụ đã có `package-info.java`. Tạo `controller`, `service`, `repository`, `entity` và `dto` bên trong package khi cần. Frontend đặt tại `frontend/src/features/<module>/`. Khai báo đường dẫn trong `routes.tsx` của module và kiểm tra cả menu lẫn URL trực tiếp.
 
-| Người | Module | Việc đầu tiên có thể làm độc lập |
+| Người | Module | Việc phối hợp trên giao diện |
 |---|---|---|
-| TV1 | Toàn bộ frontend, `auth`, `user`, `config/SecurityConfig.java` | Bàn giao danh tính và vai trò. Nghiệm thu phân quyền cùng TV2–TV5. |
-| TV2 | `cart`, `voucher`, `checkout` | Chuẩn bị hợp đồng JSON xem trước đơn, kiểm tra SKU, tính giảm giá và lỗi đổi giá. |
-| TV3 | `order`, `review` | Định nghĩa trạng thái, điều kiện chuyển bước và thao tác tạo đơn trong giao dịch của checkout. |
-| TV4 | `payment`, cấu hình backend và migration | Chuẩn bị quy tắc giờ QR, hợp đồng đối chiếu với TV3 và điều phối số phiên bản migration. |
-| TV5 | `catalog`, `inventory` | Chuẩn bị dữ liệu mẫu A15 và A32, API lọc cùng SKU và kiểm tra tồn. |
+| TV1 | `auth`, `user`, phần dùng chung | Kiểm tra phiên, quyền, menu và URL với TV2–TV5. |
+| TV2 | `cart`, `voucher`, `checkout` | Nối giỏ với SKU thật, kiểm tra giá và phương thức thanh toán khi đặt đơn. |
+| TV3 | `order`, `review` | Thử đơn và đánh giá bằng dữ liệu PostgreSQL riêng, không cần đợi checkout. |
+| TV4 | `payment` | Nối QR và đối soát với đơn thật. |
+| TV5 | `catalog`, `inventory` | Nối danh mục, quản trị và kho trước khi dùng ID thật để mua hàng. |
 
-React mặc định dùng dữ liệu mẫu. Đặt `VITE_REAL_MODULES=auth,user` trong `frontend/.env.local` trước khi chạy Vite trực tiếp để dùng đăng nhập JWT, hồ sơ và quản lý tài khoản thật. Profile `dev` sinh khóa tạm và không tạo tài khoản. Xem [demo Docker với hai khách và một admin](tv1-user-auth/README.md). Backend yêu cầu ADMIN cho `/api/v1/admin/**`. [Mỗi module kiểm tra quyền sở hữu dữ liệu](tv1-user-auth/PHOI-HOP.md).
+Xem [ma trận cấu hình và phụ thuộc](HUONG-DAN-TICH-HOP-API-FRONTEND.md#2-cấu-hình-module). Profile `dev` sinh khóa tạm và không tạo tài khoản. Xem [demo Docker với hai khách và một admin](tv1-user-auth/README.md). Backend yêu cầu ADMIN cho `/api/v1/admin/**`. [Mỗi module kiểm tra quyền sở hữu dữ liệu](tv1-user-auth/PHOI-HOP.md).
 
 ## 5. Quy ước tích hợp và kiểm thử
 
 - Dùng [HTTP client](../frontend/src/shared/api/httpClient.ts) với đường dẫn tương đối như `/products`. Client đã thêm `/api/v1`. Dùng React Query cho dữ liệu máy chủ. Phần dùng chung trong `app/`, `layouts/`, `shared/` và `styles/` do TV1 điều phối.
 - Khi API thay đổi, cập nhật kiểu dữ liệu, mẫu JSON, màn hình liên quan và kiểm thử. Xem [phân công](PHAN-CONG-THANH-VIEN.md) trước khi sửa phần liên quan nhiều người.
-- Giữ nguyên V1–V5. Các thay đổi tiếp theo dùng file mới trong `backend/src/main/resources/db/migration/`. Chốt số phiên bản cùng TV4 trước khi merge. Bản `database/schema.sql` độc lập dùng để minh họa và kiểm thử thiết kế ban đầu.
+- Giữ nguyên V1–V6. Các thay đổi tiếp theo dùng file mới trong `backend/src/main/resources/db/migration/`. Chốt số phiên bản cùng TV4 trước khi merge. Bản `database/schema.sql` độc lập dùng để minh họa và kiểm thử thiết kế ban đầu.
 - Chạy kiểm thử trước khi gửi pull request. Lệnh dưới đây chạy trong từng thư mục tương ứng.
 
 | Thư mục | Lệnh PowerShell | Mục đích |
@@ -81,4 +83,4 @@ React mặc định dùng dữ liệu mẫu. Đặt `VITE_REAL_MODULES=auth,user
 | `frontend` | `npm.cmd test` | Kiểm tra các đường dẫn React |
 | `frontend` | `npm.cmd run build` | Kiểm tra TypeScript và tạo bản build Vite |
 
-Với SQL, dùng một database kiểm thử riêng theo [mục 7 của thiết kế database](THIET-KE-DATABASE.md). Nếu đã áp dụng Flyway đến V5 trên database thử trống, chỉ chạy `database/smoke-test.sql`. Kịch bản rollback dữ liệu mẫu nhưng bộ đếm ID có thể tăng.
+Với SQL, dùng một database kiểm thử riêng theo [mục 7 của thiết kế database](THIET-KE-DATABASE.md). Nếu đã áp dụng Flyway đến V6 trên database thử trống, chỉ chạy `database/smoke-test.sql`. Kịch bản rollback dữ liệu mẫu nhưng bộ đếm ID có thể tăng.
