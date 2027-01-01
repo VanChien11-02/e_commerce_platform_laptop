@@ -21,6 +21,7 @@ import {
 } from '../../../shared/ui'
 import { formatDateTimeVN } from '../../../shared/utils/format'
 import { cancelOrderAction, fetchOrderById } from '../api'
+import { OrderMoneyBreakdown } from '../components/OrderMoneyBreakdown'
 import { OrderTimeline } from '../components/OrderTimeline'
 import { WarrantyCard } from '../components/WarrantyCard'
 import { canCustomerCancelOrder, resolveCollectOnDelivery } from '../orderViewModel'
@@ -114,7 +115,7 @@ export function OrderDetailPage() {
   const handleCancel = async () => {
     setError('')
     try {
-      await cancelOrderAction(order.id, user.id, cancelReason || 'Khách hàng tự hủy trước xác nhận')
+      await cancelOrderAction(order.id, user.id, cancelReason.trim() || 'Khách hàng tự hủy trước xác nhận')
       await queryClient.invalidateQueries({ queryKey: ['orders'] })
       setCancelOpen(false)
       toast(`Đã hủy đơn ${order.orderCode}.`, 'info')
@@ -155,7 +156,7 @@ export function OrderDetailPage() {
             </Link>
           )}
           {canCustomerCancel && (
-            <Button variant="danger" onClick={() => setCancelOpen(true)}>
+            <Button variant="danger" onClick={() => { setCancelReason(''); setError(''); setCancelOpen(true) }}>
               Hủy đơn
             </Button>
           )}
@@ -221,6 +222,7 @@ export function OrderDetailPage() {
                 <span>Thu hộ khi giao</span>
                 <MoneyText amount={collectOnDelivery} className="text-slate-900" />
               </div>
+              <OrderMoneyBreakdown money={order.money} variant="summary" />
             </div>
           </Card>
 
