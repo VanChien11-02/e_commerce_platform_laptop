@@ -1,8 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, CheckCircle2, ShieldCheck, ShoppingBag } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { normalizeApiError } from '../../../shared/api/httpClient'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
+import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { canOpen } from '../../../shared/auth/moduleAccess'
 import { mockStore } from '../../../shared/mock/mockStore'
@@ -12,7 +13,19 @@ import { formatSsd } from '../../../shared/utils/format'
 import { isQrWindowOpen } from '../../../shared/utils/vnClock'
 import { AddToCartButton } from '../../cart/components/AddToCartButton'
 import { ProductReviewsSection } from '../../review/components/ProductReviewsSection'
+import { fetchCatalogMetadata, fetchProductDetail, readMockCatalogMetadataSync, readMockProductDetailSync } from '../api'
 import { VariantSelector } from '../components/VariantSelector'
+import {
+  EMPTY_CATALOG_METADATA,
+  PRODUCT_IMAGE_FALLBACK,
+  canCustomerShop,
+  catalogQueryKeys,
+  formatApiError,
+  formatWeightGrams,
+  getCoverImage,
+  handleImageError,
+  resolveSelectedSku,
+} from '../viewModel'
 
 export function ProductDetailPage() {
   useStoreVersion()
@@ -21,12 +34,54 @@ export function ProductDetailPage() {
   const { user } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
+  const isMock = isModuleMockEnabled('catalog')
+
   const [error, setError] = useState('')
   const [qty, setQty] = useState(1)
+  const [pickedSku, setPickedSku] = useState<string | null>(null)
   const [activeImage, setActiveImage] = useState<string | null>(null)
   const photo = useRef<HTMLImageElement>(null)
 
-  const detail = mockStore.getProductBySlug(slug)
+  const detailQuery = useQuery({
+    queryKey: catalogQueryKeys.detail(slug),
+    queryFn: () => fetchProductDetail(slug),
+    enabled: !isMock && Boolean(slug),
+    // Không dùng keepPreviousData để tránh nháy SKU của sản phẩm cũ khi đổi slug.
+  })
+  const metadataQuery = useQuery({
+    queryKey: catalogQueryKeys.metadata,
+    queryFn: fetchCatalogMetadata,
+    enabled: !isMock,
+    staleTime: 60_000,
+  })
+
+  const loading = !isMock && detailQuery.isPending
+  const loadError = !isMock ? detailQuery.error : null
+  const detail = isMock ? readMockProductDetailSync(slug) : (detailQuery.data ?? null)
+  const metadata = isMock ? readMockCatalogMetadataSync() : (metadataQuery.data ?? EMPTY_CATALOG_METADATA)
+
+  if (loading) {
+    return (
+      <div className="container-app py-16 text-center text-sm text-slate-500">
+        Đang tải thông tin laptop...
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <div className="container-app space-y-4 py-12">
+        <ErrorBanner message={formatApiError(loadError)} />
+        <div className="flex gap-2">
+          <Button onClick={() => void detailQuery.refetch()}>Thử lại</Button>
+          <Link to="/products">
+            <Button variant="outline">Về danh sách laptop</Button>
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
   if (!detail) {
     return (
       <div className="container-app py-12">
@@ -43,25 +98,28 @@ export function ProductDetailPage() {
     )
   }
 
-  const { product, brand, categories, images, variants } = detail
-  const requestedSku = searchParams.get('sku')?.toUpperCase()
-  const matchedRequested = variants.find(v => v.sku.toUpperCase() === requestedSku)
-  const firstAvailable = variants.find(v => v.active && v.inventory.availableQty > 0) ?? variants[0]
-  const current = matchedRequested ?? firstAvailable
+  const { images, variants } = detail
+  const categories = metadata.categories.filter(c => detail.categoryIds.includes(c.id))
+  const requestedSku = searchParams.get('sku')?.trim().toUpperCase() || null
+  const requestedVariantId = searchParams.get('variantId')
+  const matchedRequested = requestedSku ? variants.find(v => v.sku.toUpperCase() === requestedSku) : undefined
+  const selectedSku = resolveSelectedSku(variants, pickedSku, requestedSku, requestedVariantId)
+  const current = selectedSku ? variants.find(v => v.sku === selectedSku) : undefined
 
+  const cover = getCoverImage(images)
   const resolvedImage =
     activeImage && images.some(i => i.url === activeImage)
       ? activeImage
-      : (images[0]?.url ?? '/images/products/laptop-silver.svg')
+      : (cover?.url ?? PRODUCT_IMAGE_FALLBACK)
   const qrOpen = isQrWindowOpen()
-  const demo = isModuleMockEnabled('auth')
-  const shopping = demo && user?.role !== 'ADMIN' && canOpen('cart')
-  const inStock = current?.active && current.inventory.availableQty > 0
-  const canBuy = shopping && inStock
+  const canShop = canCustomerShop(canOpen('cart'), user?.role)
+  const inStock = Boolean(current && (current.active ?? true) && current.availableQty > 0)
+  const canBuy = canShop && inStock
 
   const handleSelectSku = (sku: string) => {
     setError('')
     setQty(1)
+    setPickedSku(sku)
     setSearchParams({ sku }, { replace: true })
   }
 
@@ -90,32 +148,34 @@ export function ProductDetailPage() {
             <ArrowLeft size={14} /> Danh mục laptop
           </Link>
           <span>/</span>
-          <span>{brand.name}</span>
+          <span>{detail.brandName}</span>
           <span>/</span>
-          <span className="font-semibold text-slate-900">{product.name}</span>
+          <span className="font-semibold text-slate-900">{detail.name}</span>
         </div>
         {current && <SkuTag sku={`SKU: ${current.sku}`} />}
       </div>
 
       {requestedSku && !matchedRequested && (
         <ErrorBanner
-          message={`Phiên bản "${requestedSku}" không thuộc mẫu ${product.name}. Hệ thống không tự ghép cấu hình ngoài danh mục — vui lòng chọn phiên bản có sẵn bên dưới.`}
+          message={`Phiên bản "${requestedSku}" không thuộc mẫu ${detail.name}. Hệ thống không tự ghép cấu hình ngoài danh mục — vui lòng chọn phiên bản có sẵn bên dưới.`}
         />
       )}
 
-      {current && !current.active && (
-        <ErrorBanner message={`Phiên bản ${current.sku} đã ngừng kinh doanh. Bạn có thể chủ động chọn phiên bản khác đang bán bên dưới.`} />
+      {current && current.active === false && (
+        <ErrorBanner
+          message={`Phiên bản ${current.sku} đã ngừng kinh doanh. Bạn có thể chủ động chọn phiên bản khác đang bán bên dưới.`}
+        />
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left Gallery & Highlights */}
         <div className="space-y-4 lg:col-span-5">
           <Card className="overflow-hidden p-4 space-y-3">
             <div className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
               <img
                 ref={photo}
                 src={resolvedImage}
-                alt={product.name}
+                alt={cover?.altText || detail.name}
+                onError={handleImageError}
                 className="aspect-[16/10] w-full object-cover"
               />
             </div>
@@ -123,44 +183,56 @@ export function ProductDetailPage() {
               <div className="flex gap-2">
                 {images.map(img => (
                   <button
-                    key={img.id}
+                    key={img.id ?? img.position}
                     type="button"
                     onClick={() => setActiveImage(img.url)}
                     className={`overflow-hidden rounded-lg border p-0.5 cursor-pointer ${
                       resolvedImage === img.url ? 'border-blue-600 ring-1 ring-blue-600' : 'border-slate-200'
                     }`}
                   >
-                    <img src={img.url} alt="" className="h-14 w-22 object-cover rounded-md" />
+                    <img
+                      src={img.url}
+                      alt={img.altText || ''}
+                      onError={handleImageError}
+                      className="h-14 w-22 object-cover rounded-md"
+                    />
                   </button>
                 ))}
               </div>
             )}
           </Card>
 
-          <Card className="p-5 space-y-3 text-sm">
-            <h2 className="font-bold text-slate-900">Điểm mạnh &amp; hạn chế thực tế</h2>
-            <p className="text-slate-600 leading-relaxed">{product.description}</p>
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950">
-              <strong className="flex items-center gap-1.5 text-emerald-800">
-                <CheckCircle2 size={14} /> Điểm mạnh
-              </strong>
-              <p className="mt-1 leading-relaxed">{product.highlights}</p>
-            </div>
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
-              <strong className="flex items-center gap-1.5 text-amber-800">
-                <AlertTriangle size={14} /> Hạn chế cần cân nhắc
-              </strong>
-              <p className="mt-1 leading-relaxed">{product.limitations}</p>
-            </div>
-          </Card>
+          {(detail.description || detail.highlights || detail.limitations) && (
+            <Card className="p-5 space-y-3 text-sm">
+              <h2 className="font-bold text-slate-900">
+                {detail.highlights || detail.limitations ? 'Điểm mạnh & hạn chế thực tế' : 'Mô tả sản phẩm'}
+              </h2>
+              {detail.description && <p className="text-slate-600 leading-relaxed">{detail.description}</p>}
+              {detail.highlights && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950">
+                  <strong className="flex items-center gap-1.5 text-emerald-800">
+                    <CheckCircle2 size={14} /> Điểm mạnh
+                  </strong>
+                  <p className="mt-1 leading-relaxed">{detail.highlights}</p>
+                </div>
+              )}
+              {detail.limitations && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
+                  <strong className="flex items-center gap-1.5 text-amber-800">
+                    <AlertTriangle size={14} /> Hạn chế cần cân nhắc
+                  </strong>
+                  <p className="mt-1 leading-relaxed">{detail.limitations}</p>
+                </div>
+              )}
+            </Card>
+          )}
         </div>
 
-        {/* Right SKU Selector & Purchase Panel */}
         <div className="space-y-4 lg:col-span-7">
           <Card className="p-6 space-y-5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="blue">{brand.name}</Badge>
+                <Badge tone="blue">{detail.brandName}</Badge>
                 {categories.map(c => (
                   <Badge key={c.id} tone="slate">
                     {c.name}
@@ -168,13 +240,13 @@ export function ProductDetailPage() {
                 ))}
               </div>
               <h1 className="mt-2 text-2xl font-extrabold text-slate-900">
-                {product.name}
+                {detail.name}
                 {current ? ` — ${current.ramGb} GB / ${formatSsd(current.ssdGb)}` : ''}
               </h1>
 
               {current && (
                 <div className="mt-3 flex flex-wrap items-baseline gap-3">
-                  <MoneyText amount={current.price} className="text-3xl text-blue-700" />
+                  <MoneyText amount={current.effectivePrice} className="text-3xl text-blue-700" />
                   {current.salePrice !== null && current.salePrice < current.listPrice && (
                     <MoneyText amount={current.listPrice} className="text-sm font-medium text-slate-400 line-through" />
                   )}
@@ -185,8 +257,12 @@ export function ProductDetailPage() {
               )}
             </div>
 
-            {current && (
+            {current ? (
               <VariantSelector variants={variants} selectedSku={current.sku} onSelect={handleSelectSku} />
+            ) : (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+                Mẫu laptop này hiện chưa có cấu hình SKU đang mở bán.
+              </p>
             )}
 
             {current && (
@@ -201,12 +277,12 @@ export function ProductDetailPage() {
                 </div>
                 <div>
                   <span className="block text-[10px] uppercase text-slate-400">Màn hình</span>
-                  <strong className="text-slate-900">{product.screen}</strong>
+                  <strong className="text-slate-900">{detail.screen ?? '—'}</strong>
                 </div>
                 <div>
                   <span className="block text-[10px] uppercase text-slate-400">Màu · Nặng</span>
                   <strong className="text-slate-900">
-                    {current.color} · {product.weightKg} kg
+                    {current.color} · {formatWeightGrams(detail.weightGrams)}
                   </strong>
                 </div>
               </div>
@@ -227,7 +303,7 @@ export function ProductDetailPage() {
                   <span className="font-code w-10 text-center text-sm font-bold">{qty}</span>
                   <button
                     type="button"
-                    onClick={() => setQty(q => Math.min(current.inventory.availableQty, q + 1))}
+                    onClick={() => setQty(q => Math.min(current.availableQty, q + 1))}
                     className="px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     +
@@ -243,22 +319,25 @@ export function ProductDetailPage() {
                   photo={photo}
                   onAdd={handleAddToCart}
                 />
-              ) : !inStock && (
+              ) : current && !inStock ? (
                 <Button size="lg" className="flex-1 whitespace-normal" disabled>
                   <ShoppingBag size={17} />
-                  {current && !current.active ? 'Phiên bản ngừng kinh doanh' : 'Phiên bản tạm hết hàng'}
+                  {current.active === false ? 'Phiên bản ngừng kinh doanh' : 'Phiên bản tạm hết hàng'}
                 </Button>
-              )}
-              {!shopping && (
+              ) : null}
+
+              {!canShop && (
                 <p className="w-full rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-sm text-sky-950">
-                  {demo
-                    ? 'Tài khoản quản trị chỉ xem thông tin sản phẩm.'
-                    : 'Đây là dữ liệu mẫu. Bạn chỉ xem được thông tin sản phẩm và chưa thể đặt mua.'}
+                  {!isMock
+                    ? 'Bạn hiện chỉ xem được thông tin sản phẩm — đặt mua trực tuyến đang tạm khóa cho đến khi tích hợp xong giỏ hàng và thanh toán.'
+                    : isModuleMockEnabled('auth')
+                      ? 'Tài khoản quản trị chỉ xem thông tin sản phẩm.'
+                      : 'Đây là dữ liệu mẫu. Bạn chỉ xem được thông tin sản phẩm và chưa thể đặt mua.'}
                 </p>
               )}
             </div>
 
-            {shopping && canOpen('checkout') && canOpen('payment') && (
+            {canShop && canOpen('checkout') && canOpen('payment') && (
               <div
                 className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
                   qrOpen
@@ -274,7 +353,7 @@ export function ProductDetailPage() {
             )}
           </Card>
 
-          {canOpen('productReviews') && <ProductReviewsSection productId={product.id} />}
+          {canOpen('productReviews') && <ProductReviewsSection productId={detail.id} />}
         </div>
       </div>
     </div>

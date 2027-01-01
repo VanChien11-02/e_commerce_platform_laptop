@@ -74,13 +74,22 @@ it('chỉ cho phép đánh giá khi có cả order và review hoặc đang demo'
 })
 
 it.each([
+  ['/admin/products', 'ADMIN_PRODUCTS'],
+  ['/admin/inventory', 'INVENTORY'],
+  ['/admin/suppliers', 'SUPPLIERS'],
+] as const)('mở %s khi bật cả catalog và inventory sau khi xét vai trò', (path, page) => {
+  expect(visit(path, 'CUSTOMER', 'auth,user,catalog,inventory')).toContain('403')
+  expectUnavailable(visit(path, 'ADMIN', 'auth,user,catalog'), page)
+  expectUnavailable(visit(path, 'ADMIN', 'auth,user,inventory'), page)
+  expect(visit(path, 'ADMIN', 'auth,user,catalog,inventory')).toBe(page)
+  expect(visit(path, 'ADMIN', '')).toBe(page)
+})
+
+it.each([
   ['/orders/42/payment', 'CUSTOMER', 'PAYMENT'],
   ['/cart', 'CUSTOMER', 'CART'],
   ['/checkout', 'CUSTOMER', 'CHECKOUT'],
   ['/admin/payments', 'ADMIN', 'ADMIN_PAYMENTS'],
-  ['/admin/products', 'ADMIN', 'ADMIN_PRODUCTS'],
-  ['/admin/inventory', 'ADMIN', 'INVENTORY'],
-  ['/admin/suppliers', 'ADMIN', 'SUPPLIERS'],
   ['/admin/vouchers', 'ADMIN', 'VOUCHERS'],
 ] as const)('chỉ hiển thị %s ở demo', (path, role, page) => {
   expectUnavailable(visit(path, role, 'auth,user,order'), page)

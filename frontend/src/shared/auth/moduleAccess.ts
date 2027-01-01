@@ -14,6 +14,8 @@ export function canOpen(
     case 'users': return true
     case 'orders': return modules.has('order')
     case 'orderReview': return modules.has('order') && modules.has('review')
+    case 'productsAdmin': return modules.has('catalog') && modules.has('inventory')
+    case 'inventory': return modules.has('catalog') && modules.has('inventory')
     // Các màn hình còn lại vẫn dùng dữ liệu demo, kể cả khi đã bật API.
     default: return false
   }

@@ -27,8 +27,18 @@ it.each(['auth', 'user'])('từ chối tập module thiếu %s', missing => {
   expect(canOpen('orderReview', modules)).toBe(false)
 })
 
+it('chỉ mở sản phẩm, tồn kho và nhà cung cấp khi bật đồng thời catalog và inventory', () => {
+  expect(canOpen('productsAdmin', configuredModules('catalog'))).toBe(false)
+  expect(canOpen('inventory', configuredModules('catalog'))).toBe(false)
+  expect(canOpen('productsAdmin', configuredModules('inventory'))).toBe(false)
+  expect(canOpen('inventory', configuredModules('inventory'))).toBe(false)
+  const both = configuredModules('catalog,inventory')
+  expect(canOpen('productsAdmin', both)).toBe(true)
+  expect(canOpen('inventory', both)).toBe(true)
+})
+
 it.each([
-  'productReviews', 'payment', 'cart', 'checkout', 'productsAdmin', 'inventory', 'voucher', 'dashboard',
+  'productReviews', 'payment', 'cart', 'checkout', 'voucher', 'dashboard',
 ] as const)('chỉ mở %s ở demo kể cả khi bật mọi API thật', feature => {
   expect(canOpen(feature, configuredModules(''))).toBe(true)
   expect(canOpen(feature, configuredModules('', 'false'))).toBe(false)
