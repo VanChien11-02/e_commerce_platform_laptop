@@ -1,6 +1,6 @@
 # Checkout Lab — quan sát baseline trước khi mở rộng checkout
 
-Trạng thái: bản thiết kế để duyệt. Chưa triển khai lab. Baseline: commit `5443010`.
+Trạng thái: người dùng duyệt và yêu cầu triển khai ngày 01/01/2027, đồng thời yêu cầu tự bổ sung các ngoại lệ giao dịch. Baseline: commit `5443010`.
 
 ## Mục đích và quyết định đã có
 
@@ -55,8 +55,17 @@ Console chỉ sửa product/variant/voucher thuộc batch hiện tại. Sau khi 
 | L10 — Giỏ cũ, quote mới | Thay số lượng giữa GET cart và preview | Dòng chọn hiển thị snapshot quote; số lượng đặt đúng với phần đã hiển thị |
 | L11 — Tranh chiếc COD cuối | A/B cùng đặt COD lúc còn một máy | Cả hai có thể PENDING theo baseline; khi admin xác nhận chỉ một giữ máy. Không gọi hai PENDING là lỗi vượt tồn |
 | L12 — Quyền và số liệu giả | B thử dòng của A; gửi giá/fee/userId tự khai | B không dùng được dòng A; trường ngoài hợp đồng bị từ chối; không đổi dữ liệu |
+| L13 — Cùng key, khác nội dung | Đặt thành công rồi đổi địa chỉ với cùng key | 409, tra lại đúng đơn cũ, không tạo thêm đơn |
+| L14 — Voucher hết hạn giữa hai bước | Preview hợp lệ rồi hết hạn trước POST | 409, không tạo đơn hoặc xóa giỏ |
+| L15 — Hủy và xác nhận đồng thời | Một COD PENDING; khách hủy và admin confirm cùng lúc | Kết quả tuần tự hợp lệ; không 500, lịch sử không trùng, tồn khớp trạng thái cuối |
+| L16 — Đóng tài khoản và đặt đồng thời | Admin đóng tài khoản trong lúc khách đặt COD | Một nhánh thắng hợp lệ, không để tài khoản đã đóng có đơn mới chưa xử lý |
+| L17 — TCP reset trước header | Backend đã commit rồi ngắt TCP trước response header | Đo số POST thực tế; nếu trình duyệt tự gửi lại thì key vẫn bảo vệ đúng một đơn |
 | G01 — Delivery chưa nối | Thay địa chỉ, tìm lựa chọn delivery | Ghi nhận khoảng trống: chưa có lựa chọn, phí luôn 0; không báo pass tính phí |
 | G02 — QR chưa nối checkout | Thử paymentMethod=QR với hợp đồng baseline | 409 CHECKOUT_PAYMENT_UNAVAILABLE; đánh dấu việc cần làm, không ghi là đã hỗ trợ QR |
+| G03 — Hạn báo giá | Kiểm tra quoteId/expiresAt và chốt quote hết hạn | Baseline chưa có hợp đồng TTL; ghi nhận khoảng trống |
+| G04 — Đổi địa chỉ / chọn giao hàng khi response cũ chưa về | Response địa chỉ A về sau B | Chuẩn bị ca cho delivery; chỉ dữ liệu B được áp, địa chỉ đổi phải vô hiệu phí cũ |
+| G05 — Google lỗi/quota/không có đường | Provider không trả route hợp lệ | Chuẩn bị fixture; không tự tính miễn phí, không dùng đường chim bay thay road distance |
+| G06 — QR sát giờ đóng / hết giữ / tiền về muộn | Mốc 20:30, hết 15/30 phút, tiền về sau hủy | Chuẩn bị ca cho tích hợp TV4; không hồi sinh đơn hủy hay gia hạn vì báo chuyển |
 
 Mỗi ca có nút **Chuẩn bị**, **Chạy có quan sát**, **Xem kết quả**. Có thể mở A/B để thao tác tay; runner tự động là cách đối chiếu kết quả. Kết quả gồm điều kiện ban đầu, thao tác, expected/actual, order/cart/stock/voucher trước-sau và timeline. Case chưa được triển khai phải hiện **Chưa có runner**, không báo thành công giả.
 
@@ -79,5 +88,7 @@ Payment tiếp theo dùng COD/QR theo phân công hiện có: giờ QR lấy t�
 ## Tiêu chí nghiệm thu increment lab
 
 Một lệnh start in URL/health và hướng dẫn, console chạy thật, nạp batch mới được, A/B độc lập, L01–L12 chạy được với expected/actual, G01/G02 hiện đúng khoảng trống, ít nhất L08/L09 có timeline và bằng chứng quan sát được. Stop không tắt preview đang chạy. Runtime/passwords không vào Git. Test nghiệp vụ của repo giữ xanh; test gateway kiểm tra redaction, rule expiry và forward/drop behavior. Có README chạy tay và script smoke toàn lab.
+
+Phạm vi bổ sung được người thực hiện chọn theo yêu cầu tự cân nhắc ngoại lệ: runner L13–L17; checklist G03–G06. L17 xuất phát từ quan sát thật khi gây TCP reset: Chrome có thể gửi lại POST trước khi ứng dụng nhận lỗi. L08 dùng response bị cắt giữa body để phân biệt với L17. Thêm bộ tính phí mẫu để kiểm tra biên 3/5/20/50km và làm tròn, luôn gắn nhãn chưa gọi Google/chưa áp phí vào đơn.
 
 Không coi lab này là hoàn thành delivery/QR/Google. Sau khi quan sát baseline, dùng chính các ca đó để review từng phần checkout được nâng cấp.

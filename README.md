@@ -8,6 +8,8 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 [Triển khai TV1 và 14 API](docs/tv1-user-auth/TRIEN-KHAI.md) · [Phối hợp TV2–TV5](docs/tv1-user-auth/PHOI-HOP.md) · [Kiểm thử và giới hạn tích hợp](docs/tv1-user-auth/NGHIEM-THU.md) · [Postman TV1](docs/postman/TV1.postman_collection.json)
 
+**[Checkout Lab: 17 ca giao dịch, hai khách A/B và waterfall request](labs/checkout/README.md)** · Chạy trên PostgreSQL riêng; có nút tạo tình huống đổi giá/tồn/voucher, gây lỗi mạng và bộ tính phí giao hàng mô phỏng để chuẩn bị nối Google.
+
 ## Quy định Git bắt buộc
 
 **Mỗi nhiệm vụ phải bắt đầu trên một nhánh mới từ `main` đã cập nhật.** Không code, commit hoặc push trực tiếp lên `main`. Push nhánh của mình, mở pull request vào `main` và chỉ merge khi **Build and test** của commit mới nhất đã đạt.
