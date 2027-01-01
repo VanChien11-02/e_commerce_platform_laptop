@@ -219,6 +219,22 @@ public class OrderService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse shipOrder(Long orderId, OrderActor admin, String rawTrackingCode) {
         Order order = lockOrderOrThrow(orderId);
+        if(isPickup(order))throw new AppException(OrderErrorCode.ORDER_DELIVERY_METHOD_MISMATCH);
+        return shipLocked(order,admin,rawTrackingCode);
+    }
+
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public OrderResponse completePickup(Long orderId,OrderActor admin){
+        if(!admin.isAdmin())throw new AppException(OrderErrorCode.ORDER_ACCESS_DENIED);
+        Order order=lockOrderOrThrow(orderId);
+        if(!isPickup(order)||order.getPaymentMethod()!=PaymentMethod.COD)throw new AppException(OrderErrorCode.ORDER_DELIVERY_METHOD_MISMATCH);
+        shipLocked(order,admin,null);
+        return deliverOrder(orderId,admin); // Same transaction: export, handoff, collect COD and warranty start.
+    }
+
+    private boolean isPickup(Order order){return order.getDelivery()!=null&&order.getDelivery().method()==com.laptopstore.order.port.DeliverySnapshot.Method.PICKUP;}
+    private OrderResponse shipLocked(Order order,OrderActor admin,String rawTrackingCode){
+        Long orderId=order.getId();
         List<OrderItem> items = requireOrderItems(orderId);
         Map<Long, Integer> variantQtyMap = toVariantQuantityMap(items);
 
@@ -256,7 +272,7 @@ public class OrderService {
             order.getId(),
             OrderStatus.SHIPPING,
             admin.id(),
-            "Bàn giao vận chuyển" + trackingPart + ". " + codNote,
+            (isPickup(order)?"Bàn giao tại cửa hàng":"Bàn giao vận chuyển"+trackingPart) + ". " + codNote,
             now
         ));
         return assembler.toResponse(order);
@@ -278,7 +294,8 @@ public class OrderService {
         }
         orderRepository.saveAndFlush(order);
 
-        String note = order.getPaymentMethod() == PaymentMethod.COD
+        String note = isPickup(order) ? "Khách đã nhận máy tại cửa hàng, thu COD "+order.getTotalDue()+" đ và bắt đầu tính bảo hành."
+            : order.getPaymentMethod() == PaymentMethod.COD
             ? "Giao thành công, thu COD " + order.getTotalDue() + " đ và bắt đầu tính bảo hành."
             : "Giao thành công (thu hộ 0 đ) và bắt đầu tính bảo hành.";
         historyRepository.saveAndFlush(new OrderStatusHistory(

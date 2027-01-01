@@ -7,9 +7,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.List;
 import java.util.UUID;
+import com.laptopstore.order.port.DeliverySnapshot;
 
 public record CheckoutOrderRequest(
     @NotNull UUID requestKey,
+    @NotNull UUID quoteId,
+    @NotNull DeliverySnapshot.Method deliveryMethod,
     @NotNull @Size(min = 1, max = 100)
     @JsonDeserialize(contentUsing = CartJsonNumbers.WholeLong.class) List<@NotNull @Positive Long> cartItemIds,
     @NotBlank @Size(max = 120) String recipientName,
@@ -27,7 +30,8 @@ public record CheckoutOrderRequest(
     public record ExpectedQuote(
         @NotNull @Size(min = 1, max = 100) List<@NotNull @Valid ExpectedItem> items,
         @NotNull @PositiveOrZero @JsonDeserialize(using = CartJsonNumbers.WholeLong.class) Long discountAmount,
-        @NotNull @Positive @JsonDeserialize(using = CartJsonNumbers.WholeLong.class) Long totalDue
+        @NotNull @Positive @JsonDeserialize(using = CartJsonNumbers.WholeLong.class) Long totalDue,
+        @NotNull @PositiveOrZero @JsonDeserialize(using = CartJsonNumbers.WholeLong.class) Long shippingFee
     ) {}
     public record ExpectedItem(
         @NotNull @Positive @JsonDeserialize(using = CartJsonNumbers.WholeLong.class) Long cartItemId,

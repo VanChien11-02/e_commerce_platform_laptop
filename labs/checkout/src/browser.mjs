@@ -23,7 +23,7 @@ export class BrowserManager {
     await page.goto(`${this.origin}/login?redirect=${encodeURIComponent(target)}`)
     await page.locator('input[name=email]').fill(actor.email);await page.locator('input[name=password]').fill(actor.password)
     await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.waitForURL(this.origin+target)
-    if(name==='admin')await page.getByRole('heading',{name:'Quản lý đơn hàng',exact:true}).waitFor().catch(async()=>{await page.locator('main').waitFor()})
+    if(name==='admin')await page.getByRole('heading',{name:'Xử lý đơn hàng',exact:true}).waitFor()
     else await page.getByRole('heading',{name:route==='/cart'?'Giỏ hàng của bạn':'Kiểm tra và đặt hàng',exact:true}).waitFor()
     this.pages.set(name,page);return page
   }

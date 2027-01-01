@@ -87,6 +87,10 @@ public class AdminOrderController {
         OrderActor admin = actorResolver.requireAdmin();
         return orderService.deliverOrder(orderId, admin);
     }
+    @PostMapping("/orders/{orderId}/pickup")
+    public OrderResponse completePickup(@PathVariable("orderId") Long orderId){
+        return orderService.completePickup(orderId,actorResolver.requireAdmin());
+    }
 
     @PostMapping("/orders/{orderId}/returning")
     public OrderResponse markOrderReturning(

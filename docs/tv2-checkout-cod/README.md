@@ -1,5 +1,7 @@
 # TV2 — Giỏ → báo giá → đơn COD thật
 
+> Đây là tài liệu mốc COD ban đầu. Hợp đồng hiện tại bổ sung deliveryMethod, quoteId, TTL và shippingFee; có migration V7. Xem [delivery checkout](../tv2-delivery/README.md) để chạy/review phiên bản hiện tại; payload preview/đặt đơn bên dưới là lịch sử trước V7.
+
 Phần này tiếp nối [quản trị voucher](../tv2-voucher-admin/README.md) và [giỏ hàng](../tv2-cart/README.md). Khách có thể chọn một phần giỏ, áp voucher, nhập thông tin nhận hàng, tạo COD và xem đơn đã lưu qua API TV3. QR là đầu việc tiếp theo.
 
 ## Nhìn luồng chạy

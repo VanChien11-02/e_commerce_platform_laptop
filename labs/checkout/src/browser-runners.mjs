@@ -5,9 +5,10 @@ import { mutateBatch, snapshot } from './fixtures.mjs'
 const previewPath='/api/v1/checkout/preview'
 const orderPath='/api/v1/checkout/orders'
 async function ready(page){await waitFor(()=>page.getByRole('button',{name:'Đặt đơn COD',exact:true}).isEnabled(),'Checkout chưa có báo giá khả dụng.')}
+async function pickup(page){await page.getByRole('button',{name:/Nhận tại cửa hàng/}).click()}
 export const browserRunners={
   async L08({db,batch,browsers,gateway,headed,evidence,check}) {
-    const page=await browsers.openActor('a',batch,{headed});await page.getByLabel('Địa chỉ giao hàng',{exact:true}).fill('Địa chỉ lab — không giao hàng thật');await ready(page)
+    const page=await browsers.openActor('a',batch,{headed});await pickup(page);await ready(page)
     gateway.faults.add({method:'POST',path:orderPath,kind:'drop-after'})
     gateway.faults.add({method:'GET',path:orderPath+'/by-request-key/',prefix:true,kind:'http-before',status:503})
     const start=gateway.events.at(-1)?.id||0
@@ -27,6 +28,7 @@ export const browserRunners={
     gateway.faults.add({method:'POST',path:previewPath,kind:'delay-after',delayMs:1800})
     gateway.faults.add({method:'POST',path:previewPath,kind:'delay-after',delayMs:100})
     const start=gateway.events.at(-1)?.id||0;await page.goto(browsers.origin+'/checkout')
+    await pickup(page)
     const first=await waitFor(()=>gateway.events.find(e=>e.id>start&&e.path===previewPath&&e.backendAt),'Chưa nhận preview đầu.')
     await page.getByRole('checkbox',{name:'Mua '+batch.variants[0].sku,exact:true}).uncheck()
     const second=await waitFor(()=>gateway.events.find(e=>e.id>first.id&&e.path===previewPath&&e.outcome==='delivered'),'Chưa nhận preview mới.')
@@ -43,11 +45,10 @@ export const browserRunners={
     const start=gateway.events.at(-1)?.id||0
     const nav=page.goto(browsers.origin+'/checkout')
     await waitFor(()=>gateway.events.find(e=>e.id>start&&e.path==='/api/v1/cart'&&e.backendAt),'Chưa giữ được GET cart cũ.')
-    await mutateBatch(db,batch,{action:'quantity',variantIndex:0,value:2});await nav;await ready(page)
+    await mutateBatch(db,batch,{action:'quantity',variantIndex:0,value:2});await nav;await pickup(page);await ready(page)
     const row=page.getByRole('checkbox',{name:'Mua '+batch.variants[0].sku,exact:true}).locator('..');await row.getByText(/Số lượng: 2/).waitFor()
     assert.match(await row.innerText(),/40\.000\.000/)
     await page.screenshot({path:path.join(evidence,'authoritative-quote.png'),fullPage:true})
-    await page.getByLabel('Địa chỉ giao hàng',{exact:true}).fill('Địa chỉ lab — không giao hàng thật')
     await page.getByRole('button',{name:'Đặt đơn COD',exact:true}).click();await page.waitForURL(/\/orders\/\d+$/)
     const state=await snapshot(db,batch);assert.equal(state.orders.length,1);assert.equal(state.orders[0].total_due,40000000)
     const orderId=state.orders[0].id,items=await db.query('SELECT quantity,unit_price,line_total FROM public.order_items WHERE order_id=$1',[orderId])
@@ -56,7 +57,7 @@ export const browserRunners={
     check('UI hiển thị quote2 máy/40 triệu; đơn lưu đúng snapshot và xóa dòng đã mua',{orderId,quantity:2,unitPrice:20000000,totalDue:40000000})
   },
   async L17({db,batch,browsers,gateway,headed,evidence,check}) {
-    const page=await browsers.openActor('a',batch,{headed});await page.getByLabel('Địa chỉ giao hàng',{exact:true}).fill('Địa chỉ lab — không giao hàng thật');await ready(page)
+    const page=await browsers.openActor('a',batch,{headed});await pickup(page);await ready(page)
     gateway.faults.add({method:'POST',path:orderPath,kind:'reset-after'})
     const start=gateway.events.at(-1)?.id||0
     await page.getByRole('button',{name:'Đặt đơn COD',exact:true}).click();await page.waitForURL(/\/orders\/\d+$/)

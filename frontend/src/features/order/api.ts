@@ -136,6 +136,10 @@ export async function cancelAdminOrderAction(orderId: number, adminId: number, r
   const res = await httpClient.post<Order>(`/admin/orders/${orderId}/cancel`, { reason })
   return res.data
 }
+export async function completePickupOrderAction(orderId:number):Promise<Order>{
+  if(isModuleMockEnabled('order'))throw new Error('Bàn giao tại cửa hàng sử dụng API thật.')
+  return (await httpClient.post<Order>(`/admin/orders/${orderId}/pickup`)).data
+}
 
 export async function confirmCodOrderAction(orderId: number, adminId: number): Promise<Order> {
   if (isModuleMockEnabled('order')) {

@@ -12,6 +12,7 @@ export function OrderActionButtons({
   onDeliver,
   onReturning,
   onCompleteReturn,
+  onPickup,
 }: {
   order: Order
   onConfirmCod: () => void
@@ -20,6 +21,7 @@ export function OrderActionButtons({
   onDeliver: () => void
   onReturning: () => void
   onCompleteReturn: () => void
+  onPickup?: () => void
 }) {
   if (order.status === 'DELIVERED' || order.status === 'RETURNED' || order.status === 'CANCELLED') {
     return <span className="text-xs font-medium text-slate-400">Đơn đã kết thúc</span>
@@ -32,7 +34,8 @@ export function OrderActionButtons({
           Xác nhận &amp; Giữ hàng
         </Button>
       )}
-      {order.status === 'CONFIRMED' && (
+      {order.status === 'CONFIRMED' && order.delivery?.method==='PICKUP' && <Button size="sm" disabled={!onPickup} onClick={onPickup}>Bàn giao tại cửa hàng</Button>}
+      {order.status === 'CONFIRMED' && order.delivery?.method!=='PICKUP' && (
         <Button size="sm" onClick={onShip}>
           Bàn giao vận chuyển
         </Button>

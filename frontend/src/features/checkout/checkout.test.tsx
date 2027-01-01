@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CheckoutPage } from './pages/CheckoutPage'
+import { CheckoutItems } from './components/CheckoutItems'
 import { httpClient, AppApiError } from '../../shared/api/httpClient'
 import { RequireCustomer } from '../../shared/auth/RouteGuards'
 import { canOpenCheckout, canOpenOrders } from '../cart/cartAccess'
@@ -12,13 +13,13 @@ import { expectedQuote, isCheckoutEligible } from './checkoutModel'
 import type { CheckoutQuote, CheckoutOrderInput } from './types'
 vi.mock('../../shared/auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 901, role: 'CUSTOMER', fullName: 'An', phone: '0901234567', address: '' }, role: 'CUSTOMER', initializing: false, switchDemoAccount: () => {} }) }))
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks() })
-const quote: CheckoutQuote = { items: [{ cartItemId: 7, variantId: 12, sku: 'A', productName: 'Laptop', configuration: '16GB', warrantyMonths: 24, quantity: 2, unitPrice: 20000000, lineTotal: 40000000 }], subtotal: 40000000, discountAmount: 1000000, shippingFee: 0, totalDue: 39000000, voucherCode: 'SALE', serverNow: '2027-01-01T00:00:00Z', availablePaymentMethods: ['COD'] }
+const quote: CheckoutQuote = { requestStartedAt:0,quoteId:'b94d6167-0d37-4a2c-8b4b-7b3a11a60131',expiresAt:'2027-01-01T00:05:00Z',delivery:{quoteId:'b94d6167-0d37-4a2c-8b4b-7b3a11a60131',method:'PICKUP',provider:'STORE',originAddress:'Store',destinationAddress:'Store',distanceMeters:null,fee:0,etaLabel:'Sau xác nhận',policyVersion:'v1'},items: [{ cartItemId: 7, variantId: 12, sku: 'A', productName: 'Laptop', configuration: '16GB', warrantyMonths: 24, quantity: 2, unitPrice: 20000000, lineTotal: 40000000 }], subtotal: 40000000, discountAmount: 1000000, shippingFee: 0, totalDue: 39000000, voucherCode: 'SALE', serverNow: '2027-01-01T00:00:00Z', availablePaymentMethods: ['COD'] }
 
 it('sends only selected IDs and allowed fields, with server quote confirmation and UUID', async () => {
   const post = vi.spyOn(httpClient, 'post').mockResolvedValue({ data: quote } as never)
-  await previewCheckout([7], ' sale ')
-  expect(post).toHaveBeenLastCalledWith('/checkout/preview', { cartItemIds: [7], voucherCode: 'SALE' })
-  const input = { requestKey: 'b94d6167-0d37-4a2c-8b4b-7b3a11a60131', cartItemIds: [7], recipientName: 'An', recipientPhone: '0901234567', shippingAddress: '123 A', paymentMethod: 'COD', voucherCode: 'SALE', expectedQuote: expectedQuote(quote), userId: 999, discount: 10000000 } as CheckoutOrderInput
+  await previewCheckout([7], ' sale ',{deliveryMethod:'PICKUP',shippingAddress:'Store'})
+  expect(post).toHaveBeenLastCalledWith('/checkout/preview', { cartItemIds: [7], voucherCode: 'SALE',deliveryMethod:'PICKUP',shippingAddress:'Store' },{signal:undefined})
+  const input = { requestKey: 'b94d6167-0d37-4a2c-8b4b-7b3a11a60131',quoteId:quote.quoteId,deliveryMethod:'PICKUP', cartItemIds: [7], recipientName: 'An', recipientPhone: '0901234567', shippingAddress: 'Store', paymentMethod: 'COD', voucherCode: 'SALE', expectedQuote: expectedQuote(quote), userId: 999, discount: 10000000 } as CheckoutOrderInput
   await placeCheckoutOrder(input)
   const payload = post.mock.calls.at(-1)![1] as Record<string, unknown>
   expect(payload).not.toHaveProperty('userId'); expect(payload).not.toHaveProperty('discount')
@@ -64,12 +65,9 @@ it('renders real selection and COD checkout instead of the demo store when real 
 })
 it('shows the authoritative quote quantity, configuration, warranty and line price that will be ordered', () => {
   vi.stubEnv('VITE_REAL_MODULES', 'auth,user,cart,voucher,checkout,order')
-  const cache = new QueryClient()
-  cache.setQueryData(['cart', 901, 'real'], [{ id: 7, variantId: 12, productId: 1, productName: 'Laptop cũ', slug: 'laptop', sku: 'A',
-    configuration: '16GB cũ', warrantyMonths: 24, quantity: 1, unitPrice: 20000000, lineTotal: 20000000, availableQty: 10, active: true, coverImage: '' }], { updatedAt: 123 })
-  cache.setQueryData(['checkout-preview', 901, '7', null, 123], { ...quote, subtotal: 42000000, totalDue: 42000000, discountAmount: 0, voucherCode: null,
-    items: [{ ...quote.items[0], productName: 'Laptop hiện tại', configuration: '32GB hiện tại', quantity: 2, unitPrice: 21000000, lineTotal: 42000000, warrantyMonths: 36 }] })
-  const html = renderToStaticMarkup(<QueryClientProvider client={cache}><MemoryRouter><CheckoutPage /></MemoryRouter></QueryClientProvider>)
+  const rows=[{ id: 7, variantId: 12, productId: 1, productName: 'Laptop cũ', slug: 'laptop', sku: 'A', configuration: '16GB cũ', warrantyMonths: 24, quantity: 1, unitPrice: 20000000, lineTotal: 20000000, availableQty: 10, active: true, coverImage: '' }]
+  const current={ ...quote, subtotal: 42000000, totalDue: 42000000, discountAmount: 0, voucherCode: null,items: [{ ...quote.items[0], productName: 'Laptop hiện tại', configuration: '32GB hiện tại', quantity: 2, unitPrice: 21000000, lineTotal: 42000000, warrantyMonths: 36 }] }
+  const html=renderToStaticMarkup(<CheckoutItems lines={rows} selectedIds={[7]} busy={false} quote={current} onToggle={()=>{}}/>)
   expect(html).toContain('Số lượng: 2')
   expect(html).toContain('Bảo hành 36 tháng')
   expect(html).toContain('32GB hiện tại')

@@ -22,6 +22,11 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 app:
+  delivery:
+    provider: ${DELIVERY_PROVIDER:NONE}
+    origin-address: ${DELIVERY_ORIGIN_ADDRESS:227 Nguyễn Văn Cừ, TP.HCM}
+    policy-version: ${DELIVERY_POLICY_VERSION:sample-2027-01-v1}
+    quote-ttl-seconds: ${DELIVERY_QUOTE_TTL_SECONDS:300}
   mail:
     enabled: ${MAIL_ENABLED:false}
     host: ${MAIL_HOST:smtp.gmail.com}

@@ -25,10 +25,17 @@ public record CreateOrderCommand(
     Instant createdAt,
     Instant payBy,
     Instant holdUntil,
-    List<ItemSnapshot> items
+    List<ItemSnapshot> items,
+    DeliverySnapshot delivery
 ) {
     public CreateOrderCommand {
         items = items == null ? List.of() : List.copyOf(items);
+    }
+    /** Compatibility for existing internal TV3/TV4 commands; HTTP checkout always supplies delivery. */
+    public CreateOrderCommand(Long userId,UUID requestKey,String orderCode,String recipient,String phone,String shippingAddress,
+        PaymentMethod paymentMethod,Long voucherId,String voucherCode,long discount,long shippingFee,String transferCode,
+        Instant createdAt,Instant payBy,Instant holdUntil,List<ItemSnapshot> items){
+        this(userId,requestKey,orderCode,recipient,phone,shippingAddress,paymentMethod,voucherId,voucherCode,discount,shippingFee,transferCode,createdAt,payBy,holdUntil,items,null);
     }
 
     public record ItemSnapshot(

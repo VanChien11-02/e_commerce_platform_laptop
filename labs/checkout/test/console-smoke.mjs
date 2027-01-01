@@ -14,7 +14,7 @@ const manager=new BrowserManager(origin,config.browserExecutable),browser=await 
 page.on('pageerror',error=>errors.push(error.message))
 try {
   await page.goto(origin+'/__lab/');await page.getByRole('heading',{name:'Checkout Lab',exact:true}).waitFor();await page.getByText('● Lab sẵn sàng',{exact:true}).waitFor()
-  assert.equal(await page.locator('.case-option').count(),23)
+  assert.equal(await page.locator('.case-option').count(),27)
   await page.locator('[data-id=L03]').click();await page.locator('#prepare').click();await waitFor(async()=>{const state=await control('state');return !state.busy&&state.batch.caseId==='L03'},'Nạp case thất bại.')
   await page.locator('#price').fill('21500000');await page.locator('#set-price').click();await waitFor(async()=>{const state=await control('state');return state.snapshot.stock[0].unit_price===21500000},'Thay giá không có hiệu lực.')
   await page.locator('[data-tab=shipping]').click();await page.locator('#route-fixture').selectOption('quota');await page.getByText(/Fixture: QUOTA_EXCEEDED/).waitFor()
@@ -31,6 +31,6 @@ try {
   const open=await control('open',{actor:'a'});assert.equal(open.headed,true,'Mở khách sau smoke headless phải tạo cửa sổ nhìn thấy được.')
   const second=await control('open',{actor:'b'});assert.equal(second.headed,true)
   assert.deepEqual(errors,[])
-  const result={passed:true,checks:['console-load-23-cases','prepare-isolated-batch','manual-price-mutation','provider-quota-fixture-no-fake-zero','fee-rounding-5001m','run-L09-from-console','waterfall-delay-rendered','mobile-no-overflow','open-headed-A-and-B-after-headless-run','no-page-errors']}
+  const result={passed:true,checks:['console-load-27-cases','prepare-isolated-batch','manual-price-mutation','provider-quota-fixture-no-fake-zero','fee-rounding-5001m','run-L09-from-console','waterfall-delay-rendered','mobile-no-overflow','open-headed-A-and-B-after-headless-run','no-page-errors']}
   await writeFile(path.join(runtimeRoot,'console-smoke.json'),JSON.stringify(result,null,2));console.log('PASS: console prepare/mutate, shipping fixtures, L09, waterfall/mobile and visible A/B windows; no page errors.')
 }finally{await manager.close()}

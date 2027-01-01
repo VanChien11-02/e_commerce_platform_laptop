@@ -6,6 +6,7 @@ import com.laptopstore.order.entity.PaymentStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import com.laptopstore.order.port.DeliverySnapshot;
 
 public record OrderResponse(
     Long id,
@@ -37,7 +38,8 @@ public record OrderResponse(
     boolean customerCancellable,
     OrderMoneySummary money,
     List<OrderItemResponse> items,
-    List<OrderStatusHistoryResponse> history
+    List<OrderStatusHistoryResponse> history,
+    DeliverySnapshot delivery
 ) {
     public OrderResponse {
         items = items == null ? List.of() : List.copyOf(items);

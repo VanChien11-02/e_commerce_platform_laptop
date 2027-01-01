@@ -8,12 +8,14 @@ export function CartSummary({
   hasStockIssue,
   checkoutEnabled = true,
   allowItemSelection = false,
+  shippingQuoted = false,
 }: {
   itemCount: number
   subtotal: number | null
   hasStockIssue: boolean
   checkoutEnabled?: boolean
   allowItemSelection?: boolean
+  shippingQuoted?: boolean
 }) {
   return (
     <Card className="p-5 space-y-4 self-start">
@@ -30,7 +32,7 @@ export function CartSummary({
         </div>
         <div className="flex justify-between text-slate-600">
           <span>Phí giao hàng tiêu chuẩn</span>
-          <span className="font-semibold text-emerald-700">Miễn phí</span>
+          <span className="font-semibold text-slate-700">{shippingQuoted?'Tính ở bước đặt hàng':'Miễn phí'}</span>
         </div>
       </div>
 

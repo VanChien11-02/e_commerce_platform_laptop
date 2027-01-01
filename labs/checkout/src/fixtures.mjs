@@ -4,7 +4,7 @@ import { requireRunnable } from './scenarios.mjs'
 export function validateMutation(input) {
   if(!input||Object.keys(input).some(k=>!['action','variantIndex','value'].includes(k)))throw new Error('Thao tác lab không hợp lệ.')
   const {action,variantIndex=0,value}=input
-  if(!['price','stock','disable','enable','expire-voucher','quantity'].includes(action)||!Number.isInteger(variantIndex)||variantIndex<0||variantIndex>2)throw new Error('Thao tác lab không hợp lệ.')
+  if(!['price','stock','disable','enable','expire-voucher','quote-expire','quantity'].includes(action)||!Number.isInteger(variantIndex)||variantIndex<0||variantIndex>2)throw new Error('Thao tác lab không hợp lệ.')
   if(['price','stock','quantity'].includes(action)&&(!Number.isSafeInteger(value)||value<(action==='stock'?0:1)||value>(action==='price'?1000000000:100)))throw new Error('Giá trị lab vượt giới hạn.')
   return {action,variantIndex,...(value===undefined?{}:{value})}
 }
@@ -51,6 +51,10 @@ export async function mutateBatch(db,batch,input) {
   if(!batch)throw new Error('Chưa nạp tình huống.')
   const change=validateMutation(input),variant=batch.variants[change.variantIndex]
   await db.transaction(async client=>{
+    if(change.action==='quote-expire'){
+      await client.query("UPDATE public.checkout_quotes SET expires_at=created_at+interval '1 microsecond' WHERE user_id=ANY($1::bigint[]) AND order_id IS NULL",[[batch.actors.a.id,batch.actors.b.id]])
+      return
+    }
     const owned=await client.query('SELECT id FROM public.product_variants WHERE id=$1 AND product_id=$2 FOR UPDATE',[variant.id,batch.productId])
     if(owned.rowCount!==1)throw new Error('SKU không thuộc batch đang chạy.')
     if(change.action==='price')await client.query('UPDATE public.product_variants SET list_price=$1,sale_price=NULL WHERE id=$2',[change.value,variant.id])
@@ -70,10 +74,11 @@ export async function snapshot(db,batch) {
   return db.transaction(async client=>{
     const ids=Object.values(batch.actors).map(a=>a.id),variantIds=batch.variants.map(v=>v.id)
     const cart=await client.query('SELECT id,user_id,variant_id,quantity FROM public.cart_items WHERE user_id=ANY($1::bigint[]) ORDER BY id',[ids])
-    const orders=await client.query('SELECT id,user_id,request_key,order_code,status,payment_method,payment_status,subtotal,discount,shipping_fee,total_due FROM public.orders WHERE user_id=ANY($1::bigint[]) ORDER BY id',[ids])
+    const orders=await client.query("SELECT id,user_id,request_key,order_code,status,payment_method,payment_status,subtotal,discount,shipping_fee,total_due,delivery_snapshot->>'method' AS delivery_method,delivery_snapshot->>'provider' AS delivery_provider FROM public.orders WHERE user_id=ANY($1::bigint[]) ORDER BY id",[ids])
+    const quotes=await client.query('SELECT id,user_id,created_at,expires_at,order_id FROM public.checkout_quotes WHERE user_id=ANY($1::bigint[]) ORDER BY created_at',[ids])
     const stock=await client.query('SELECT v.id,v.sku,v.active,coalesce(v.sale_price,v.list_price) AS unit_price,i.on_hand,i.available_qty FROM public.product_variants v LEFT JOIN public.sku_inventory i ON i.variant_id=v.id WHERE v.id=ANY($1::bigint[]) ORDER BY v.id',[variantIds])
     const voucher=await client.query("SELECT code,usage_limit,(SELECT count(*) FROM public.orders WHERE voucher_id=v.id AND status NOT IN ('CANCELLED','RETURNED')) AS used FROM public.vouchers v WHERE id=$1",[batch.voucher.id])
     const users=await client.query('SELECT id,role,deleted_at IS NOT NULL AS closed FROM public.users WHERE id=ANY($1::bigint[]) ORDER BY id',[ids])
-    return {cart:cart.rows,orders:orders.rows,stock:stock.rows,voucher:voucher.rows[0],users:users.rows}
+    return {cart:cart.rows,orders:orders.rows,quotes:quotes.rows,stock:stock.rows,voucher:voucher.rows[0],users:users.rows}
   })
 }

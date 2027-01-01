@@ -2,11 +2,11 @@ package com.laptopstore.checkout.service;
 
 import com.laptopstore.cart.exception.CartErrorCode;
 import com.laptopstore.cart.repository.CartRepository;
-import com.laptopstore.catalog.service.CatalogService;
+import com.laptopstore.checkout.delivery.DeliveryPolicy;
 import com.laptopstore.checkout.dto.*;
 import com.laptopstore.checkout.exception.CheckoutErrorCode;
+import com.laptopstore.checkout.repository.CheckoutQuoteRepository;
 import com.laptopstore.common.exception.AppException;
-import com.laptopstore.inventory.service.InventoryService;
 import com.laptopstore.order.dto.OrderResponse;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.port.CreateOrderCommand;
@@ -14,107 +14,77 @@ import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.service.OrderCreationService;
 import com.laptopstore.user.api.UserAccountApi;
 import com.laptopstore.user.entity.UserRole;
-import com.laptopstore.voucher.service.VoucherPricingService;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@Transactional(isolation = Isolation.READ_COMMITTED)
 public class CheckoutService {
     private final CartRepository carts;
     private final UserAccountApi users;
-    private final CatalogService catalog;
-    private final InventoryService inventory;
-    private final VoucherPricingService vouchers;
     private final OrderCreationService orders;
     private final OrderClock clock;
-    public CheckoutService(CartRepository carts, UserAccountApi users, CatalogService catalog,
-        InventoryService inventory, VoucherPricingService vouchers, OrderCreationService orders, OrderClock clock) {
-        this.carts = carts; this.users = users; this.catalog = catalog; this.inventory = inventory;
-        this.vouchers = vouchers; this.orders = orders; this.clock = clock;
+    private final DeliveryPolicy deliveryPolicy;
+    private final CheckoutQuoteService issuer;
+    private final CheckoutQuoteRepository quotes;
+    private final CheckoutCalculator calculator;
+    public CheckoutService(CartRepository carts,UserAccountApi users,OrderCreationService orders,OrderClock clock,
+        DeliveryPolicy deliveryPolicy,CheckoutQuoteService issuer,CheckoutQuoteRepository quotes,CheckoutCalculator calculator){
+        this.carts=carts;this.users=users;this.orders=orders;this.clock=clock;this.deliveryPolicy=deliveryPolicy;this.issuer=issuer;this.quotes=quotes;this.calculator=calculator;
     }
-    public CheckoutQuote preview(Long userId, CheckoutPreviewRequest request) {
-        lockBuyer(userId); validateSelection(request.cartItemIds());
-        return quote(userId, request.cartItemIds(), request.voucherCode()).value();
+    // No transaction here: provider resolution must finish before buyer/voucher/SKU locks.
+    public CheckoutQuote preview(Long userId,CheckoutPreviewRequest request){
+        CheckoutCalculator.validateSelection(request.cartItemIds());
+        var delivery=deliveryPolicy.resolve(request.deliveryMethod(),request.shippingAddress(),UUID.randomUUID());
+        return issuer.issue(userId,request,delivery);
     }
-    public OrderResponse findAttempt(Long userId, UUID requestKey) {
-        // Khóa buyer để đợi transaction đặt hàng đang chạy, sau đó mới kết luận chưa có đơn.
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public OrderResponse findAttempt(Long userId,UUID requestKey){
         lockBuyer(userId);
-        return orders.lockBuyerAndFindExistingOrder(userId, requestKey)
-            .orElseThrow(() -> new AppException(CheckoutErrorCode.CHECKOUT_ATTEMPT_NOT_FOUND));
+        return orders.lockBuyerAndFindExistingOrder(userId,requestKey).orElseThrow(()->new AppException(CheckoutErrorCode.CHECKOUT_ATTEMPT_NOT_FOUND));
     }
-    public OrderResponse place(Long userId, CheckoutOrderRequest request) {
-        validateSelection(request.cartItemIds()); validateExpectedSelection(request);
-        lockBuyer(userId);
-        var old = orders.lockBuyerAndFindExistingOrder(userId, request.requestKey());
-        if (old.isPresent()) {
-            if (!matchesExisting(old.get(), request)) throw new AppException(CheckoutErrorCode.CHECKOUT_REQUEST_KEY_REUSED);
-            return old.get();
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public OrderResponse place(Long userId,CheckoutOrderRequest request){
+        CheckoutCalculator.validateSelection(request.cartItemIds());validateExpectedSelection(request);lockBuyer(userId);
+        var existing=orders.lockBuyerAndFindExistingOrder(userId,request.requestKey());
+        var stored=quotes.lock(userId,request.quoteId());
+        if(existing.isPresent()){
+            if(stored.isEmpty()||!matchesContext(stored.get().quote(),request)||!matchesExisting(existing.get(),request))throw new AppException(CheckoutErrorCode.CHECKOUT_REQUEST_KEY_REUSED);
+            return existing.get(); // Replay is valid even after quote TTL or voucher exhaustion.
         }
-        if (request.paymentMethod() != PaymentMethod.COD) throw new AppException(CheckoutErrorCode.CHECKOUT_PAYMENT_UNAVAILABLE);
-        var calculated = quote(userId, request.cartItemIds(), request.voucherCode());
-        if (!matchesQuote(calculated.value(), request.expectedQuote())) throw new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_CHANGED);
-        var q = calculated.value();
-        var snapshots = q.items().stream().map(item -> new CreateOrderCommand.ItemSnapshot(item.variantId(),
-            item.productName(), item.sku(), item.configuration(), item.warrantyMonths(), item.unitPrice(), item.quantity())).toList();
-        var order = orders.createOrder(new CreateOrderCommand(userId, request.requestKey(), null, request.recipientName(),
-            request.recipientPhone(), request.shippingAddress(), PaymentMethod.COD, calculated.voucherId(), request.voucherCode(),
-            q.discountAmount(), 0, null, null, null, null, snapshots));
-        carts.deleteSelected(userId, request.cartItemIds());
-        return order;
+        var issued=stored.orElseThrow(()->new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_NOT_FOUND));
+        if(issued.orderId()!=null)throw new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_USED);
+        if(request.paymentMethod()!=PaymentMethod.COD)throw new AppException(CheckoutErrorCode.CHECKOUT_PAYMENT_UNAVAILABLE);
+        requireCurrent(issued);
+        if(!matchesContext(issued.quote(),request))throw new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_CHANGED);
+        var fresh=calculator.calculate(userId,request.cartItemIds(),request.voucherCode(),issued.quote().delivery(),issued.expiresAt());
+        if(!samePricesAndItems(fresh.value(),issued.quote()))throw new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_CHANGED);
+        requireCurrent(issued); // Includes time spent waiting on SKU/voucher locks.
+        var q=fresh.value();var snapshots=q.items().stream().map(i->new CreateOrderCommand.ItemSnapshot(i.variantId(),i.productName(),i.sku(),i.configuration(),i.warrantyMonths(),i.unitPrice(),i.quantity())).toList();
+        var order=orders.createOrder(new CreateOrderCommand(userId,request.requestKey(),null,request.recipientName(),request.recipientPhone(),q.delivery().destinationAddress(),PaymentMethod.COD,
+            fresh.voucherId(),q.voucherCode(),q.discountAmount(),q.shippingFee(),null,null,null,null,snapshots,q.delivery()));
+        quotes.consume(q.quoteId(),order.id());carts.deleteSelected(userId,request.cartItemIds());return order;
     }
-    private record Calculated(CheckoutQuote value, Long voucherId) {}
-    private Calculated quote(Long userId, List<Long> ids, String voucherCode) {
-        var lines = carts.selected(userId, ids);
-        if (lines.size() != ids.size()) throw new AppException(CartErrorCode.CART_ITEM_NOT_FOUND);
-        Long voucherId = vouchers.lock(voucherCode);
-        var quantities = new TreeMap<Long, Integer>();
-        for (var line : lines) quantities.put(line.variantId(), line.quantity());
-        inventory.requireStock(quantities); // Khóa SKU theo ID; COD chỉ kiểm tra, chưa giữ máy.
-        long subtotal = 0;
-        var items = new ArrayList<CheckoutQuote.Item>();
-        for (var line : lines) {
-            var sku = catalog.getVariantForOrder(line.variantId());
-            long price = sku.effectivePrice();
-            if (price <= 0 || price > CartRepository.MAX_SAFE_MONEY / line.quantity()) throw new AppException(CartErrorCode.CART_TOTAL_TOO_LARGE);
-            long total = price * line.quantity();
-            if (total > CartRepository.MAX_SAFE_MONEY - subtotal) throw new AppException(CartErrorCode.CART_TOTAL_TOO_LARGE);
-            subtotal += total;
-            items.add(new CheckoutQuote.Item(line.id(), line.variantId(), sku.sku(), sku.productName(), sku.configuration(),
-                sku.warrantyMonths(), line.quantity(), price, total));
-        }
-        long discount = vouchers.discount(voucherId, userId, subtotal);
-        return new Calculated(new CheckoutQuote(List.copyOf(items), subtotal, discount, 0, subtotal - discount,
-            voucherCode, clock.now(), List.of(PaymentMethod.COD)), voucherId);
+    private void requireCurrent(CheckoutQuoteRepository.Stored stored){
+        if(!clock.now().isBefore(stored.expiresAt()))throw new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_EXPIRED);
+        if(!deliveryPolicy.isCurrent(stored.quote().delivery()))throw new AppException(CheckoutErrorCode.DELIVERY_POLICY_CHANGED);
     }
-    private void lockBuyer(Long userId) {
-        users.lockForSession(userId).filter(user -> user.role() == UserRole.CUSTOMER)
-            .orElseThrow(() -> new AppException(CartErrorCode.CART_ACCOUNT_UNAVAILABLE));
+    private void lockBuyer(Long userId){users.lockForSession(userId).filter(user->user.role()==UserRole.CUSTOMER).orElseThrow(()->new AppException(CartErrorCode.CART_ACCOUNT_UNAVAILABLE));}
+    private void validateExpectedSelection(CheckoutOrderRequest request){
+        var ids=request.expectedQuote().items().stream().map(CheckoutOrderRequest.ExpectedItem::cartItemId).toList();
+        var variants=request.expectedQuote().items().stream().map(CheckoutOrderRequest.ExpectedItem::variantId).toList();
+        if(new HashSet<>(ids).size()!=ids.size()||new HashSet<>(variants).size()!=variants.size()||!new HashSet<>(ids).equals(new HashSet<>(request.cartItemIds())))throw new AppException(CheckoutErrorCode.CHECKOUT_INVALID_SELECTION);
     }
-    private void validateSelection(List<Long> ids) {
-        if (new HashSet<>(ids).size() != ids.size()) throw new AppException(CheckoutErrorCode.CHECKOUT_INVALID_SELECTION);
+    private boolean matchesContext(CheckoutQuote q,CheckoutOrderRequest request){
+        if(!q.quoteId().equals(request.quoteId())||q.delivery().method()!=request.deliveryMethod()||!q.delivery().destinationAddress().equals(DeliveryPolicy.normalize(request.shippingAddress()))
+            ||!Objects.equals(q.voucherCode(),request.voucherCode())||q.discountAmount()!=request.expectedQuote().discountAmount()||q.shippingFee()!=request.expectedQuote().shippingFee()||q.totalDue()!=request.expectedQuote().totalDue()
+            ||q.items().size()!=request.expectedQuote().items().size())return false;
+        return q.items().stream().allMatch(i->request.expectedQuote().items().stream().anyMatch(e->i.cartItemId().equals(e.cartItemId())&&i.variantId().equals(e.variantId())&&i.quantity()==e.quantity()&&i.unitPrice()==e.unitPrice()));
     }
-    private void validateExpectedSelection(CheckoutOrderRequest request) {
-        var expected = request.expectedQuote().items();
-        var ids = expected.stream().map(CheckoutOrderRequest.ExpectedItem::cartItemId).toList();
-        var variants = expected.stream().map(CheckoutOrderRequest.ExpectedItem::variantId).toList();
-        if (new HashSet<>(ids).size() != ids.size() || new HashSet<>(variants).size() != variants.size()
-            || !new HashSet<>(ids).equals(new HashSet<>(request.cartItemIds())))
-            throw new AppException(CheckoutErrorCode.CHECKOUT_INVALID_SELECTION);
-    }
-    private boolean matchesQuote(CheckoutQuote quote, CheckoutOrderRequest.ExpectedQuote expected) {
-        if (quote.discountAmount() != expected.discountAmount() || quote.totalDue() != expected.totalDue() || quote.items().size() != expected.items().size()) return false;
-        return quote.items().stream().allMatch(item -> expected.items().stream().anyMatch(e ->
-            item.cartItemId().equals(e.cartItemId()) && item.variantId().equals(e.variantId()) && item.quantity() == e.quantity() && item.unitPrice() == e.unitPrice()));
-    }
-    private boolean matchesExisting(OrderResponse order, CheckoutOrderRequest request) {
-        if (!Objects.equals(order.recipientName(), request.recipientName()) || !Objects.equals(order.recipientPhone(), request.recipientPhone())
-            || !Objects.equals(order.shippingAddress(), request.shippingAddress()) || order.paymentMethod() != request.paymentMethod()
-            || !Objects.equals(order.voucherCode(), request.voucherCode()) || order.discountAmount() != request.expectedQuote().discountAmount()
-            || order.totalDue() != request.expectedQuote().totalDue() || order.items().size() != request.expectedQuote().items().size()) return false;
-        return order.items().stream().allMatch(item -> request.expectedQuote().items().stream().anyMatch(e ->
-            item.variantId().equals(e.variantId()) && item.quantity() == e.quantity() && item.unitPrice() == e.unitPrice()));
+    private boolean samePricesAndItems(CheckoutQuote a,CheckoutQuote b){return a.items().equals(b.items())&&a.subtotal()==b.subtotal()&&a.discountAmount()==b.discountAmount()&&a.shippingFee()==b.shippingFee()&&a.totalDue()==b.totalDue()&&Objects.equals(a.voucherCode(),b.voucherCode());}
+    private boolean matchesExisting(OrderResponse order,CheckoutOrderRequest request){
+        return Objects.equals(order.recipientName(),request.recipientName())&&Objects.equals(order.recipientPhone(),request.recipientPhone())&&Objects.equals(order.shippingAddress(),DeliveryPolicy.normalize(request.shippingAddress()))
+            &&order.paymentMethod()==request.paymentMethod()&&order.delivery()!=null&&order.delivery().quoteId().equals(request.quoteId())&&order.delivery().method()==request.deliveryMethod();
     }
 }

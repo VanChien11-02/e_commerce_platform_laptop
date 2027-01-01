@@ -9,7 +9,7 @@ async function api(path,body) {
 function error(message){$('error').textContent=message;$('error').hidden=!message}
 async function action(work){if(acting)return;acting=true;error('');renderDisabled();try{await work();await refresh()}catch(failure){error(failure.message)}finally{acting=false;renderDisabled()}}
 function renderDisabled(){const busy=acting||Boolean(state?.busy)||!state?.ready,gap=state?.scenarios.find(s=>s.id===selected)?.kind==='gap'
-  for(const button of document.querySelectorAll('[data-open],#set-price,#set-stock,#disable,#expire-voucher,#slow-preview,#drop-order'))button.disabled=busy||!state?.batch
+  for(const button of document.querySelectorAll('[data-open],#set-price,#set-stock,#disable,#expire-voucher,#expire-quote,#slow-preview,#drop-order'))button.disabled=busy||!state?.batch
   $('prepare').disabled=busy||gap;$('run').disabled=busy||gap;$('clear-faults').disabled=busy
 }
 function selectCase(id){selected=id;renderCase();renderResult();renderDisabled()}
@@ -45,7 +45,7 @@ function renderTimeline(){const current=state.events.filter(e=>!state.batch||e.r
   $('timeline').replaceChildren(waterfall(current),box);$('faults').textContent=state.faults.length?state.faults.map(f=>`${f.kind}: ${f.method} ${f.path} · còn${f.remaining} lượt`).join(' | '):'Không có fault đang chờ.'
 }
 function renderData(){const root=$('data');root.replaceChildren();if(!state.snapshot)return
-  for(const [name,rows,columns]of [['Giỏ hàng',state.snapshot.cart,[['id','Dòng'],['user_id','Khách'],['variant_id','Variant'],['quantity','SL']]],['Đơn hàng',state.snapshot.orders,[['id','Đơn'],['user_id','Khách'],['status','Trạng thái'],['payment_method','Payment'],['total_due','Tổng thu']]],['Tồn và giá',state.snapshot.stock,[['id','Variant'],['sku','SKU'],['active','Đang bán'],['unit_price','Giá'],['on_hand','Vật lý'],['available_qty','Khả dụng']]]]){const block=text('section','','data-block');block.append(text('h4',name),table(rows,columns));root.append(block)}
+  for(const [name,rows,columns]of [['Giỏ hàng',state.snapshot.cart,[['id','Dòng'],['user_id','Khách'],['variant_id','Variant'],['quantity','SL']]],['Đơn hàng',state.snapshot.orders,[['id','Đơn'],['user_id','Khách'],['status','Trạng thái'],['payment_method','Payment'],['delivery_method','Nhận máy'],['shipping_fee','Phí giao'],['total_due','Tổng thu']]],['Báo giá',state.snapshot.quotes??[],[['id','Quote'],['user_id','Khách'],['expires_at','Hết hạn (DB)'],['order_id','Đã dùng cho đơn']]],['Tồn và giá',state.snapshot.stock,[['id','Variant'],['sku','SKU'],['active','Đang bán'],['unit_price','Giá'],['on_hand','Vật lý'],['available_qty','Khả dụng']]]]){const block=text('section','','data-block');block.append(text('h4',name),table(rows,columns));root.append(block)}
   root.append(text('h4','Voucher / tài khoản'),text('pre',JSON.stringify({voucher:state.snapshot.voucher,users:state.snapshot.users},null,2)))
 }
 function render(){if(!state)return;$('health').textContent=state.ready?'● Lab sẵn sàng':'Đang khởi tạo…';$('busy').hidden=!state.busy;$('busy').textContent=state.busy||''
@@ -65,6 +65,7 @@ $('set-price').addEventListener('click',()=>action(()=>mutate('price',Number($('
 $('set-stock').addEventListener('click',()=>action(()=>mutate('stock',Number($('stock').value))))
 $('disable').addEventListener('click',()=>action(()=>mutate('disable')))
 $('expire-voucher').addEventListener('click',()=>action(()=>mutate('expire-voucher')))
+$('expire-quote').addEventListener('click',()=>action(()=>mutate('quote-expire')))
 $('slow-preview').addEventListener('click',()=>action(()=>api('fault',{method:'POST',path:'/api/v1/checkout/preview',kind:'delay-after',delayMs:1800})))
 $('drop-order').addEventListener('click',()=>action(()=>api('fault',{method:'POST',path:'/api/v1/checkout/orders',kind:'drop-after'})))
 $('clear-faults').addEventListener('click',()=>action(()=>api('clear-faults',{})))

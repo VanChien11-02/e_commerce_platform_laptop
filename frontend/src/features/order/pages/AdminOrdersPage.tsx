@@ -29,9 +29,11 @@ import {
   fetchAdminOrders,
   markReturningOrderAction,
   shipOrderAction,
+  completePickupOrderAction,
 } from '../api'
 import { OrderActionButtons } from '../components/OrderActionButtons'
 import { OrderTimeline } from '../components/OrderTimeline'
+import { OrderDeliverySummary } from '../components/OrderDeliverySummary'
 import { resolveCollectOnDelivery } from '../orderViewModel'
 import type { Order, OrderStatus } from '../types'
 
@@ -44,6 +46,9 @@ export function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | OrderStatus>('ALL')
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [pickupOrder,setPickupOrder]=useState<Order|null>(null)
+  const [pickupPending,setPickupPending]=useState(false)
+  const [pickupError,setPickupError]=useState('')
 
   // Modals for cancel / returning / return inspection
   const [reasonModal, setReasonModal] = useState<{ mode: 'cancel' | 'returning'; order: Order } | null>(null)
@@ -256,6 +261,7 @@ export function AdminOrdersPage() {
                       setReasonModal({ mode: 'returning', order: o })
                     }}
                     onCompleteReturn={() => openReturnInspection(o)}
+                    onPickup={()=>{setPickupError('');setPickupOrder(o)}}
                   />
                 </div>
               ),
@@ -264,6 +270,14 @@ export function AdminOrdersPage() {
         />
       )}
 
+      <Modal open={Boolean(pickupOrder)} onClose={()=>{if(!pickupPending)setPickupOrder(null)}} title="Bàn giao máy tại cửa hàng">
+        {pickupOrder&&<div className="space-y-4 text-sm"><p>Xác nhận khách đã nhận đủ máy theo SKU và cửa hàng đã thu tiền COD:</p>
+          <MoneyText amount={pickupOrder.totalDue} className="text-xl text-blue-700"/>
+          <p className="text-xs text-slate-600">Thao tác xuất kho, ghi nhận đã nhận máy và bắt đầu bảo hành trong cùng giao dịch. Không tạo mã vận đơn.</p>
+          {pickupError&&<ErrorBanner message={pickupError}/>}
+          <Button disabled={pickupPending} onClick={()=>void(async()=>{setPickupPending(true);setPickupError('');try{await completePickupOrderAction(pickupOrder.id);await refreshOrders();toast('Đã bàn giao và thu COD tại cửa hàng.','success');setPickupOrder(null)}catch(failure){setPickupError(normalizeApiError(failure).message)}finally{setPickupPending(false)}})()}>{pickupPending?'Đang hoàn tất…':'Đã giao máy và thu đủ COD'}</Button>
+        </div>}
+      </Modal>
       {/* Detail modal */}
       <Modal
         open={Boolean(selectedOrder)}
@@ -289,6 +303,7 @@ export function AdminOrdersPage() {
                 />
               </p>
             </Card>
+            <OrderDeliverySummary delivery={selectedOrder.delivery}/>
             <div>
               <h4 className="mb-2 font-bold text-slate-900">Phiếu soạn hàng theo SKU</h4>
               <div className="space-y-2">
@@ -308,7 +323,7 @@ export function AdminOrdersPage() {
             </div>
             <div>
               <h4 className="mb-2 font-bold text-slate-900">Lịch sử trạng thái</h4>
-              <OrderTimeline history={selectedOrder.history} />
+              <OrderTimeline history={selectedOrder.history} deliveryMethod={selectedOrder.delivery?.method} />
             </div>
           </div>
         )}

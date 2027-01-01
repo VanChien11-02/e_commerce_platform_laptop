@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mutateBatch, snapshot } from './fixtures.mjs'
-export async function orderInput(batch,name='a',{voucher=false,variantIndex=0,all=false}={}) {
+export async function orderInput(batch,name='a',{voucher=false,variantIndex=0,all=false,method='PICKUP',destination='NEAR'}={}) {
   const session=batch.actors[name].session,cart=await session.get('/cart');assert.equal(cart.status,200)
   const ids=cart.body.filter(line=>all||line.variantId===batch.variants[variantIndex].id).map(line=>line.id)
   const code=voucher?batch.voucher.code:null
-  const quoted=await session.post('/checkout/preview',{cartItemIds:ids,voucherCode:code});assert.equal(quoted.status,200,'Preview phải hợp lệ trước khi tạo lỗi.')
+  const settings=await session.get('/checkout/delivery-settings');assert.equal(settings.status,200)
+  const address=method==='PICKUP'?settings.body.originAddress:settings.body.destinations.find(d=>d.code===destination)?.address
+  const quoted=await session.post('/checkout/preview',{cartItemIds:ids,voucherCode:code,deliveryMethod:method,shippingAddress:address});assert.equal(quoted.status,200,'Preview phải hợp lệ trước khi tạo lỗi.')
   const quote=quoted.body
-  return {requestKey:randomUUID(),cartItemIds:ids,recipientName:`Lab ${name.toUpperCase()}`,recipientPhone:'0901234567',shippingAddress:'Địa chỉ lab — không giao hàng thật',paymentMethod:'COD',voucherCode:code,
-    expectedQuote:{items:quote.items.map(({cartItemId,variantId,quantity,unitPrice})=>({cartItemId,variantId,quantity,unitPrice})),discountAmount:quote.discountAmount,totalDue:quote.totalDue}}
+  return {requestKey:randomUUID(),quoteId:quote.quoteId,deliveryMethod:method,cartItemIds:ids,recipientName:`Lab ${name.toUpperCase()}`,recipientPhone:'0901234567',shippingAddress:quote.delivery.destinationAddress,paymentMethod:'COD',voucherCode:code,
+    expectedQuote:{items:quote.items.map(({cartItemId,variantId,quantity,unitPrice})=>({cartItemId,variantId,quantity,unitPrice})),discountAmount:quote.discountAmount,shippingFee:quote.shippingFee,totalDue:quote.totalDue}}
 }
 const place=(batch,name,input)=>batch.actors[name].session.post('/checkout/orders',input)
 const statusCode=(response,status,code)=>{assert.equal(response.status,status);if(code)assert.equal(response.body?.code,code)}
@@ -59,8 +61,8 @@ export const apiRunners={
     check('Hai COD chờ hợp lệ; chỉ một đơn xác nhận giữ chiếc cuối',{confirmStatuses:replies.map(r=>r.status)})
   },
   async L12({db,batch,check}) {
-    const before=await snapshot(db,batch),input=await orderInput(batch);statusCode(await batch.actors.b.session.post('/checkout/preview',{cartItemIds:input.cartItemIds}),404,'CART_ITEM_NOT_FOUND')
-    statusCode(await place(batch,'b',{...input,requestKey:randomUUID()}),404,'CART_ITEM_NOT_FOUND')
+    const before=await snapshot(db,batch),input=await orderInput(batch);statusCode(await batch.actors.b.session.post('/checkout/preview',{cartItemIds:input.cartItemIds,deliveryMethod:input.deliveryMethod,shippingAddress:input.shippingAddress}),404,'CART_ITEM_NOT_FOUND')
+    statusCode(await place(batch,'b',{...input,requestKey:randomUUID()}),404,'CHECKOUT_QUOTE_NOT_FOUND')
     for(const field of ['userId','subtotal','shippingFee'])statusCode(await place(batch,'a',{...input,[field]:1}),400)
     const after=await snapshot(db,batch);assert.deepEqual(after.cart,before.cart);assert.deepEqual(after.orders,before.orders)
     check('B bị chặn cả preview và POST chốt đơn; giỏ hai khách không đổi')

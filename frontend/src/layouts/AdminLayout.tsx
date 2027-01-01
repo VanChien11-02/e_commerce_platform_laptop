@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { canOpenVoucherAdmin } from '../features/voucher/adminVoucherAccess'
+import { canOpenOrderAdmin } from '../features/order/adminOrderAccess'
 import { useAuth } from '../shared/auth/AuthContext'
 import { mockStore } from '../shared/mock/mockStore'
 import { useStoreVersion } from '../shared/mock/useMockStore'
@@ -69,6 +70,7 @@ export function AdminLayout() {
         <nav className="space-y-1 p-3 text-sm">
           {ADMIN_NAV.filter(item => item.to === '/admin/vouchers'
             ? canOpenVoucherAdmin()
+            : item.to === '/admin/orders' ? canOpenOrderAdmin()
             : demo || item.to === '/admin/users').map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}

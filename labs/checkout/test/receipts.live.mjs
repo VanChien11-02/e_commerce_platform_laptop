@@ -15,6 +15,6 @@ test('L10 receipt proves the displayed quantity was actually committed and remov
 })
 test('L12 receipt includes a rejected final-order POST by B and unchanged carts',()=>{
   const result=report.results.find(r=>r.caseId==='L12');assert.equal(result.status,'passed')
-  assert.ok(result.timeline.some(e=>e.actor==='b'&&e.method==='POST'&&e.path==='/api/v1/checkout/orders'&&e.status===404&&e.code==='CART_ITEM_NOT_FOUND'),'Phải thử quyền sở hữu ở POST chốt đơn.')
+  assert.ok(result.timeline.some(e=>e.actor==='b'&&e.method==='POST'&&e.path==='/api/v1/checkout/orders'&&e.status===404&&e.code==='CHECKOUT_QUOTE_NOT_FOUND'),'Phải thử quyền sở hữu quote ở POST chốt đơn.')
   assert.deepEqual(result.after.cart,result.before.cart);assert.deepEqual(result.after.orders,result.before.orders)
 })

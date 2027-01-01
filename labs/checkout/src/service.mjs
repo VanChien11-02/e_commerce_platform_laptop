@@ -4,10 +4,12 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { prepareBatch, publicBatch, mutateBatch, snapshot } from './fixtures.mjs'
 import { scenarios, requireRunnable } from './scenarios.mjs'
-import { apiRunners } from './api-runners.mjs'
-import { browserRunners } from './browser-runners.mjs'
+import { apiRunners as baselineApiRunners } from './api-runners.mjs'
+import { browserRunners as baselineBrowserRunners } from './browser-runners.mjs'
+import { deliveryApiRunners, deliveryBrowserRunners } from './delivery-runners.mjs'
 import { routeFixtures, sampleDeliveryOptions } from './shipping-fixtures.mjs'
 import { runtimeRoot } from './config.mjs'
+const apiRunners={...baselineApiRunners,...deliveryApiRunners},browserRunners={...baselineBrowserRunners,...deliveryBrowserRunners}
 export class LabService {
   constructor({db,browsers,origin,evidenceRoot=path.join(runtimeRoot,'evidence')}){this.db=db;this.browsers=browsers;this.origin=origin;this.evidenceRoot=evidenceRoot;this.batch=null;this.busy=null;this.job=null;this.results=[];this.gateway=null;this.initializing=true;this.lastError=null}
   idle(){if(this.busy||this.initializing)throw new Error('LAB_BUSY')}
@@ -34,7 +36,7 @@ export class LabService {
   async execute(caseId,headed) {
     const result={caseId,title:requireRunnable(caseId).title,expected:requireRunnable(caseId).expected,status:'running',startedAt:new Date().toISOString(),checks:[],evidenceDirectory:`${caseId}-${randomUUID().slice(0,8)}`}
     const evidence=path.join(this.evidenceRoot,result.evidenceDirectory),start=this.gateway.events.at(-1)?.id||0
-    this.results.unshift(result);this.results=this.results.slice(0,24)
+    this.results.unshift(result);this.results=this.results.slice(0,32)
     try {
       await mkdir(evidence,{recursive:true})
       const batch=await this.seed(caseId);result.batchId=batch.id
@@ -59,7 +61,7 @@ export class LabService {
   }
   async state() {
     return {ready:!this.initializing,busy:this.busy,lastError:this.lastError,batch:publicBatch(this.batch),scenarios,results:this.results,events:this.gateway.events.slice(-200),faults:this.gateway.faults.snapshot(),
-      snapshot:this.batch?await snapshot(this.db,this.batch):null,routeFixtures,google:{configured:false,label:'Mô phỏng — chưa gọi Google; phí chưa áp vào đơn'},origin:this.origin}
+      snapshot:this.batch?await snapshot(this.db,this.batch):null,routeFixtures,google:{configured:false,label:'Tuyến đường mô phỏng; backend chốt và lưu phí vào đơn'},origin:this.origin}
   }
   async control({path:route,method,body}) {
     if(route==='state'&&method==='GET')return this.state()

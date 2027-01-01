@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class CheckoutPostgresIT extends SessionHttpTestSupport {
     private static final String ROOT = "/api/v1/checkout";
+    private static final String ORIGIN = "227 Nguyễn Văn Cừ, TP.HCM";
     private MockHttpServletResponse a, b, admin;
     private long buyer, variant, otherVariant, line, otherLine;
     private String code;
@@ -53,15 +54,17 @@ class CheckoutPostgresIT extends SessionHttpTestSupport {
         return request.secure(true).cookie(csrf).header(HEADER, csrf.getValue()).header("Authorization", "Bearer " + access(actor)).contentType("application/json");
     }
     private ResultActions preview(MockHttpServletResponse actor, long id, String voucher) throws Exception {
-        return mvc.perform(as(post(ROOT + "/preview"), actor).content(json.writeValueAsBytes(Map.of("cartItemIds", List.of(id), "voucherCode", voucher))));
+        return mvc.perform(as(post(ROOT + "/preview"), actor).content(json.writeValueAsBytes(Map.of("cartItemIds", List.of(id), "voucherCode", voucher,"deliveryMethod","PICKUP","shippingAddress",ORIGIN))));
     }
     private ObjectNode request(MockHttpServletResponse actor, long id, String voucher) throws Exception {
         JsonNode quote = body(preview(actor, id, voucher).andExpect(status().isOk()).andReturn().getResponse());
         var input = json.createObjectNode();
         input.put("requestKey", UUID.randomUUID().toString()); input.putArray("cartItemIds").add(id);
+        input.put("quoteId",quote.path("quoteId").asText());input.put("deliveryMethod","PICKUP");
         input.put("recipientName", "  Nguyễn An  "); input.put("recipientPhone", "0901234567");
-        input.put("shippingAddress", "  123 Đường A, TP.HCM  "); input.put("paymentMethod", "COD"); input.put("voucherCode", voucher);
+        input.put("shippingAddress", "  "+ORIGIN+"  "); input.put("paymentMethod", "COD"); input.put("voucherCode", voucher);
         var expected = input.putObject("expectedQuote"); expected.put("discountAmount", quote.path("discountAmount").asLong()); expected.put("totalDue", quote.path("totalDue").asLong());
+        expected.put("shippingFee",quote.path("shippingFee").asLong());
         var items = expected.putArray("items");
         for (var item : quote.path("items")) {
             var row = items.addObject();
@@ -88,7 +91,7 @@ class CheckoutPostgresIT extends SessionHttpTestSupport {
         var order = body(place(a, input).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"))
             .andExpect(jsonPath("$.paymentStatus").value("UNPAID")).andReturn().getResponse());
         assertThat(order.path("recipientName").asText()).isEqualTo("Nguyễn An");
-        assertThat(order.path("shippingAddress").asText()).isEqualTo("123 Đường A, TP.HCM");
+        assertThat(order.path("shippingAddress").asText()).isEqualTo(ORIGIN);
         assertThat(order.path("items").get(0).path("unitPrice").asLong()).isEqualTo(20000000);
         assertThat(order.path("items").get(0).path("warrantyMonths").asInt()).isEqualTo(24);
         assertThat(order.path("history").size()).isEqualTo(1);
@@ -181,9 +184,10 @@ class CheckoutPostgresIT extends SessionHttpTestSupport {
     @Test void multipleSelectedLinesArePricedTogetherAndExpectedSelectionMustMatch() throws Exception {
         var input = request(a,line,code); input.withArray("cartItemIds").add(otherLine);
         place(a,input).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CHECKOUT_INVALID_SELECTION")); cartUnchanged();
-        var preview = body(mvc.perform(as(post(ROOT+"/preview"),a).content(json.writeValueAsBytes(Map.of("cartItemIds",List.of(line,otherLine),"voucherCode",code))))
+        var preview = body(mvc.perform(as(post(ROOT+"/preview"),a).content(json.writeValueAsBytes(Map.of("cartItemIds",List.of(line,otherLine),"voucherCode",code,"deliveryMethod","PICKUP","shippingAddress",ORIGIN))))
             .andExpect(status().isOk()).andExpect(jsonPath("$.subtotal").value(58000000)).andReturn().getResponse());
         var expected = (ObjectNode) input.get("expectedQuote"); expected.put("totalDue",57000000);
+        input.put("quoteId",preview.path("quoteId").asText());
         var rows = expected.putArray("items");
         for (var item : preview.path("items")) {
             var row = rows.addObject(); for (String name : List.of("cartItemId","variantId","quantity","unitPrice")) row.set(name,item.get(name));

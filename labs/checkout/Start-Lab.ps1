@@ -77,6 +77,7 @@ if (-not (Get-OwnedListener 'backend' 18081 $jarSnapshot)) {
 $childEnvironment=@{
     DB_URL=$settings.dbUrl;DB_USERNAME=$settings.dbUser;DB_PASSWORD=$settings.dbPassword
     SERVER_ADDRESS='127.0.0.2';SERVER_PORT='18081';SPRING_PROFILES_ACTIVE='dev,demo'
+    DELIVERY_PROVIDER='FIXTURE'
     JWT_PRIVATE_KEY_PATH='';JWT_PUBLIC_KEY_PATH='';API_DOCS_ENABLED='true';MAIL_ENABLED='false'
     DEMO_ADMIN_PASSWORD=$settings.demoPasswords.admin;DEMO_CUSTOMER_A_PASSWORD=$settings.demoPasswords.customerA;DEMO_CUSTOMER_B_PASSWORD=$settings.demoPasswords.customerB
     VITE_REAL_MODULES='auth,user,cart,voucher,checkout,order';API_TARGET='http://127.0.0.2:18081'

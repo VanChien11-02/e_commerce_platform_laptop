@@ -68,7 +68,7 @@ export function CartPage() {
           onUpdateQty={quantity => action.mutate({ kind: 'update', id: line.id, quantity })}
           onRemove={() => action.mutate({ kind: 'delete', id: line.id })} />)}</div>
         <div className="lg:col-span-4"><CartSummary itemCount={itemCount} subtotal={subtotal} hasStockIssue={hasStockIssue}
-          checkoutEnabled={canOpenCheckout()} allowItemSelection={!demo && lines.some(line => line.active && line.availableQty >= line.quantity && line.lineTotal !== null)} /></div>
+          checkoutEnabled={canOpenCheckout()} shippingQuoted={!demo} allowItemSelection={!demo && lines.some(line => line.active && line.availableQty >= line.quantity && line.lineTotal !== null)} /></div>
       </div>)}
     {!demo && <CartProductPicker key={pickerOpen ? 'open' : 'closed'} open={pickerOpen} busy={action.isPending} error={error}
       onClose={() => { if (!action.isPending) { setPickerOpen(false); action.reset() } }}
