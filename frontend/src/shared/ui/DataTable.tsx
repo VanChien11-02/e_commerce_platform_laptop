@@ -46,7 +46,7 @@ export function DataTable<T>({
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.map(row => (
-              <tr key={rowKey(row)} className="hover:bg-slate-50/70">
+              <tr key={rowKey(row)} className="transition-colors duration-150 hover:bg-slate-50/80">
                 {columns.map(col => (
                   <td
                     key={col.key}

@@ -20,7 +20,7 @@ import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { normalizeApiError } from '../shared/api/httpClient'
 import { canOpen } from '../shared/auth/moduleAccess'
 import { useStoreVersion } from '../shared/mock/useMockStore'
-import { Badge, Button, Card, ErrorBanner, MoneyText, OrderStatusPill, SkuTag } from '../shared/ui'
+import { Badge, Button, Card, DashboardSkeleton, ErrorBanner, MoneyText, OrderStatusPill, SkuTag } from '../shared/ui'
 import {
   buildBusinessAnalyticsCsv,
   computeDashboardAnalytics,
@@ -136,47 +136,45 @@ export function AdminDashboardPage() {
       )}
 
       {isLoading && !firstError ? (
-        <p role="status" className="py-12 text-center text-sm text-slate-500">
-          Đang tải số liệu vận hành...
-        </p>
+        <DashboardSkeleton label="Đang tải số liệu vận hành..." />
       ) : (
         <>
           {/* 4 KPI Cards */}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Card className="p-4 space-y-1">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+              <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>Đơn QR chờ đối chiếu</span>
                 <QrCode size={16} className="text-amber-600" />
               </div>
               <div className="font-code text-2xl font-extrabold text-amber-600">{pendingQrOrders.length}</div>
-              <p className="text-[11px] text-slate-400">Ưu tiên hạn giữ 30 phút gần nhất</p>
+              <p className="text-[11px] text-slate-500">Ưu tiên hạn giữ 30 phút gần nhất</p>
             </Card>
 
             <Card className="p-4 space-y-1">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+              <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>Đơn COD chờ xác nhận</span>
                 <PackageCheck size={16} className="text-blue-600" />
               </div>
               <div className="font-code text-2xl font-extrabold text-blue-700">{pendingCodOrders.length}</div>
-              <p className="text-[11px] text-slate-400">Chưa giữ máy cho đến khi xác nhận</p>
+              <p className="text-[11px] text-slate-500">Chưa giữ máy cho đến khi xác nhận</p>
             </Card>
 
             <Card className="p-4 space-y-1">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+              <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>SKU sắp hết / hết bán (≤ 1)</span>
                 <Warehouse size={16} className="text-rose-600" />
               </div>
               <div className="font-code text-2xl font-extrabold text-rose-600">{lowStockSkus.length}</div>
-              <p className="text-[11px] text-slate-400">Kiểm tra phần đang giữ trước khi nhập</p>
+              <p className="text-[11px] text-slate-500">Kiểm tra phần đang giữ trước khi nhập</p>
             </Card>
 
             <Card className="p-4 space-y-1">
-              <div className="flex items-center justify-between text-xs text-slate-500">
+              <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>Thực thu ròng (COD + QR)</span>
                 <Clock size={16} className="text-emerald-600" />
               </div>
               <MoneyText amount={netCollected} className="text-xl text-emerald-700" />
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-500">
                 COD đã giao: {codCollected.toLocaleString('vi-VN')} đ · QR: {qrNetCollected.toLocaleString('vi-VN')} đ
               </p>
             </Card>

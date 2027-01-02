@@ -34,17 +34,17 @@ export function CartItemRow({ line, onUpdateQty, onRemove, busy = false, linkToP
       {line.lineTotal === null ? <span className="text-sm text-amber-800">Cần kiểm tra lại giá</span>
         : <MoneyText amount={line.lineTotal} className="text-base text-blue-700" />}
       <div className="flex items-center gap-2">
-        <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
+        <div className="inline-flex items-center overflow-hidden rounded-lg border border-slate-300 bg-white">
           <button type="button" aria-label={'Giảm số lượng ' + line.sku}
             disabled={busy || line.quantity <= 1 || !line.active || line.quantity - 1 > line.availableQty}
-            onClick={() => onUpdateQty(line.quantity - 1)} className="px-2.5 py-1 text-sm disabled:opacity-40">−</button>
+            onClick={() => onUpdateQty(line.quantity - 1)} className="cursor-pointer px-2.5 py-1 text-sm font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">−</button>
           <span className="font-code w-8 text-center text-xs font-bold">{line.quantity}</span>
           <button type="button" aria-label={'Tăng số lượng ' + line.sku}
             disabled={busy || !line.active || line.quantity >= safeQuantity || line.lineTotal === null}
-            onClick={() => onUpdateQty(line.quantity + 1)} className="px-2.5 py-1 text-sm disabled:opacity-40">+</button>
+            onClick={() => onUpdateQty(line.quantity + 1)} className="cursor-pointer px-2.5 py-1 text-sm font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">+</button>
         </div>
         <button type="button" onClick={onRemove} disabled={busy} aria-label={'Xóa ' + line.sku + ' khỏi giỏ'}
-          className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:text-rose-600 disabled:opacity-40"><Trash2 size={16} /></button>
+          className="cursor-pointer rounded-lg border border-slate-200 p-1.5 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={16} /></button>
       </div>
     </div>
   </div>

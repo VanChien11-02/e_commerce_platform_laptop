@@ -203,12 +203,20 @@ export function StudioLaptopHero({ showPromo }: { showPromo: boolean }) {
   }
 
   return (
-    <section ref={trackRef} className="studio-track" aria-label="Laptop nổi bật">
+    <section
+      ref={trackRef}
+      className="studio-track"
+      aria-label="Laptop nổi bật"
+      onKeyDown={event => {
+        if (event.key === 'ArrowLeft') switchSlide(-1)
+        if (event.key === 'ArrowRight') switchSlide(1)
+      }}
+    >
       <div ref={stageRef} className="studio-stage" data-sku={slide.sku}>
         <div className="studio-layout container-app">
           {showPromo && <PromoTicket />}
           <div className="studio-copy">
-            <div aria-live="polite" aria-atomic="true">
+            <div key={slide.sku} className="studio-copy-swap" aria-live="polite" aria-atomic="true">
               <div className="studio-label">Laptop nổi bật <span>/</span> {slide.sku}</div>
               <h1>{slide.productName}</h1>
               <p className="studio-description">{slide.description}</p>

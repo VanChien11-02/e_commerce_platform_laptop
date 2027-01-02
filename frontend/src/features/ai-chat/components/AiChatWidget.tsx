@@ -107,6 +107,7 @@ export function AiChatWidget() {
 
   const [config, setConfig] = useState<AiChatConfig>(DEFAULT_CONFIG)
   const [configLoaded, setConfigLoaded] = useState(false)
+  const [configReachable, setConfigReachable] = useState<boolean | null>(null)
   const [open, setOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(1)
   const [sessionId, setSessionId] = useState<string | null>(initial.current.sessionId)
@@ -132,16 +133,34 @@ export function AiChatWidget() {
       .then(data => {
         if (!active) return
         setConfig(data)
+        setConfigReachable(true)
         setConfigLoaded(true)
       })
       .catch(() => {
         if (!active) return
+        setConfigReachable(false)
         setConfigLoaded(true)
       })
     return () => {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const handleEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [open])
+
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 96)}px`
+  }, [input, open])
 
   useEffect(() => {
     writePersistedState({ sessionId, messages })
@@ -305,6 +324,10 @@ export function AiChatWidget() {
   }
 
   const bottomClass = hasDemoBar ? 'bottom-16' : 'bottom-4 sm:bottom-5'
+  const panelHeightClass = hasDemoBar
+    ? 'h-[min(calc(100dvh-var(--store-header,104px)-9rem),540px)]'
+    : 'h-[min(calc(100dvh-var(--store-header,104px)-6rem),580px)]'
+  const isOnline = configReachable !== false
 
   return (
     <div className={`fixed right-3 sm:right-5 ${bottomClass} z-50 flex flex-col items-end`}>
@@ -312,7 +335,7 @@ export function AiChatWidget() {
       {open && (
         <section
           aria-label="Cửa sổ trò chuyện Laptop AI Assistant"
-          className="ai-chat-panel-enter mb-3 flex h-[min(calc(100dvh-6rem),640px)] w-[min(calc(100vw-1.5rem),420px)] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl shadow-slate-900/20"
+          className={`ai-chat-panel-enter mb-3 flex ${panelHeightClass} w-[min(calc(100vw-1.5rem),420px)] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl shadow-slate-900/20`}
         >
           {/* Header */}
           <header className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#081224] via-[#0f2140] to-[#143060] px-4 py-3 text-white">
@@ -320,16 +343,20 @@ export function AiChatWidget() {
               <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-md shadow-blue-500/30">
                 <Bot size={20} />
                 <span
-                  className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-[#081224] bg-emerald-400"
-                  title="Online"
+                  className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-[#081224] ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                  title={isOnline ? 'Online' : 'Chưa kết nối máy chủ AI'}
                 />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h2 className="truncate text-sm font-extrabold tracking-tight">{config.assistantName}</h2>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                    Online
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      isOnline ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-200'
+                    }`}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                    {isOnline ? 'Online' : 'Ngoại tuyến'}
                   </span>
                 </div>
                 <p className="truncate text-[11px] text-sky-200/90">{config.assistantSubtitle}</p>
@@ -682,7 +709,7 @@ export function AiChatWidget() {
         {!open && unreadCount > 0 && (
           <span
             aria-label={`${unreadCount} thông báo mới`}
-            className="font-code absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[10px] font-extrabold text-white shadow-xs"
+            className="font-code absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[10px] font-extrabold text-white shadow-xs"
           >
             {unreadCount}
           </span>

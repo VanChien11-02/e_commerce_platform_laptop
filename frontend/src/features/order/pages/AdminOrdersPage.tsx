@@ -13,6 +13,7 @@ import {
   Card,
   DataTable,
   ErrorBanner,
+  ListSkeleton,
   Modal,
   MoneyText,
   OrderStatusPill,
@@ -38,6 +39,17 @@ import { OrderTimeline } from '../components/OrderTimeline'
 import { OrderDeliverySummary } from '../components/OrderDeliverySummary'
 import { resolveCollectOnDelivery } from '../orderViewModel'
 import type { Order, OrderStatus } from '../types'
+
+const ADMIN_ORDER_STATUS_TABS: Array<{ value: 'ALL' | OrderStatus; label: string }> = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'PENDING', label: 'Chờ xác nhận' },
+  { value: 'CONFIRMED', label: 'Đã xác nhận' },
+  { value: 'SHIPPING', label: 'Đang giao' },
+  { value: 'RETURNING', label: 'Chờ hàng về' },
+  { value: 'RETURNED', label: 'Đã nhận lại' },
+  { value: 'DELIVERED', label: 'Đã giao' },
+  { value: 'CANCELLED', label: 'Đã hủy' },
+]
 
 export function AdminOrdersPage() {
   const storeVersion = useStoreVersion()
@@ -159,16 +171,16 @@ export function AdminOrdersPage() {
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {(['ALL', 'PENDING', 'CONFIRMED', 'SHIPPING', 'RETURNING', 'RETURNED', 'DELIVERED', 'CANCELLED'] as const).map(st => (
-            <Button key={st} size="sm" variant={statusFilter === st ? 'primary' : 'outline'} onClick={() => setStatusFilter(st)}>
-              {st === 'ALL' ? 'Tất cả' : st}
+          {ADMIN_ORDER_STATUS_TABS.map(tab => (
+            <Button key={tab.value} size="sm" variant={statusFilter === tab.value ? 'primary' : 'outline'} onClick={() => setStatusFilter(tab.value)}>
+              {tab.label}
             </Button>
           ))}
         </div>
       </div>
 
       {isLoading ? (
-        <p role="status" className="text-sm text-slate-500">Đang tải danh sách đơn hàng…</p>
+        <ListSkeleton rows={4} label="Đang tải danh sách đơn hàng…" />
       ) : (
         <DataTable
           rows={orders}
@@ -189,7 +201,7 @@ export function AdminOrdersPage() {
                   <p className="text-xs text-slate-600">
                     {o.recipientName} · <span className="font-code">{o.recipientPhone}</span>
                   </p>
-                  <p className="text-[11px] text-slate-400">{formatDateTimeVN(o.createdAt)}</p>
+                  <p className="text-[11px] text-slate-500">{formatDateTimeVN(o.createdAt)}</p>
                 </div>
               ),
             },

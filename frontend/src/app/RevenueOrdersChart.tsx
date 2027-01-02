@@ -27,7 +27,7 @@ export function RevenueOrdersChart({ series }: { series: DailyRevenuePoint[] }) 
   const width = 680
   const height = 220
   const padLeft = 52
-  const padRight = 36
+  const padRight = 46
   const padTop = 18
   const padBottom = 34
   const plotW = width - padLeft - padRight
@@ -111,10 +111,10 @@ export function RevenueOrdersChart({ series }: { series: DailyRevenuePoint[] }) 
           ))}
 
           {/* Right axis max order label */}
-          <text x={width - padRight + 6} y={padTop + 4} fontSize="10" fill="#d97706">
-            {maxOrders}đ
+          <text x={width - padRight + 6} y={padTop + 4} fontSize="10" fill="#b45309" fontWeight="600">
+            {maxOrders} đơn
           </text>
-          <text x={width - padRight + 6} y={padTop + plotH + 4} fontSize="10" fill="#94a3b8">
+          <text x={width - padRight + 6} y={padTop + plotH + 4} fontSize="10" fill="#64748b">
             0
           </text>
 
@@ -138,6 +138,7 @@ export function RevenueOrdersChart({ series }: { series: DailyRevenuePoint[] }) 
                   width={barWidth}
                   height={Math.max(2, barH)}
                   rx={4}
+                  className="transition-colors duration-150"
                   fill={point.netGoodsRevenue > 0 ? (isSelected ? '#1d4ed8' : '#3b82f6') : '#e2e8f0'}
                 >
                   <title>

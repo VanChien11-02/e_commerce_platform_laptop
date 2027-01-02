@@ -46,8 +46,22 @@ export function AdminLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   useEffect(() => {
-    window.scrollTo(0, 0)
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
   }, [pathname])
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawerOpen(false)
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [drawerOpen])
 
   const demo = isModuleMockEnabled('auth')
   const visibleNav = ADMIN_NAV.filter(item => adminPageEnabled(item.to))
@@ -83,7 +97,7 @@ export function AdminLayout() {
           </span>
         </div>
 
-        <nav className="space-y-1 p-3 text-sm">
+        <nav className="space-y-0.5 p-3 text-sm">
           {visibleNav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -91,7 +105,7 @@ export function AdminLayout() {
               end={end}
               onClick={() => setDrawerOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+                `flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
@@ -118,18 +132,18 @@ export function AdminLayout() {
         </nav>
       </div>
 
-      {demo && <div className="border-t border-slate-800 p-4 text-xs text-slate-400 space-y-3">
-        <div className="rounded-xl bg-slate-900/90 p-3 border border-slate-800">
+      {demo && <div className="border-t border-slate-800 p-3.5 text-xs text-slate-300 space-y-2.5">
+        <div className="rounded-xl bg-slate-900/90 p-2.5 border border-slate-800">
           <div className="flex items-center gap-1.5 text-sky-300 font-semibold">
             <Clock size={13} /> {formatVnClockLabel()}
           </div>
-          <p className="mt-1 text-[11px]">
+          <p className="mt-1 text-[11px] text-slate-300">
             {qrOpen ? 'Đang trong khung nhận QR (08:00–20:30)' : 'Ngoài giờ nhận QR (chỉ nhận COD)'}
           </p>
         </div>
         <Link
           to="/"
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 py-2 font-semibold text-slate-200 hover:border-sky-400 hover:text-white"
+          className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 py-2 font-semibold text-slate-200 transition hover:border-sky-400 hover:text-white"
         >
           <ArrowLeft size={14} /> Xem Cửa hàng
         </Link>
@@ -140,17 +154,17 @@ export function AdminLayout() {
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 bg-[#081224] lg:block">{navContent}</aside>
+      <aside className="hidden w-64 shrink-0 bg-[#081224] lg:sticky lg:top-0 lg:block lg:h-screen">{navContent}</aside>
 
       {/* Mobile Drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-64 bg-[#081224] shadow-2xl">{navContent}</div>
+        <div role="dialog" aria-modal="true" aria-label="Menu quản trị" className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="ui-drawer-enter w-64 bg-[#081224] shadow-2xl">{navContent}</div>
           <button
             type="button"
             aria-label="Đóng menu"
             onClick={() => setDrawerOpen(false)}
-            className="flex-1 bg-slate-950/60"
+            className="ui-backdrop-enter flex-1 bg-slate-950/60"
           />
         </div>
       )}
@@ -183,7 +197,7 @@ export function AdminLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">
+        <main className={`flex-1 p-4 sm:p-6 ${demo ? 'pb-20' : ''}`}>
           <Outlet />
         </main>
       </div>

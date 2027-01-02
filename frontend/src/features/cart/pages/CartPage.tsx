@@ -6,7 +6,7 @@ import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
-import { Button, EmptyState, ErrorBanner, useToast } from '../../../shared/ui'
+import { Button, EmptyState, ErrorBanner, ListSkeleton, useToast } from '../../../shared/ui'
 import { addCartItem, cartQueryKey, deleteCartItem, fetchCart, updateCartItemQty } from '../api'
 import { canOpenCheckout } from '../cartAccess'
 import { summarizeCart } from '../cartSummary'
@@ -54,7 +54,7 @@ export function CartPage() {
         <p className="mt-1 text-sm text-slate-600">Giỏ hàng chưa giữ máy. Giá và số lượng có thể bán được cập nhật theo từng SKU.</p></div>
       {!demo && <Button disabled={action.isPending} onClick={() => { action.reset(); setPickerOpen(true) }}>Thêm laptop</Button>}
     </div>
-    {cart.isLoading && <p role="status">Đang tải giỏ hàng…</p>}
+    {cart.isLoading && <ListSkeleton rows={3} label="Đang tải giỏ hàng…" />}
     {cart.error && <div className="space-y-2"><ErrorBanner message={normalizeApiError(cart.error).message} />
       <Button variant="outline" onClick={() => void cart.refetch()}>Thử lại</Button></div>}
     {error && !pickerOpen && <ErrorBanner message={error.message + (error.fieldErrors?.quantity ? ' ' + error.fieldErrors.quantity : '')} onDismiss={() => action.reset()} />}

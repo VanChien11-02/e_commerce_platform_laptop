@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
-import { Button, EmptyState, ErrorBanner } from '../../../shared/ui'
+import { Button, EmptyState, ErrorBanner, ProductGridSkeleton } from '../../../shared/ui'
 import {
   fetchCatalogMetadata,
   fetchCatalogProducts,
@@ -58,9 +58,18 @@ export function ProductListPage() {
   const loadingProducts = !isMock && productsQuery.isPending
   const loadError = !isMock ? (metadataQuery.error ?? productsQuery.error) : null
 
+  const handleFilterChange = (next: CatalogFilter) => {
+    setFilter(next)
+    const params = new URLSearchParams()
+    if (next.q) params.set('q', next.q)
+    if (next.ramGb) params.set('ram', String(next.ramGb))
+    if (next.ssdGb) params.set('ssd', String(next.ssdGb))
+    setSearchParams(params, { replace: true })
+  }
+
   const handleReset = () => {
     setFilter({ sort: 'price_asc' })
-    setSearchParams({})
+    setSearchParams({}, { replace: true })
   }
 
   return (
@@ -75,22 +84,22 @@ export function ProductListPage() {
         <div className="flex flex-wrap gap-2 text-xs">
           <Button
             size="sm"
-            variant={filter.ramGb === 32 && !filter.ssdGb ? 'primary' : 'outline'}
-            onClick={() => setFilter({ ramGb: 32, sort: 'price_asc' })}
+            variant={filter.ramGb === 32 && !filter.ssdGb && !filter.maxPrice ? 'primary' : 'outline'}
+            onClick={() => handleFilterChange({ ramGb: 32, sort: 'price_asc' })}
           >
             Thử: RAM 32 GB
           </Button>
           <Button
             size="sm"
             variant={filter.ramGb === 32 && filter.maxPrice === 17_000_000 ? 'primary' : 'outline'}
-            onClick={() => setFilter({ ramGb: 32, maxPrice: 17_000_000, sort: 'price_asc' })}
+            onClick={() => handleFilterChange({ ramGb: 32, maxPrice: 17_000_000, sort: 'price_asc' })}
           >
             Thử: RAM 32 GB &amp; &lt; 17tr
           </Button>
           <Button
             size="sm"
             variant={filter.ramGb === 32 && filter.ssdGb === 1024 ? 'primary' : 'outline'}
-            onClick={() => setFilter({ ramGb: 32, ssdGb: 1024, sort: 'price_asc' })}
+            onClick={() => handleFilterChange({ ramGb: 32, ssdGb: 1024, sort: 'price_asc' })}
           >
             Thử: RAM 32 GB + SSD 1 TB
           </Button>
@@ -101,7 +110,7 @@ export function ProductListPage() {
         filter={filter}
         metadata={metadata}
         totalMatches={matches.length}
-        onChange={setFilter}
+        onChange={handleFilterChange}
         onReset={handleReset}
       />
 
@@ -122,7 +131,7 @@ export function ProductListPage() {
           </Button>
         </div>
       ) : loadingProducts ? (
-        <p className="py-12 text-center text-xs text-slate-500">Đang tải danh sách laptop...</p>
+        <ProductGridSkeleton label="Đang tải danh sách laptop..." />
       ) : matches.length === 0 ? (
         <EmptyState
           title="Không tìm thấy laptop khớp đồng thời mọi điều kiện"
@@ -130,7 +139,11 @@ export function ProductListPage() {
           action={<Button onClick={handleReset}>Bỏ toàn bộ điều kiện lọc</Button>}
         />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          className={`grid gap-5 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-3 ${
+            !isMock && productsQuery.isPlaceholderData && productsQuery.isFetching ? 'opacity-65' : ''
+          }`}
+        >
           {matches.map(m => (
             <ProductCard key={m.productId} match={m} />
           ))}
