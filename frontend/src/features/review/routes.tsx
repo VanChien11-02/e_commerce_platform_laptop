@@ -7,7 +7,7 @@ export const reviewRoutes: RouteObject[] = [
   {
     path: '/orders/:id/review',
     element: (
-      <RequireCustomer>
+      <RequireCustomer feature="orderReview">
         <ReviewPage />
       </RequireCustomer>
     ),

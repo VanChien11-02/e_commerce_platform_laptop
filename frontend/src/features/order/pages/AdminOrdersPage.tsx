@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { canOpen } from '../../../shared/auth/moduleAccess'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import {
   Badge,
@@ -32,6 +33,7 @@ import {
   completePickupOrderAction,
 } from '../api'
 import { OrderActionButtons } from '../components/OrderActionButtons'
+import { OrderMoneyBreakdown } from '../components/OrderMoneyBreakdown'
 import { OrderTimeline } from '../components/OrderTimeline'
 import { OrderDeliverySummary } from '../components/OrderDeliverySummary'
 import { resolveCollectOnDelivery } from '../orderViewModel'
@@ -134,11 +136,13 @@ export function AdminOrdersPage() {
             Mặc định ưu tiên đơn chờ xác nhận lâu nhất và đơn chờ hàng quay về. Mỗi đơn chỉ hiện thao tác hợp lệ tiếp theo.
           </p>
         </div>
-        <Link to="/admin/payments">
-          <Button size="sm" variant="outline">
-            Mở hàng đợi đối soát QR →
-          </Button>
-        </Link>
+        {canOpen('payment') && (
+          <Link to="/admin/payments">
+            <Button size="sm" variant="outline">
+              Mở hàng đợi đối soát QR →
+            </Button>
+          </Link>
+        )}
       </div>
 
       {loadError && <ErrorBanner message={normalizeApiError(loadError).message} />}
@@ -155,7 +159,7 @@ export function AdminOrdersPage() {
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {(['ALL', 'PENDING', 'CONFIRMED', 'SHIPPING', 'RETURNING', 'DELIVERED', 'CANCELLED'] as const).map(st => (
+          {(['ALL', 'PENDING', 'CONFIRMED', 'SHIPPING', 'RETURNING', 'RETURNED', 'DELIVERED', 'CANCELLED'] as const).map(st => (
             <Button key={st} size="sm" variant={statusFilter === st ? 'primary' : 'outline'} onClick={() => setStatusFilter(st)}>
               {st === 'ALL' ? 'Tất cả' : st}
             </Button>
@@ -241,6 +245,7 @@ export function AdminOrdersPage() {
                       )
                     }
                     onCancel={() => {
+                      setModalError('')
                       setReasonText('')
                       setReasonModal({ mode: 'cancel', order: o })
                     }}
@@ -257,6 +262,7 @@ export function AdminOrdersPage() {
                       )
                     }
                     onReturning={() => {
+                      setModalError('')
                       setReasonText('')
                       setReasonModal({ mode: 'returning', order: o })
                     }}
@@ -302,6 +308,7 @@ export function AdminOrdersPage() {
                   className="text-blue-700"
                 />
               </p>
+              <OrderMoneyBreakdown money={selectedOrder.money} variant="inline" />
             </Card>
             <OrderDeliverySummary delivery={selectedOrder.delivery}/>
             <div>
@@ -364,11 +371,11 @@ export function AdminOrdersPage() {
                 const { mode, order } = reasonModal
                 try {
                   if (mode === 'cancel') {
-                    await cancelAdminOrderAction(order.id, admin.id, reasonText || 'Quản trị viên hủy đơn')
+                    await cancelAdminOrderAction(order.id, admin.id, reasonText.trim() || 'Quản trị viên hủy đơn')
                     await refreshOrders()
                     toast(`Đã hủy đơn ${order.orderCode}.`, 'success')
                   } else {
-                    await markReturningOrderAction(order.id, admin.id, reasonText || 'Khách từ chối nhận')
+                    await markReturningOrderAction(order.id, admin.id, reasonText.trim() || 'Khách từ chối nhận')
                     await refreshOrders()
                     toast(`Đã chuyển đơn ${order.orderCode} sang Chờ hàng về.`, 'success')
                   }

@@ -27,6 +27,10 @@ try{
   expectStatus(await admin.session.post('/admin/vouchers',{code:voucher,discountType:'FIXED',discountValue:300000,maxDiscount:null,minOrderSubtotal:15000000,usageLimit:10,usageLimitPerUser:2,startsAt:new Date(Date.now()-86400000).toISOString(),endsAt:new Date(Date.now()+7*86400000).toISOString(),active:true}),201)
   const context=await browser.newContext({viewport:{width:1400,height:1000}}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message))
   await page.goto(config.origin+'/login?redirect=%2Fcart');await page.locator('input[name=email]').fill(customer.email);await page.locator('input[name=password]').fill(customer.password);await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.waitForURL(config.origin+'/cart')
+  await page.goto(config.origin+'/products/dell-a15-gen13?sku=A15-32');await page.getByRole('heading',{name:/^Dell A15 Gen 13 — 32 GB/}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).count(),0)
+  assert.equal((await customer.session.get('/cart')).body.length,0)
+  await page.getByRole('link',{name:'Chọn laptop trong giỏ',exact:true}).click();await page.waitForURL(config.origin+'/cart')
   for(const variant of [a32,a16t]){
     await page.getByRole('button',{name:'Thêm laptop',exact:true}).click();await page.getByLabel('Mẫu laptop',{exact:true}).selectOption('dell-a15-gen13')
     await page.locator('#cart-variant option').filter({hasText:variant.sku+' ·'}).waitFor({state:'attached'});await page.getByLabel('Cấu hình',{exact:true}).selectOption(String(variant.id));await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();await page.getByRole('heading',{name:'Thêm laptop vào giỏ',exact:true}).waitFor({state:'hidden'})

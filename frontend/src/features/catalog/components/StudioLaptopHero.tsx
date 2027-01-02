@@ -86,7 +86,7 @@ function PromoTicket() {
   )
 }
 
-export function StudioLaptopHero() {
+export function StudioLaptopHero({ showPromo }: { showPromo: boolean }) {
   useStoreVersion()
   const [index, setIndex] = useState(0)
   const { variants, products, cpus } = mockStore.getState()
@@ -111,7 +111,7 @@ export function StudioLaptopHero() {
     <section ref={trackRef} className="studio-track" aria-label="Laptop nổi bật">
       <div ref={stageRef} className="studio-stage" data-sku={variant.sku}>
         <div className="studio-layout container-app">
-          <PromoTicket />
+          {showPromo && <PromoTicket />}
           <div className="studio-copy">
             <div aria-live="polite" aria-atomic="true">
               <div className="studio-label">Laptop nổi bật <span>/</span> {variant.sku}</div>

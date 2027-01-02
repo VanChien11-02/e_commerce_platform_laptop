@@ -1,6 +1,6 @@
 # Bàn giao TV1 · Tài khoản, xác thực và phân quyền
 
-Nhánh `feature/tv1-backend` · [Kết quả theo từng đợt nghiệm thu](NGHIEM-THU.md)
+[Kết quả theo từng đợt nghiệm thu](NGHIEM-THU.md) · [Cấu hình frontend sau #7](../HUONG-DAN-TICH-HOP-API-FRONTEND.md#2-cấu-hình-module)
 
 ## Task 11 · Lỗi API và đổi mật khẩu
 
@@ -8,17 +8,17 @@ Nhánh `feature/tv1-backend` · [Kết quả theo từng đợt nghiệm thu](NG
 - [PasswordChange](../../backend/src/main/java/com/laptopstore/user/service/PasswordChange.java) dùng chung cho đổi mật khẩu khi đăng nhập và đặt lại qua OTP. Sau khi xác minh mật khẩu hiện tại hoặc quyền đặt lại, User so sánh mật khẩu mới đã chuẩn hóa với hash đang lưu trên bản ghi đã khóa. Trùng mật khẩu trả 400 `PASSWORD_SAME_AS_CURRENT`, giữ hash, phiên và quyền đặt lại. Thành công mới cập nhật hash và phát sự kiện thu hồi quyền. Không lưu lịch sử mật khẩu và không thêm migration.
 - Khi xác minh OTP thất bại, service trả kết quả để lưu số lần sai trước khi controller ném `AppException`. Khi mật khẩu trùng, service có thể ném lỗi ngay vì không có thay đổi nào cần lưu.
 
-TV1 đã kết nối giao diện tài khoản với 14 thao tác API trên PostgreSQL. Có thể kiểm tra đăng ký, đăng nhập, hồ sơ, quyền quản trị và khôi phục mật khẩu qua email. **Ngừng tài khoản đang hoạt động còn chờ TV3 và TV4** cung cấp dữ liệu đơn hàng và khoản hoàn. Trong lúc chưa xác minh được giao dịch, hệ thống giữ nguyên tài khoản và các phiên.
+TV1 đã kết nối giao diện tài khoản với 14 thao tác API trên PostgreSQL. Có thể kiểm tra đăng ký, đăng nhập, hồ sơ, quyền quản trị và khôi phục mật khẩu qua email. Khi ngừng khách, backend đã dùng [hai bộ kiểm tra của TV3 và TV4](PHOI-HOP.md#điều-kiện-ngừng-khách-hàng), kể cả khi frontend chỉ mở `auth,user`.
 
 [Chạy bằng Docker](README.md) · [Biên bản kiểm thử](NGHIEM-THU.md) · [Bàn giao TV2–TV5](PHOI-HOP.md) · [Hợp đồng API](../HUONG-DAN-TICH-HOP-API-FRONTEND.md) · [Nâng cấp dữ liệu](../TV1-MIGRATION.md)
 
 ## 1. Chạy thử trên máy thành viên
 
 1. Dùng Docker Desktop và một database riêng. Nếu dùng dữ liệu cũ, sao lưu trước khi khởi động. Không nạp thêm `schema.sql` vào database do Flyway quản lý.
-2. Theo [hướng dẫn khởi động](README.md#1-khởi-động-docker), bật `VITE_REAL_MODULES=auth,user`. Profile `dev` cho phép tự đăng ký. Dùng `dev,demo` và đặt ba mật khẩu cục bộ nếu cần hai khách mẫu và một admin. Tài khoản mẫu đã có sẽ giữ mật khẩu hiện tại.
-3. Kiểm tra [health trực tiếp](http://localhost:8080/api/v1/health) và [qua Vite](http://localhost:5173/api/v1/health). Cả hai phải trả `{"status":"UP"}`. Đối chiếu thêm lịch sử Flyway V1–V5. Health không xác nhận gửi thư hay kết nối database.
+2. Theo [hướng dẫn khởi động](README.md#1-khởi-động-docker), dùng cấu hình mặc định `auth,user`. Profile `dev` cho phép tự đăng ký. Dùng `dev,demo` và đặt ba mật khẩu cục bộ nếu cần hai khách mẫu và một admin. Tài khoản mẫu đã có sẽ giữ mật khẩu hiện tại.
+3. Kiểm tra [health trực tiếp](http://localhost:8080/api/v1/health) và [qua Vite](http://localhost:5173/api/v1/health). Cả hai phải trả `{"status":"UP"}`. Đối chiếu thêm lịch sử Flyway V1–V6. Health không xác nhận gửi thư hay kết nối database.
 4. Mở [đăng nhập](http://localhost:5173/login) bằng hai hồ sơ trình duyệt độc lập để thử hai phiên. Dùng [quản lý tài khoản](http://localhost:5173/admin/users) để kiểm tra quyền ADMIN.
-5. Gửi thư mặc định tắt. Muốn thử [quên mật khẩu](http://localhost:5173/forgot-password), làm theo [cấu hình Gmail](README.md#4-khôi-phục-mật-khẩu-qua-gmail) và đăng ký một địa chỉ nhận thư do người thử kiểm soát. Các địa chỉ `@example.test` chỉ dành cho dữ liệu mẫu.
+5. Gửi thư mặc định tắt. Muốn thử [quên mật khẩu](http://localhost:5173/forgot-password), làm theo [cấu hình SMTP](README.md#4-khôi-phục-mật-khẩu-qua-gmail) và đăng ký một địa chỉ nhận thư do người thử kiểm soát. Đợt nghiệm thu #7 chỉ dùng máy chủ SMTP thử. Các địa chỉ `@example.test` chỉ dành cho dữ liệu mẫu.
 
 ### Giao diện trên điện thoại
 
@@ -46,7 +46,7 @@ Tiền tố chung là `/api/v1`. Trước thao tác ghi, gọi `GET /health` đ�
 | Đổi mật khẩu | `PUT /users/me/password` | 204, mật khẩu hiện tại phải đúng. Các phiên cũ mất hiệu lực. |
 | Danh sách khách | `GET /admin/users` | ADMIN tìm kiếm, lọc, phân trang. CUSTOMER nhận 403. |
 | Chi tiết khách | `GET /admin/users/{id}` | ADMIN đọc đúng khách được chọn. |
-| Ngừng tài khoản | `DELETE /admin/users/{id}` | Khi thiếu kiểm tra giao dịch, trả 503 `ACCOUNT_CHECK_UNAVAILABLE` và không thay đổi dữ liệu. |
+| Ngừng tài khoản | `DELETE /admin/users/{id}` | 204 nếu đủ điều kiện. 409 khi còn đơn đang xử lý hoặc khoản chờ hoàn. 503 `ACCOUNT_CHECK_UNAVAILABLE` khi không kiểm tra được. |
 | Khôi phục | `POST /admin/users/{id}/restore` | 204 với khách đã ngừng. Phiên cũ vẫn bị thu hồi. |
 
 Ví dụ yêu cầu mã dùng `POST /api/v1/auth/forgot-password` với JSON sau.
@@ -73,8 +73,8 @@ Ví dụ trên chỉ kiểm tra phản hồi API. Thay địa chỉ mẫu khi th
 |---|---|
 | TV1 và người review | Đối chiếu [kết quả nghiệm thu](NGHIEM-THU.md), chạy [collection 11 yêu cầu](../postman/TV1.postman_collection.json) trên dữ liệu thử và kiểm tra riêng ba API email. Chờ job **Build and test** của commit mới nhất đạt trước khi merge. |
 | TV2 | Kiểm tra chủ giỏ hàng, voucher và checkout với hai khách khác nhau. |
-| TV3 và TV4 | Cung cấp `OrderReader` và `RefundReader`. Thử cả lúc còn giao dịch, đã giải quyết xong và dịch vụ kiểm tra không khả dụng. |
-| TV4 và TV5 | Thống nhất thứ tự migration trước khi chạy chung. [PR #3 của TV5](https://github.com/VanChien11-02/e_commerce_platform_laptop/pull/3) cũng có V2. Kiểm tra lịch sử từng môi trường trước khi xử lý và giữ nguyên migration đã áp dụng. |
+| TV3 và TV4 | Kiểm tra `OrderReader` và `RefundReader`. Thử cả lúc còn giao dịch, đã giải quyết xong và dịch vụ kiểm tra không khả dụng. |
+| TV4 và TV5 | Kiểm tra lịch sử Flyway V1–V6, giữ nguyên migration đã áp dụng và thống nhất số phiên bản tiếp theo. |
 | TV5 | Kiểm tra quyền xem danh mục công khai, quyền nhập kho và danh tính người ghi kho. |
 
 Xem [ma trận phối hợp](PHOI-HOP.md) để kiểm tra quyền sở hữu dữ liệu và các trường hợp xử lý đồng thời. Kết quả của nhánh TV1 chưa thay thế nghiệm thu liên module.

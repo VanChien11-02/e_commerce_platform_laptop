@@ -41,7 +41,7 @@ it('preserves only an owner-scoped UUID through reload and removes only that own
   expect([...map.values()]).toEqual([id]); expect(() => saveAttempt(1,'req-123',storage)).toThrow()
 })
 it.each([
-  ['', true, true], ['auth,user,cart', false, false], ['checkout', false, true],
+  ['', true, true], ['auth,user,cart', false, false], ['checkout', false, false],
   ['auth,user,cart,voucher,checkout,order', true, true], ['auth,user,cart,checkout,order', false, true],
 ])('gates checkout/order consistently for %s', (modules, checkout, orders) => {
   vi.stubEnv('VITE_USE_MOCK', 'true'); vi.stubEnv('VITE_REAL_MODULES', modules)

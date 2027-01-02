@@ -58,6 +58,23 @@ export function RealOrderPaymentPage(){
     <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-extrabold text-slate-900">Thanh toán QR · {detail.orderCode}</h1><OrderStatusPill status={detail.status as OrderStatus}/><PaymentStatusPill status={detail.paymentStatus as PaymentStatus}/></div>
     {query.error&&<ErrorBanner message={'Chưa cập nhật được trạng thái. Tạm khóa thao tác thanh toán. '+normalizeApiError(query.error).message}/>}
     {error&&<ErrorBanner message={error}/>}{notice&&<p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-950">{notice}</p>}
+    <section aria-labelledby="payment-money-title"><Card className="space-y-3 p-5">
+      <h2 id="payment-money-title" className="font-bold">Đối chiếu và hoàn tiền</h2>
+      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <div><dt>Đã đối chiếu</dt><dd><MoneyText amount={detail.money.received}/></dd></div>
+        <div><dt>Đang chờ hoàn</dt><dd><MoneyText amount={detail.money.refundPending}/></dd></div>
+        <div><dt>Đã hoàn</dt><dd><MoneyText amount={detail.money.refunded}/></dd></div>
+      </dl>
+      {detail.matchedTransactions.map(tx=><div key={tx.id} className="space-y-1 border-t border-slate-100 pt-2 text-xs">
+        <p className="break-all">Giao dịch: {tx.bankReference}</p><MoneyText amount={tx.amount}/>
+        <p>Ghi có: {formatDateTimeVN(tx.creditedAt)}</p>
+        {tx.refundAmount>0&&<p>Khoản hoàn: <MoneyText amount={tx.refundAmount}/> · {tx.refundStatus}</p>}
+        {tx.refundReference&&<p className="break-all">Mã hoàn: {tx.refundReference}</p>}
+        {tx.refundedAt&&<p>Ngày hoàn: {formatDateTimeVN(tx.refundedAt)}</p>}
+        {tx.note&&<p className="break-words">{tx.note}</p>}
+      </div>)}
+      <p className="text-xs text-slate-500">Khoản thu và hoàn do cửa hàng đối chiếu; báo đã chuyển không xác nhận tiền.</p>
+    </Card></section>
     <div className="grid gap-6 lg:grid-cols-12"><div className="space-y-4 lg:col-span-8">
       {detail.paymentMethod!=='QR'?<Card className="p-5">Đơn COD không có yêu cầu chuyển khoản QR.</Card>:<>
         <Card className="space-y-3 p-5">

@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { canOpen } from '../../../shared/auth/moduleAccess'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import {
   Badge,
@@ -21,6 +22,7 @@ import {
 } from '../../../shared/ui'
 import { formatDateTimeVN } from '../../../shared/utils/format'
 import { cancelOrderAction, fetchOrderById } from '../api'
+import { OrderMoneyBreakdown } from '../components/OrderMoneyBreakdown'
 import { OrderTimeline } from '../components/OrderTimeline'
 import { OrderDeliverySummary } from '../components/OrderDeliverySummary'
 import { WarrantyCard } from '../components/WarrantyCard'
@@ -115,7 +117,7 @@ export function OrderDetailPage() {
   const handleCancel = async () => {
     setError('')
     try {
-      await cancelOrderAction(order.id, user.id, cancelReason || 'Khách hàng tự hủy trước xác nhận')
+      await cancelOrderAction(order.id, user.id, cancelReason.trim() || 'Khách hàng tự hủy trước xác nhận')
       await queryClient.invalidateQueries({ queryKey: ['orders'] })
       setCancelOpen(false)
       toast(`Đã hủy đơn ${order.orderCode}.`, 'info')
@@ -141,14 +143,14 @@ export function OrderDetailPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {order.paymentMethod === 'QR' && (
+          {canOpen('payment') && order.paymentMethod === 'QR' && (
             <Link to={`/orders/${order.id}/payment`}>
               <Button variant={order.status === 'PENDING' ? 'primary' : 'outline'}>
                 <QrCode size={15} /> Thông tin thanh toán QR
               </Button>
             </Link>
           )}
-          {order.status === 'DELIVERED' && (
+          {canOpen('orderReview') && order.status === 'DELIVERED' && (
             <Link to={`/orders/${order.id}/review`}>
               <Button variant="primary">
                 <Star size={15} /> Đánh giá đơn hàng
@@ -156,7 +158,7 @@ export function OrderDetailPage() {
             </Link>
           )}
           {canCustomerCancel && (
-            <Button variant="danger" onClick={() => setCancelOpen(true)}>
+            <Button variant="danger" onClick={() => { setCancelReason(''); setError(''); setCancelOpen(true) }}>
               Hủy đơn
             </Button>
           )}
@@ -222,6 +224,7 @@ export function OrderDetailPage() {
                 <span>Thu hộ khi giao</span>
                 <MoneyText amount={collectOnDelivery} className="text-slate-900" />
               </div>
+              <OrderMoneyBreakdown money={order.money} variant="summary" />
             </div>
           </Card>
 

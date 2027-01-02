@@ -1,25 +1,57 @@
-import { ArrowRight, Clock, ShieldCheck, Truck } from 'lucide-react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { ArrowRight, Clock, Eye, ShieldCheck, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { mockStore } from '../../../shared/mock/mockStore'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
+import { useAuth } from '../../../shared/auth/AuthContext'
+import { canOpen } from '../../../shared/auth/moduleAccess'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
-import { Button, Card, EmptyState } from '../../../shared/ui'
+import { Button, Card, EmptyState, ErrorBanner } from '../../../shared/ui'
+import {
+  fetchCatalogMetadata,
+  fetchCatalogProducts,
+  readMockCatalogMetadataSync,
+  readMockCatalogProductsSync,
+} from '../api'
 import { FilterBar } from '../components/FilterBar'
 import { ProductCard } from '../components/ProductCard'
 import { StudioLaptopHero } from '../components/StudioLaptopHero'
 import type { CatalogFilter } from '../types'
+import { EMPTY_CATALOG_METADATA, canCustomerShop, catalogQueryKeys, formatApiError } from '../viewModel'
 
 export function HomePage() {
   useStoreVersion()
+  const { user } = useAuth()
+  const isMock = isModuleMockEnabled('catalog')
+  const showCheckout = user?.role !== 'ADMIN' && canOpen('checkout')
+  const showPromo = showCheckout && isModuleMockEnabled('auth') && canOpen('voucher')
+  const showPayment = showCheckout && canOpen('payment')
+  const canShop = canCustomerShop(canOpen('cart'), user?.role)
   const [filter, setFilter] = useState<CatalogFilter>({ sort: 'price_asc' })
-  const matches = mockStore.filterCatalogProducts(filter)
+
+  const metadataQuery = useQuery({
+    queryKey: catalogQueryKeys.metadata,
+    queryFn: fetchCatalogMetadata,
+    enabled: !isMock,
+    staleTime: 60_000,
+  })
+  const productsQuery = useQuery({
+    queryKey: catalogQueryKeys.products(filter),
+    queryFn: () => fetchCatalogProducts(filter),
+    enabled: !isMock,
+    placeholderData: keepPreviousData,
+  })
+
+  const metadata = isMock ? readMockCatalogMetadataSync() : (metadataQuery.data ?? EMPTY_CATALOG_METADATA)
+  const matches = isMock ? readMockCatalogProductsSync(filter) : (productsQuery.data ?? [])
+  const loadingProducts = !isMock && productsQuery.isPending
+  const loadError = !isMock ? (metadataQuery.error ?? productsQuery.error) : null
 
   return (
     <div>
-      <StudioLaptopHero />
+      <StudioLaptopHero showPromo={showPromo} />
 
       <div id="home-catalog" className="container-app scroll-mt-(--store-header) space-y-8 py-8">
-        {/* Quick trust strip */}
         <div className="grid gap-3 sm:grid-cols-3">
           <Card className="flex items-start gap-3 p-4">
             <span className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
@@ -32,11 +64,21 @@ export function HomePage() {
           </Card>
           <Card className="flex items-start gap-3 p-4">
             <span className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
-              <Clock size={20} />
+              {canShop && showPayment ? <Clock size={20} /> : <Eye size={20} />}
             </span>
             <div className="text-xs">
-              <p className="font-bold text-slate-900">COD cả ngày · QR 08:00–20:30</p>
-              <p className="mt-0.5 text-slate-600">QR giữ máy 30 phút sau khi khóa đủ kho. COD giữ khi xác nhận.</p>
+              <p className="font-bold text-slate-900">
+                {canShop && showPayment
+                  ? 'COD cả ngày · QR 08:00–20:30'
+                  : isMock
+                    ? 'Danh mục mẫu · chỉ xem'
+                    : 'Danh mục sản phẩm · chỉ xem'}
+              </p>
+              <p className="mt-0.5 text-slate-600">
+                {canShop && showPayment
+                  ? 'QR giữ máy 30 phút sau khi khóa đủ kho. COD giữ khi xác nhận.'
+                  : 'Lọc theo RAM và SSD, sau đó chọn máy để xem cấu hình và giá tham khảo.'}
+              </p>
             </div>
           </Card>
           <Card className="flex items-start gap-3 p-4">
@@ -65,12 +107,31 @@ export function HomePage() {
 
           <FilterBar
             filter={filter}
+            metadata={metadata}
             totalMatches={matches.length}
             onChange={setFilter}
             onReset={() => setFilter({ sort: 'price_asc' })}
           />
 
-          {matches.length === 0 ? (
+          {loadError ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex-1">
+                <ErrorBanner message={formatApiError(loadError)} />
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void metadataQuery.refetch()
+                  void productsQuery.refetch()
+                }}
+              >
+                Thử lại
+              </Button>
+            </div>
+          ) : loadingProducts ? (
+            <p className="py-10 text-center text-xs text-slate-500">Đang tải danh sách laptop...</p>
+          ) : matches.length === 0 ? (
             <EmptyState
               title="Không có cấu hình nào thỏa đồng thời tất cả điều kiện"
               description="Các tiêu chí lọc vẫn được giữ nguyên để bạn gỡ từng điều kiện — cửa hàng không hiển thị giá của phiên bản khác cấu hình."
@@ -83,7 +144,7 @@ export function HomePage() {
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {matches.map(m => (
-                <ProductCard key={m.product.id} match={m} />
+                <ProductCard key={m.productId} match={m} />
               ))}
             </div>
           )}

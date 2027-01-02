@@ -4,6 +4,8 @@ Phần TV2 đã có giỏ theo tài khoản/SKU, quản trị voucher, báo giá
 
 [Hợp đồng API hiện tại và ví dụ đầy đủ](API.md) · [Nguồn báo cáo Archify](report.archify.md) · [Phân công TV2](../PHAN-CONG-THANH-VIEN.md)
 
+**[Đồng bộ main trước push](SYNC-MAIN.md):** đã ghép các cập nhật TV1/TV3/TV4/TV5, giữ menu/route chung và UI admin đối soát/catalog/inventory mới. Số kiểm thử và giới hạn của lần ghép được ghi riêng; các kết quả increment bên dưới giữ mốc lịch sử.
+
 ## Kết quả có thể quan sát
 
 | Phần | Hành vi đã triển khai |
@@ -104,7 +106,7 @@ Log local ngoài Git: `../.tools/handoff-full-verify.log`, `handoff-frontend.log
 
 Review độc lập cuối đã đọc toàn bộ thay đổi,15 ảnh và log kiểm chứng; không ghi nhận Critical/Important/Minor. Preview chính đã khôi phục, backend UP và frontend200. Kết quả review này là cơ sở bàn giao local, không thay phê duyệt/CI trên PR.
 
-Báo cáo Archify đã qua kiểm tra cấu trúc, trình duyệt và hiển thị sáng/tối; phần trích mã/test/API gắn commit `a673905`. Nguồn ở `report.archify.md`; bản HTML local ngoài Git tại `../.archify/explainer-tv2-handoff-20270102/ban-giao-tv2.html` tính từ repo. Không cần mạng để đọc sơ đồ và các đoạn mã đã nhúng.
+Báo cáo Archify có nguồn ở `report.archify.md`; bản HTML local ngoài Git tại `../.archify/explainer-tv2-handoff-20270102/ban-giao-tv2.html` tính từ repo. Khi dựng lại, phần trích mã/test/API gắn commit đang bàn giao; receipt kiểm cấu trúc/trình duyệt/hiển thị nằm cùng thư mục `.archify` ngoài Git. Không cần mạng để đọc sơ đồ và các đoạn mã đã nhúng. Xem `SYNC-MAIN.md` cho số kiểm thử sau đồng bộ; bản trước đồng bộ gắn commit `a673905` là lịch sử.
 
 ## Bàn giao theo thành viên và triển khai
 
@@ -120,7 +122,7 @@ Báo cáo Archify đã qua kiểm tra cấu trúc, trình duyệt và hiển th�
 ## Giới hạn còn lại cần nói rõ khi bảo vệ
 
 - Google đã có code/config/contract tests, chưa có Cloud project/key/billing và chưa nghiệm thu tuyến Việt Nam thật. Chỉ bật GOOGLE sau các bước ở [báo cáo Google](../tv2-google-delivery/README.md).
-- QR và tài khoản là minh họa đồ án, không quét/chuyển tiền thật. API đối chiếu đã nối; toàn bộ màn hình admin đối soát/hoàn tiền TV4 là phạm vi riêng.
+- QR và tài khoản là minh họa đồ án, không quét/chuyển tiền thật. Lần đồng bộ mới đã ghép UI admin đối soát/hoàn tiền TV4 từ main; chi tiết nghiệm thu xem ghi chú đồng bộ và tài liệu TV4.
 - Bảng phí/ETA là chính sách mẫu cần nhóm chốt. Quote đã dùng được giữ cho replay; `lastRun` chỉ trong bộ nhớ từng tiến trình, chưa phải audit log bền vững.
 - Trang catalog/inventory tổng thể thuộc phối hợp TV1/TV5; mua thật đi từ giỏ. Lab và runner QR trong console lab đang tạm bỏ qua theo yêu cầu.
 - Build còn cảnh báo bundle trên500kB. Không coi kết quả local là bằng chứng đã qua remote CI/merge.

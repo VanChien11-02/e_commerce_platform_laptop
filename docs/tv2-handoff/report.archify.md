@@ -6,7 +6,7 @@ TV2 đã có luồng mua hàng bằng API thật từ **giỏ theo SKU đến đ
 - Checkout và ngừng tài khoản đã kiểm ở cả hai thứ tự lấy khóa.[](source:acceptance)
 - QR cập nhật tại hai mốc hạn, giữ nguyên hạn do server cấp.[](source:payment)
 
-@answer scope="Nhánh TV2 · 02/01/2027 · nghiệm thu local · chưa push" span=12
+@answer scope="Nhánh TV2 · 02/01/2027 · đã đồng bộ main · nghiệm thu local" span=12
 @meta locale=en style=clean quality_profile=showcase feedback_links=false
 @source checkout title="Checkout: replay, kiểm lại quote và tạo đơn nguyên tử" path=backend/src/main/java/com/laptopstore/checkout/service/CheckoutService.java lines=44:80
 @source acceptance title="Nghiệm thu HTTP thật và tranh chấp tài khoản" path=backend/src/test/java/com/laptopstore/checkout/Tv2HandoffPostgresIT.java lines=88:162
@@ -75,7 +75,7 @@ Hai ca mới dùng endpoint checkout và bộ đọc đơn/hoàn tiền thật, 
 
 ## Phạm vi nào đã được kiểm? {#scope}
 
-Lượt cuối qua238 unit và213 integration backend,169 frontend và13 nhóm browser. Build và Compose config thành công; JAR không chứa server/clock thử.
+Lượt đồng bộ main qua238 unit và214 integration backend,287 frontend và13 nhóm browser. Build thành công; đã kiểm thêm UI admin TV4, khối tiền khách và catalog thật vào giỏ. Các lượt trước đã kiểm Compose config và JAR không chứa server/clock thử.
 
 | Hạng mục | Trạng thái |
 | --- | --- |
@@ -84,11 +84,13 @@ Lượt cuối qua238 unit và213 integration backend,169 frontend và13 nhóm b
 | Google | Đã kiểm với upstream HTTP local; chưa nghiệm thu Google thật |
 | Dọn quote và bảng phí | Đã kiểm cutoff, batch, khóa dòng, worker đồng thời |
 | QR ngân hàng | Hình minh họa đồ án; không chuyển tiền thật |
-| UI đối soát/hoàn tiền, catalog tổng thể | Phối hợp riêng với TV1/TV4/TV5 |
+| UI đối soát/hoàn tiền, catalog và inventory | Đã ghép từ main của TV1/TV4/TV5; mua thật qua bộ chọn trong giỏ |
 
 Bảng phí và ETA vẫn là chính sách mẫu cần nhóm chốt. Console lab đang tạm bỏ qua. Nghiệm thu local không thay thế CI và review PR của nhóm.
 
-Lượt frontend đầu timeout5 giây ở adminOrderAccess.test.ts khi import router; chạy lại cùng code/test qua169 ca. Bộ test vẫn nhạy với import lạnh; build còn cảnh báo bundle789kB.
+Menu và route dùng chung chính sách TV1 sau đồng bộ. Trang QR giữ xử lý lỗi/hạn của TV2 và có số liệu đối chiếu/hoàn tiền TV4; không dùng dữ liệu giỏ mẫu cho ID catalog thật.
+
+Lượt trước từng timeout khi import router lạnh. Lượt ghép này chạy riêng sau backend, qua287 ca với timeout mặc định; build còn cảnh báo bundle846kB. Review không có lỗi chặn; Minor còn lại là chưa in nội dung từng giao dịch trên trang khách.
 
 ## Review và chạy lại thế nào? {#review}
 

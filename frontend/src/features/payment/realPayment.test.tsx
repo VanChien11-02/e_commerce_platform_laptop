@@ -10,6 +10,7 @@ import type {PaymentDetail} from './types'
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllEnvs()})
 const detail={orderId:42,orderCode:'DH42',status:'PENDING',paymentMethod:'QR',paymentStatus:'UNPAID',serverNow:'2027-01-02T03:00:00Z',payBy:'2027-01-02T03:15:00Z',holdUntil:'2027-01-02T03:30:00Z',reportedAt:null,qrVisible:true,canReport:true,canCancelUnpaid:true,requestStartedAt:1000} as PaymentDetail
 it('reads real payment DTO with a request-start clock and sends report without claiming it is an Order',async()=>{
+  vi.stubEnv('VITE_REAL_MODULES','auth,user,order,payment')
   let now=1000;vi.spyOn(performance,'now').mockImplementation(()=>now)
   const get=vi.spyOn(httpClient,'get').mockImplementation(async()=>{now=4000;return {data:detail} as never})
   const response=await fetchOrderPaymentDetail(42);expect(get).toHaveBeenCalledWith('/orders/42/payment');expect(response.requestStartedAt).toBe(1000)
@@ -40,7 +41,7 @@ it('includes transit time and fails closed when data is stale or server denies a
 })
 it('does not invite another transfer for paid, cancelled, expired or mismatched-money orders',()=>{
   expect(paymentState({...detail,status:'CONFIRMED',paymentStatus:'PAID'},5000000,true)).toMatchObject({state:'paid',showQr:false,canReport:false})
-  for(const change of [{status:'CANCELLED'},{paymentStatus:'EXPIRED'},{paymentStatus:'REVIEW_REQUIRED'}])expect(paymentState({...detail,...change},0,true).showQr).toBe(false)
+  for(const change of [{status:'CANCELLED'},{paymentStatus:'EXPIRED'},{paymentStatus:'REVIEW_REQUIRED'}] as const)expect(paymentState({...detail,...change},0,true).showQr).toBe(false)
 })
 it('shows payment choices with server availability and retains a selected QR when unavailable',()=>{
   const html=renderToStaticMarkup(<PaymentSelector method="QR" qrEnabled={false} busy={false} onChange={()=>{}} />)

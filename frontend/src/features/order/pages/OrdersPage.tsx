@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { canOpen } from '../../../shared/auth/moduleAccess'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import { Badge, Button, Card, EmptyState, ErrorBanner, MoneyText, OrderStatusPill, PaymentStatusPill, SkuTag } from '../../../shared/ui'
 import { formatDateTimeVN } from '../../../shared/utils/format'
@@ -16,6 +17,8 @@ const FILTER_TABS: Array<{ value: 'ALL' | OrderStatus; label: string }> = [
   { value: 'PENDING', label: 'Chờ xác nhận' },
   { value: 'CONFIRMED', label: 'Đã xác nhận' },
   { value: 'SHIPPING', label: 'Đang giao' },
+  { value: 'RETURNING', label: 'Chờ hàng về' },
+  { value: 'RETURNED', label: 'Đã hoàn hàng' },
   { value: 'DELIVERED', label: 'Đã giao' },
   { value: 'CANCELLED', label: 'Đã hủy' },
 ]
@@ -33,13 +36,17 @@ export function OrdersPage() {
   })
 
   if (!user) return null
+  const showPayment = canOpen('payment')
+  const showReview = canOpen('orderReview')
 
   return (
     <div className="container-app space-y-6 py-8">
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900">Đơn hàng của tôi</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Theo dõi trạng thái giao nhận, mở lại mã QR còn hạn, tra thời hạn bảo hành và gửi đánh giá sau khi nhận máy.
+          Theo dõi trạng thái giao nhận và tra thời hạn bảo hành.
+          {showPayment && ' Bạn có thể mở lại mã QR còn hạn.'}
+          {showReview && ' Bạn có thể gửi đánh giá sau khi nhận máy.'}
         </p>
       </div>
 
@@ -64,10 +71,10 @@ export function OrdersPage() {
         <EmptyState
           icon={<Package size={24} />}
           title="Chưa có đơn hàng nào ở trạng thái này"
-          description="Khi bạn đặt mua laptop, đơn hàng sẽ hiển thị đầy đủ tại đây."
+          description="Bạn có thể chọn trạng thái khác hoặc xem danh mục laptop."
           action={
             <Link to="/products">
-              <Button>Mua sắm ngay</Button>
+              <Button>Xem danh mục laptop</Button>
             </Link>
           }
         />
@@ -104,14 +111,14 @@ export function OrdersPage() {
                   {order.voucherCode && <span className="ml-2 text-emerald-700">(Mã {order.voucherCode})</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {order.paymentMethod === 'QR' && order.status === 'PENDING' && (
+                  {showPayment && order.paymentMethod === 'QR' && order.status === 'PENDING' && (
                     <Link to={`/orders/${order.id}/payment`}>
                       <Button size="sm" variant="primary">
                         <QrCode size={14} /> Mở thanh toán QR
                       </Button>
                     </Link>
                   )}
-                  {order.status === 'DELIVERED' && (
+                  {showReview && order.status === 'DELIVERED' && (
                     <Link to={`/orders/${order.id}/review`}>
                       <Button size="sm" variant="outline">
                         <Star size={14} /> Đánh giá

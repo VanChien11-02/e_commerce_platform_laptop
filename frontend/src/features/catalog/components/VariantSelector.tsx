@@ -1,14 +1,6 @@
 import { MoneyText, SkuTag } from '../../../shared/ui'
 import { formatSsd } from '../../../shared/utils/format'
-import type { ProductVariant, SkuInventory } from '../types'
-
-export interface VariantOption extends ProductVariant {
-  price: number
-  cpuModel: string
-  gpuModel: string
-  gpuType: 'INTEGRATED' | 'DEDICATED'
-  inventory: SkuInventory
-}
+import type { PublicVariantItem } from '../types'
 
 /**
  * TV5 · Bộ chọn cấu hình nguyên bộ (mỗi nút là một SKU đầy đủ — không tách dropdown RAM/SSD rời).
@@ -18,11 +10,11 @@ export function VariantSelector({
   selectedSku,
   onSelect,
 }: {
-  variants: VariantOption[]
+  variants: PublicVariantItem[]
   selectedSku: string
   onSelect: (sku: string) => void
 }) {
-  const visibleVariants = variants.filter(v => v.active || v.sku === selectedSku)
+  const visibleVariants = variants.filter(v => (v.active ?? true) || v.sku === selectedSku)
 
   return (
     <div className="space-y-2.5">
@@ -33,8 +25,8 @@ export function VariantSelector({
       <div className="grid gap-2.5 sm:grid-cols-2">
         {visibleVariants.map(opt => {
           const isSelected = opt.sku === selectedSku
-          const outOfStock = opt.inventory.availableQty <= 0
-          const inactive = !opt.active
+          const outOfStock = opt.availableQty <= 0
+          const inactive = !(opt.active ?? true)
           return (
             <button
               key={opt.id}
@@ -59,7 +51,7 @@ export function VariantSelector({
               </p>
               <div className="mt-2 flex items-center justify-between text-xs">
                 <MoneyText
-                  amount={opt.price}
+                  amount={opt.effectivePrice}
                   className={outOfStock || inactive ? 'text-slate-400 line-through' : 'text-blue-700'}
                 />
                 <span
@@ -68,7 +60,7 @@ export function VariantSelector({
                       ? 'font-semibold text-slate-500'
                       : outOfStock
                         ? 'font-semibold text-rose-600'
-                        : opt.inventory.availableQty === 1
+                        : opt.availableQty === 1
                           ? 'font-semibold text-amber-700'
                           : 'font-semibold text-emerald-700'
                   }
@@ -77,9 +69,9 @@ export function VariantSelector({
                     ? 'Ngừng bán'
                     : outOfStock
                       ? 'Tạm hết hàng'
-                      : opt.inventory.availableQty === 1
+                      : opt.availableQty === 1
                         ? 'Chỉ còn 1 máy'
-                        : `Còn ${opt.inventory.availableQty} máy`}
+                        : `Còn ${opt.availableQty} máy`}
                 </span>
               </div>
             </button>

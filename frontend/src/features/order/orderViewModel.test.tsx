@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setSimulatedClock } from '../../shared/utils/vnClock'
+import { OrderMoneyBreakdown } from './components/OrderMoneyBreakdown'
 import { WarrantyCard } from './components/WarrantyCard'
 import {
   canCustomerCancelOrder,
@@ -276,5 +277,49 @@ describe('resolveCollectOnDelivery', () => {
     expect(resolveCollectOnDelivery(sampleOrder({ paymentMethod: 'COD', status: 'CANCELLED', totalDue: 17_900_000 }))).toBe(0)
     expect(resolveCollectOnDelivery(sampleOrder({ paymentMethod: 'QR', status: 'PENDING', paymentStatus: 'UNPAID', totalDue: 17_900_000 }))).toBe(0)
     expect(resolveCollectOnDelivery(sampleOrder({ paymentMethod: 'QR', status: 'CONFIRMED', paymentStatus: 'PAID', totalDue: 17_900_000 }))).toBe(0)
+  })
+})
+
+describe('OrderMoneyBreakdown', () => {
+  it('renders received, pending refund, and refunded rows in summary and inline variants without implying PAID', () => {
+    const partialAndRefundMoney = {
+      totalDue: 26_900_000,
+      received: 26_900_000,
+      refundPending: 20_000_000,
+      refunded: 6_900_000,
+      collectOnDelivery: 0,
+    }
+
+    const summaryHtml = renderToStaticMarkup(<OrderMoneyBreakdown money={partialAndRefundMoney} variant="summary" />)
+    expect(summaryHtml).toContain('Tổng tiền đã nhận')
+    expect(summaryHtml).not.toContain('Đã thanh toán')
+    expect(summaryHtml).toContain('Khoản chờ hoàn tiền')
+    expect(summaryHtml).toContain('Đã hoàn tiền')
+    expect(summaryHtml).toContain('26.900.000')
+    expect(summaryHtml).toContain('20.000.000')
+    expect(summaryHtml).toContain('6.900.000')
+
+    const inlineHtml = renderToStaticMarkup(<OrderMoneyBreakdown money={partialAndRefundMoney} variant="inline" />)
+    expect(inlineHtml).toContain('Tổng tiền đã nhận:')
+    expect(inlineHtml).not.toContain('Đã thanh toán:')
+    expect(inlineHtml).toContain('Chờ hoàn tiền:')
+    expect(inlineHtml).toContain('Đã hoàn tiền:')
+  })
+
+  it('renders nothing when money is absent or all received/refund amounts are zero', () => {
+    expect(renderToStaticMarkup(<OrderMoneyBreakdown money={undefined} />)).toBe('')
+    expect(
+      renderToStaticMarkup(
+        <OrderMoneyBreakdown
+          money={{
+            totalDue: 16_900_000,
+            received: 0,
+            refundPending: 0,
+            refunded: 0,
+            collectOnDelivery: 16_900_000,
+          }}
+        />,
+      ),
+    ).toBe('')
   })
 })

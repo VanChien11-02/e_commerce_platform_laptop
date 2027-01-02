@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
 import { Link, Navigate, type RouteObject } from 'react-router-dom'
 import { AdminLayout } from '../layouts/AdminLayout'
 import { StoreLayout } from '../layouts/StoreLayout'
-import { isModuleMockEnabled } from '../shared/api/featureFlags'
-import { RequireAdmin } from '../shared/auth/RouteGuards'
+import { adminPageEnabled } from '../shared/auth/moduleAccess'
+import { FeatureUnavailable, RequireAdmin } from '../shared/auth/RouteGuards'
 import { HomePage } from '../features/catalog/pages/HomePage'
 import { authRoutes } from '../features/auth/routes'
 import { userRoutes } from '../features/user/routes'
@@ -13,8 +14,6 @@ import { orderRoutes } from '../features/order/routes'
 import { reviewRoutes } from '../features/review/routes'
 import { paymentRoutes } from '../features/payment/routes'
 import { voucherRoutes } from '../features/voucher/routes'
-import { canOpenVoucherAdmin } from '../features/voucher/adminVoucherAccess'
-import { canOpenOrderAdmin } from '../features/order/adminOrderAccess'
 import { inventoryRoutes } from '../features/inventory/routes'
 import { AdminDashboardPage } from './AdminDashboardPage'
 
@@ -33,6 +32,12 @@ const allFeatureRoutes: RouteObject[] = [
 
 const storeFeatureRoutes = allFeatureRoutes.filter(r => !r.path?.startsWith('/admin'))
 const adminFeatureRoutes = allFeatureRoutes.filter(r => r.path?.startsWith('/admin'))
+
+function AdminPage({ path, children }: { path: string; children: ReactNode }) {
+  if (adminPageEnabled(path)) return children
+  if (path === '/admin') return <Navigate to="/admin/users" replace />
+  return <FeatureUnavailable />
+}
 
 export const routes: RouteObject[] = [
   {
@@ -64,13 +69,12 @@ export const routes: RouteObject[] = [
       </RequireAdmin>
     ),
     children: [
-      { path: '/admin', element: isModuleMockEnabled('auth') ? <AdminDashboardPage /> : <Navigate to="/admin/users" replace /> },
-      ...adminFeatureRoutes.map(route => (route.path === '/admin/vouchers'
-        ? canOpenVoucherAdmin()
-        : route.path === '/admin/orders' ? canOpenOrderAdmin()
-        : isModuleMockEnabled('auth') || route.path === '/admin/users')
-        ? route
-        : { ...route, element: <Navigate to="/admin/users" replace /> }),
+      { path: '/admin', element: <AdminPage path="/admin"><AdminDashboardPage /></AdminPage> },
+      ...adminFeatureRoutes.map(route => ({
+        ...route,
+        element: <AdminPage path={route.path ?? ''}>{route.element}</AdminPage>,
+      })),
+      { path: '/admin/*', element: <FeatureUnavailable /> },
     ],
   },
 ]

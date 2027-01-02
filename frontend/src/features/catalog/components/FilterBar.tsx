@@ -1,6 +1,6 @@
 import { SlidersHorizontal, X } from 'lucide-react'
-import { mockStore } from '../../../shared/mock/mockStore'
-import type { CatalogFilter } from '../types'
+import type { CatalogFilter, CatalogMetadata } from '../types'
+import { formatCpuLabel } from '../viewModel'
 
 const PRICE_RANGES = [
   { label: 'Tất cả mức giá', min: undefined, max: undefined },
@@ -13,16 +13,18 @@ const PRICE_RANGES = [
 
 export function FilterBar({
   filter,
+  metadata,
   totalMatches,
   onChange,
   onReset,
 }: {
   filter: CatalogFilter
+  metadata: CatalogMetadata
   totalMatches: number
   onChange: (next: CatalogFilter) => void
   onReset: () => void
 }) {
-  const { brands, categories, cpus } = mockStore.getState()
+  const { brands, categories, cpus } = metadata
 
   const activeChips: Array<{ label: string; clear: () => void }> = []
   if (filter.q) activeChips.push({ label: `Từ khóa: "${filter.q}"`, clear: () => onChange({ ...filter, q: undefined }) })
@@ -45,7 +47,7 @@ export function FilterBar({
   }
   if (filter.cpuId) {
     const cpu = cpus.find(x => x.id === filter.cpuId)
-    if (cpu) activeChips.push({ label: `CPU: ${cpu.series}`, clear: () => onChange({ ...filter, cpuId: undefined }) })
+    if (cpu) activeChips.push({ label: `CPU: ${formatCpuLabel(cpu)}`, clear: () => onChange({ ...filter, cpuId: undefined }) })
   }
   if (filter.ramGb) activeChips.push({ label: `RAM: ${filter.ramGb} GB`, clear: () => onChange({ ...filter, ramGb: undefined }) })
   if (filter.ssdGb) {
@@ -85,7 +87,6 @@ export function FilterBar({
         </div>
       </div>
 
-      {/* Horizontal Retail Pro filter selectors */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
         <select
           value={filter.brandId ?? ''}
@@ -140,7 +141,7 @@ export function FilterBar({
           <option value="">Tất cả CPU</option>
           {cpus.map(c => (
             <option key={c.id} value={c.id}>
-              {c.model}
+              {formatCpuLabel(c)}
             </option>
           ))}
         </select>
@@ -182,7 +183,6 @@ export function FilterBar({
         </select>
       </div>
 
-      {/* Active filter chips */}
       {activeChips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 text-xs">
           <span className="font-semibold text-slate-500">Đang lọc:</span>

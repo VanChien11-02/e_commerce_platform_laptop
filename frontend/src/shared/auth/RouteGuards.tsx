@@ -4,13 +4,20 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { isModuleMockEnabled } from '../api/featureFlags'
 import { Button, Card } from '../ui'
 import { useAuth } from './AuthContext'
+import { canOpen, type AccessFeature } from './moduleAccess'
 import { resolveRouteAccess, type RouteRequirement } from './routeAccess'
-import { canOpenCart, canOpenCheckout, canOpenOrders } from '../../features/cart/cartAccess'
-import { canOpenPayment } from '../../features/payment/paymentModel'
 
-type Props = { children: ReactNode; feature?: 'cart' | 'checkout' | 'order' | 'payment' }
+type Props = { children: ReactNode }
 
-function Guard({ children, requirement, feature }: Props & { requirement: RouteRequirement }) {
+export function FeatureUnavailable() {
+  return (
+    <p className="container-app py-12" role="status">
+      Chức năng chưa khả dụng. <Link className="text-blue-700 underline" to="/">Về cửa hàng</Link>
+    </p>
+  )
+}
+
+function Guard({ children, requirement, feature }: Props & { requirement: RouteRequirement; feature?: AccessFeature }) {
   const { role, initializing, switchDemoAccount } = useAuth()
   const location = useLocation()
   const decision = resolveRouteAccess(role, requirement, initializing)
@@ -37,21 +44,7 @@ function Guard({ children, requirement, feature }: Props & { requirement: RouteR
       </div>
     )
   }
-  if (requirement === 'CUSTOMER' && feature === 'cart' && !canOpenCart()) {
-    return <p className="container-app py-12">Chức năng giỏ hàng chưa khả dụng.</p>
-  }
-  if (requirement === 'CUSTOMER' && feature === 'checkout' && !canOpenCheckout()) {
-    return <p className="container-app py-12">Chức năng đặt hàng chưa khả dụng.</p>
-  }
-  if (requirement === 'CUSTOMER' && feature === 'order' && !canOpenOrders()) {
-    return <p className="container-app py-12">Chức năng đơn hàng chưa khả dụng.</p>
-  }
-  if (requirement === 'CUSTOMER' && feature === 'payment' && !canOpenPayment()) {
-    return <p className="container-app py-12">Thanh toán QR hiện chưa khả dụng.</p>
-  }
-  if (requirement === 'CUSTOMER' && !isModuleMockEnabled('auth') && !feature) {
-    return <p className="container-app py-12">Chức năng mua hàng hiện chỉ có ở chế độ demo.</p>
-  }
+  if (feature && !canOpen(feature)) return <FeatureUnavailable />
   return <>{children}</>
 }
 
@@ -59,7 +52,7 @@ export function RequireAuth(props: Props) {
   return <Guard requirement="AUTH" {...props} />
 }
 
-export function RequireCustomer(props: Props) {
+export function RequireCustomer(props: Props & { feature: AccessFeature }) {
   return <Guard requirement="CUSTOMER" {...props} />
 }
 

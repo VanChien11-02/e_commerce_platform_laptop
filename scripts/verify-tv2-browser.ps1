@@ -42,7 +42,7 @@ foreach($current in $suites){
     $javaArgs=Join-Path $runDir 'java.args';[IO.File]::WriteAllText($javaArgs,('-classpath'+[Environment]::NewLine+'"'+$classpath.Replace('\','/')+'"'+[Environment]::NewLine+$mainClass),[Text.UTF8Encoding]::new($false))
     $values=@{QR_PREVIEW_SCHEMA=$schema;QR_PREVIEW_CLOCK_FILE=$settings.clockFile;GOOGLE_PREVIEW_SCHEMA=$schema;GOOGLE_PREVIEW_MODE_FILE=$settings.modeFile;
         TV2_QR_RUNTIME_FILE=$runtimeFile;TV2_GOOGLE_RUNTIME_FILE=$runtimeFile;TV2_BROWSER_RESULT_FILE=(Join-Path $runDir 'result.json');
-        TV2_EVIDENCE_DIR=(Join-Path $repo 'docs/tv2-handoff/images');VITE_REAL_MODULES='auth,user,cart,voucher,checkout,order,payment';
+        TV2_EVIDENCE_DIR=(Join-Path $repo 'docs/tv2-handoff/images');VITE_REAL_MODULES='auth,user,catalog,inventory,cart,voucher,checkout,order,payment,review';
         API_TARGET='http://127.0.0.3:18082';SPRING_PROFILES_ACTIVE='it'}
     try{
         foreach($key in $values.Keys){$saved[$key]=[Environment]::GetEnvironmentVariable($key,'Process');[Environment]::SetEnvironmentVariable($key,[string]$values[$key],'Process')}
