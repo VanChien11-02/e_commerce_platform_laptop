@@ -10,7 +10,7 @@ import { fetchDeliverySettings, fetchDeliveryOptions, findCheckoutOrder, placeCh
 import { clearAttempt, readAttempt, saveAttempt } from '../checkoutAttempt'
 import { expectedQuote, isCheckoutEligible } from '../checkoutModel'
 import type { Order, DeliveryMethod, PaymentMethod } from '../types'
-import { deliveryQueryKey, normalizeAddress, millisecondsUntilExpiry, quoteMatchesContext } from '../deliveryModel'
+import { deliveryQueryKey, normalizeAddress, millisecondsUntilExpiry, quoteMatchesContext,canResolveDeliveryOptions } from '../deliveryModel'
 import { DeliverySelector } from '../components/DeliverySelector'
 import { CheckoutItems } from '../components/CheckoutItems'
 import { PaymentSelector } from '../components/PaymentSelector'
@@ -25,6 +25,7 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
   const [recipientName, setRecipientName] = useState(user.fullName)
   const [recipientPhone, setRecipientPhone] = useState(user.phone ?? '')
   const [shippingAddress, setShippingAddress] = useState(user.address ?? '')
+  const [checkedGoogleAddress,setCheckedGoogleAddress]=useState<string|null>(null)
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod|null>(null)
   const [paymentMethod,setPaymentMethod]=useState<PaymentMethod>('COD')
   const [debouncedAddress,setDebouncedAddress] = useState(normalizeAddress(user.address??''))
@@ -76,9 +77,10 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
   useEffect(()=>{const timer=setInterval(()=>setTick(performance.now()),500);return()=>clearInterval(timer)},[])
   const settings=useQuery({queryKey:['delivery-settings',user.id],queryFn:fetchDeliverySettings,retry:false,staleTime:Infinity})
   const addressStable=homeAddress===debouncedAddress
-  const deliveryOptions=useQuery({queryKey:['delivery-options',user.id,homeAddress],queryFn:({signal})=>fetchDeliveryOptions(homeAddress,signal),enabled:ready&&Boolean(settings.data)&&addressStable&&deliveryMethod!=='PICKUP',retry:false,refetchOnWindowFocus:false})
+  const optionsAllowed=canResolveDeliveryOptions(settings.data?.provider,deliveryMethod,homeAddress,checkedGoogleAddress,addressStable)
+  const deliveryOptions=useQuery({queryKey:['delivery-options',user.id,homeAddress],queryFn:({signal})=>fetchDeliveryOptions(homeAddress,signal),enabled:ready&&Boolean(settings.data)&&optionsAllowed,retry:false,gcTime:0,refetchOnWindowFocus:false})
   const destination=deliveryMethod==='PICKUP'?(settings.data?.originAddress??''):homeAddress
-  const optionContextMatches=deliveryOptions.data?.shippingAddress===homeAddress
+  const optionContextMatches=optionsAllowed&&deliveryOptions.data?.shippingAddress===homeAddress
   const selectedOption=optionContextMatches?deliveryOptions.data?.options.find(option=>option.method===deliveryMethod):undefined
   const deliveryReady=Boolean(settings.data&&deliveryMethod&&(deliveryMethod==='PICKUP'||(addressStable&&selectedOption?.available&&!deliveryOptions.isFetching&&!deliveryOptions.error)))
   const cart = useQuery({ queryKey: cartQueryKey(user.id, 0), queryFn: () => fetchCart(user.id), retry: false, refetchOnWindowFocus:false })
@@ -87,7 +89,10 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
   const selectedIds = eligible.filter(line => selection === null || selection.includes(line.id)).map(line => line.id)
   const quote = useQuery({
     queryKey: deliveryQueryKey(user.id,selectedIds,voucherCode,destination,deliveryMethod,cart.dataUpdatedAt),
-    queryFn: ({signal}) => previewCheckout(selectedIds, voucherCode, {deliveryMethod:deliveryMethod!,shippingAddress:destination},signal),
+    queryFn: ({signal}) => {
+      if(!deliveryReady)throw new Error('Kiểm tra địa chỉ và chọn cách nhận máy trước khi lấy báo giá.')
+      return previewCheckout(selectedIds, voucherCode, {deliveryMethod:deliveryMethod!,shippingAddress:destination},signal)
+    },
     enabled: ready && selectedIds.length > 0 && selectedIds.length <= 100 && deliveryReady,
     retry: false, gcTime:0, refetchOnWindowFocus:false,
   })
@@ -167,7 +172,8 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
           {settings.error&&<div className="space-y-2"><ErrorBanner message={normalizeApiError(settings.error).message}/><Button variant="outline" onClick={()=>void settings.refetch()}>Tải cách nhận lại</Button></div>}
           {deliveryOptions.error&&deliveryMethod!=='PICKUP'&&<div className="space-y-2"><ErrorBanner message={normalizeApiError(deliveryOptions.error).message}/><Button variant="outline" onClick={()=>void deliveryOptions.refetch()}>Kiểm tra tuyến lại</Button></div>}
           <DeliverySelector settings={settings.data} options={optionContextMatches?deliveryOptions.data:undefined} address={shippingAddress} method={deliveryMethod} busy={busy} loading={deliveryOptions.isFetching||!addressStable}
-            onAddress={setShippingAddress} onMethod={setDeliveryMethod} quotedDelivery={currentQuote?.delivery}/>
+            onAddress={value=>{setShippingAddress(value);setCheckedGoogleAddress(null)}} onMethod={setDeliveryMethod} quotedDelivery={currentQuote?.delivery}
+            onCheckAddress={()=>{if(checkedGoogleAddress===homeAddress)void deliveryOptions.refetch();else setCheckedGoogleAddress(homeAddress)}}/>
         </Card>
         <Card className="space-y-4 p-5">
           <h2 className="text-lg font-bold text-slate-900">3. Thông tin người nhận</h2>
@@ -185,7 +191,7 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
         <h2 className="text-lg font-bold text-slate-900">Báo giá từ cửa hàng</h2>
         <fieldset disabled={busy} className="space-y-2">
           <label className="block text-sm font-semibold text-slate-700">Mã ưu đãi<input className={field} maxLength={64} value={voucherDraft} onChange={e => setVoucherDraft(e.target.value)} placeholder="Nhập mã voucher" /></label>
-          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!ready || !selectedIds.length || !voucherDraft.trim()} onClick={() => {
+          <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!ready || !deliveryReady || quote.isFetching || !selectedIds.length || !voucherDraft.trim()} onClick={() => {
             const code = voucherDraft.trim().toUpperCase(); if (code === voucherCode) void quote.refetch(); else setVoucherCode(code)
           }}>Áp dụng</Button>
             {voucherCode && <Button variant="ghost" onClick={() => { setVoucherCode(null); setVoucherDraft('') }}>Bỏ mã {voucherCode}</Button>}</div>
@@ -194,7 +200,7 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
         {!deliveryMethod&&<p className="text-sm text-slate-500">Chọn cách nhận máy để xem tổng tiền phải trả.</p>}
         {quote.isFetching && <p role="status" className="text-sm text-slate-600">Đang tính lại giá và ưu đãi…</p>}
         {quote.error && selectedIds.length > 0 && <div className="space-y-2"><ErrorBanner message={normalizeApiError(quote.error).message} />
-          <Button variant="outline" disabled={busy} onClick={() => void quote.refetch()}>Kiểm tra báo giá lại</Button></div>}
+          <Button variant="outline" disabled={busy||!deliveryReady||quote.isFetching} onClick={() => void quote.refetch()}>Kiểm tra báo giá lại</Button></div>}
         {currentQuote && selectedIds.length > 0 && <div className="space-y-3 border-t border-slate-200 pt-4 text-sm" aria-live="polite">
           <div className="flex justify-between gap-2"><span>Tạm tính</span><MoneyText amount={currentQuote.subtotal} /></div>
           <div className="flex justify-between gap-2"><span>Giảm giá voucher</span><span className="font-semibold text-emerald-700">−{currentQuote.discountAmount.toLocaleString('vi-VN')} đ</span></div>

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,17 +19,14 @@ public class DeliveryPolicy {
     private final String origin,provider,version;
     private final int ttl;
     private final RoadDistanceProvider routes;
-    public DeliveryPolicy(Environment env){
+    public DeliveryPolicy(Environment env){this(env,DeliveryProviderConfiguration.create(env));}
+    @Autowired public DeliveryPolicy(Environment env,RoadDistanceProvider routes){
         origin=normalize(env.getProperty("app.delivery.origin-address","227 Nguyễn Văn Cừ, TP.HCM"));
         provider=env.getProperty("app.delivery.provider","NONE").trim().toUpperCase(java.util.Locale.ROOT);
         version=env.getProperty("app.delivery.policy-version","sample-2027-01-v1");
         ttl=env.getProperty("app.delivery.quote-ttl-seconds",Integer.class,300);
         if(origin.isBlank()||origin.length()>1000||version.isBlank()||version.length()>64||ttl<30||ttl>900)throw new IllegalStateException("Cấu hình delivery không hợp lệ.");
-        if(provider.equals("FIXTURE")){
-            if(!env.acceptsProfiles(Profiles.of("dev","it")))throw new IllegalStateException("Delivery FIXTURE chỉ được bật tường minh trong dev/it.");
-            routes=new FixtureRoadDistanceProvider();
-        }else if(provider.equals("NONE"))routes=address->new RoadDistanceProvider.Route(null,"Chưa cấu hình dịch vụ tuyến đường; có thể nhận tại cửa hàng.");
-        else throw new IllegalStateException("Provider delivery chưa hỗ trợ. Không tự fallback sang miễn phí.");
+        this.routes=routes;
     }
     public static String normalize(String value){return value==null?"":Normalizer.normalize(value.trim().replaceAll("[\\s\\p{Z}]+"," "),Normalizer.Form.NFC);}
     public int ttlSeconds(){return ttl;}
@@ -52,10 +49,16 @@ public class DeliveryPolicy {
         if(provider.equals("NONE"))throw new AppException(CheckoutErrorCode.DELIVERY_NOT_CONFIGURED);
         String normalized=normalize(address);var route=routes.resolve(normalized);var option=option(method,route.distanceMeters(),route.reason());
         if(!option.available())throw new AppException(CheckoutErrorCode.DELIVERY_UNAVAILABLE,Map.of("shippingAddress",option.reason()));
-        return new DeliverySnapshot(quoteId,method,provider,origin,normalized,route.distanceMeters(),option.fee(),option.etaLabel(),version);
+        // Google route content stays transient; the merchant's issued price is the persisted contract.
+        return new DeliverySnapshot(quoteId,method,provider,origin,normalized,provider.equals("GOOGLE")?null:route.distanceMeters(),option.fee(),option.etaLabel(),version);
     }
     public boolean isCurrent(DeliverySnapshot value){
         if(value==null||!version.equals(value.policyVersion())||!origin.equals(value.originAddress()))return false;
+        if(provider.equals("GOOGLE")&&value.method()!=Method.PICKUP){
+            if(!"GOOGLE".equals(value.provider())||value.distanceMeters()!=null||(value.method()!=Method.STANDARD&&value.method()!=Method.EXPRESS))return false;
+            boolean standard=value.method()==Method.STANDARD;long base=standard?20000:35000,step=standard?3000:5000,max=option(value.method(),standard?50000L:20000L,null).fee();
+            return value.fee()>=base&&value.fee()<=max&&(value.fee()-base)%step==0&&option(value.method(),null,null).etaLabel().equals(value.etaLabel());
+        }
         var option=option(value.method(),value.distanceMeters(),null);
         return option.available()&&option.fee()==value.fee()&&option.etaLabel().equals(value.etaLabel())
             && (value.method()==Method.PICKUP?"STORE".equals(value.provider())&&origin.equals(value.destinationAddress()):provider.equals(value.provider())&&!provider.equals("NONE"));

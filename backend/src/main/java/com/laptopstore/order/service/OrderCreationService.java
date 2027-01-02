@@ -136,9 +136,11 @@ public class OrderCreationService {
             if(delivery.quoteId()==null||delivery.method()==null||delivery.fee()!=command.shippingFee()||!shippingAddress.equals(delivery.destinationAddress())
                 ||delivery.originAddress()==null||delivery.originAddress().isBlank()||delivery.etaLabel()==null||delivery.policyVersion()==null)
                 throw new AppException(OrderErrorCode.INVALID_ORDER_REQUEST);
+            boolean validHome="GOOGLE".equals(delivery.provider())?delivery.distanceMeters()==null
+                :"FIXTURE".equals(delivery.provider())&&delivery.distanceMeters()!=null&&delivery.distanceMeters()>=0;
             if(delivery.method()==com.laptopstore.order.port.DeliverySnapshot.Method.PICKUP
                 ? delivery.fee()!=0||delivery.distanceMeters()!=null||!"STORE".equals(delivery.provider())||!delivery.originAddress().equals(delivery.destinationAddress())
-                : delivery.distanceMeters()==null||delivery.distanceMeters()<0||!("FIXTURE".equals(delivery.provider())||"GOOGLE".equals(delivery.provider())))
+                : !validHome)
                 throw new AppException(OrderErrorCode.INVALID_ORDER_REQUEST);
         }
 

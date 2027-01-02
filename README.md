@@ -8,7 +8,7 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 [Triển khai TV1 và 14 API](docs/tv1-user-auth/TRIEN-KHAI.md) · [Phối hợp TV2–TV5](docs/tv1-user-auth/PHOI-HOP.md) · [Kiểm thử và giới hạn tích hợp](docs/tv1-user-auth/NGHIEM-THU.md) · [Postman TV1](docs/postman/TV1.postman_collection.json)
 
-**[Checkout Lab: 25 ca giao dịch, hai khách A/B và waterfall request](labs/checkout/README.md)** · Chạy trên PostgreSQL riêng; có nút tạo tình huống đổi giá/tồn/voucher/TTL, gây lỗi mạng và giao hàng tính phí bởi backend. Xem [delivery checkout: luồng, API và các ca nên review](docs/tv2-delivery/README.md). Tuyến đường dùng fixture; Google thật còn chờ tích hợp. Checkout QR đã có ở ứng dụng, xem báo cáo QR; console lab chưa bổ sung runner QR.
+**[Checkout Lab: 25 ca giao dịch, hai khách A/B và waterfall request](labs/checkout/README.md)** · Chạy trên PostgreSQL riêng; có nút tạo tình huống đổi giá/tồn/voucher/TTL, gây lỗi mạng và giao hàng tính phí bởi backend. Xem [delivery checkout: luồng, API và các ca nên review](docs/tv2-delivery/README.md). Preview dùng fixture; [provider Google đã có mã tích hợp](docs/tv2-google-delivery/README.md), chờ Cloud project/key để nghiệm thu tuyến thật. Checkout QR đã có ở ứng dụng, xem báo cáo QR; console lab chưa bổ sung runner QR.
 
 ## Quy định Git bắt buộc
 
