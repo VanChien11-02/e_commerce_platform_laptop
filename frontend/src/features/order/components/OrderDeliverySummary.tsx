@@ -9,6 +9,6 @@ export function OrderDeliverySummary({delivery}:{delivery?:DeliverySnapshot|null
     <p>Dự kiến: {delivery.etaLabel}</p>
     {delivery.distanceMeters!==null && <p>Quãng đường: {(delivery.distanceMeters/1000).toLocaleString('vi-VN')} km</p>}
     {delivery.provider==='FIXTURE' && <p className="font-semibold text-amber-800">Mô phỏng tuyến đường · phí đã lưu theo báo giá lab.</p>}
-    {delivery.method==='PICKUP' && <p>Nhận tại {delivery.originAddress}. Thanh toán tại quầy và bắt đầu bảo hành khi hoàn tất bàn giao.</p>}
+    {delivery.method==='PICKUP' && <p>Nhận tại {delivery.originAddress}. Với COD, thanh toán tại quầy; đơn đã trả QR không thu thêm. Bảo hành bắt đầu khi hoàn tất bàn giao.</p>}
   </div>
 }

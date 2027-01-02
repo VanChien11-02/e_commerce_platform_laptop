@@ -6,8 +6,9 @@ import { Button, Card } from '../ui'
 import { useAuth } from './AuthContext'
 import { resolveRouteAccess, type RouteRequirement } from './routeAccess'
 import { canOpenCart, canOpenCheckout, canOpenOrders } from '../../features/cart/cartAccess'
+import { canOpenPayment } from '../../features/payment/paymentModel'
 
-type Props = { children: ReactNode; feature?: 'cart' | 'checkout' | 'order' }
+type Props = { children: ReactNode; feature?: 'cart' | 'checkout' | 'order' | 'payment' }
 
 function Guard({ children, requirement, feature }: Props & { requirement: RouteRequirement }) {
   const { role, initializing, switchDemoAccount } = useAuth()
@@ -44,6 +45,9 @@ function Guard({ children, requirement, feature }: Props & { requirement: RouteR
   }
   if (requirement === 'CUSTOMER' && feature === 'order' && !canOpenOrders()) {
     return <p className="container-app py-12">Chức năng đơn hàng chưa khả dụng.</p>
+  }
+  if (requirement === 'CUSTOMER' && feature === 'payment' && !canOpenPayment()) {
+    return <p className="container-app py-12">Thanh toán QR hiện chưa khả dụng.</p>
   }
   if (requirement === 'CUSTOMER' && !isModuleMockEnabled('auth') && !feature) {
     return <p className="container-app py-12">Chức năng mua hàng hiện chỉ có ở chế độ demo.</p>

@@ -1,5 +1,7 @@
 # TV2 — Giao hàng và báo giá checkout
 
+> Cập nhật tiếp theo: [checkout QR và trang thanh toán thật](../tv2-checkout-qr/README.md) đã được triển khai. Các ghi chú COD-only/QR chưa tích hợp dưới đây mô tả mốc delivery trước increment QR. Google thật và dọn quote vẫn còn chờ.
+
 Checkout thật cho chọn **nhận tại cửa hàng, giao tiêu chuẩn hoặc giao nhanh**. Backend tính phí, phát báo giá có hạn và lưu snapshot giao hàng trên đơn. Lab dùng tuyến đường mẫu, **chưa gọi Google**. Thanh toán checkout hiện hỗ trợ COD; QR tiếp tục là đầu việc phối hợp TV4.
 
 Mở [Checkout Lab](http://127.0.0.2:15174/__lab/) sau khi chạy `./labs/checkout/Start-Lab.ps1`. [Hướng dẫn lab](../../labs/checkout/README.md) có 25 ca chạy thật và hai checklist QR chưa tích hợp.

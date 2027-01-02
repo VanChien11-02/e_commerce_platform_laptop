@@ -1,15 +1,22 @@
 import { isModuleMockEnabled } from '../../shared/api/featureFlags'
 import { httpClient } from '../../shared/api/httpClient'
 import { mockStore, type RecordBankTxInput } from '../../shared/mock/mockStore'
-import type { BankTransaction, Order } from './types'
+import type { BankTransaction, Order, PaymentDetail, TransferReport } from './types'
 
-export async function reportQrTransferAction(orderId: number, userId: number): Promise<Order> {
+export async function fetchOrderPaymentDetail(orderId:number):Promise<PaymentDetail>{
+  const requestStartedAt=performance.now()
+  const response=await httpClient.get<Omit<PaymentDetail,'requestStartedAt'>>(`/orders/${orderId}/payment`)
+  return {...response.data,requestStartedAt}
+}
+export async function reportOrderTransfer(orderId:number):Promise<TransferReport>{
+  return (await httpClient.post<TransferReport>(`/orders/${orderId}/payment/report`)).data
+}
+
+export async function reportQrTransferAction(orderId: number, userId: number): Promise<Order|TransferReport> {
   if (isModuleMockEnabled('payment')) {
     return mockStore.reportQrTransferred(orderId, userId)
   }
-  // TV4 nối POST /api/v1/orders/:id/payment/report
-  const res = await httpClient.post<Order>(`/orders/${orderId}/payment/report`)
-  return res.data
+  return reportOrderTransfer(orderId)
 }
 
 export async function recordBankTransactionAction(adminId: number, input: RecordBankTxInput): Promise<BankTransaction> {

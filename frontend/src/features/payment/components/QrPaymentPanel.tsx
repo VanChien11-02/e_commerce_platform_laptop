@@ -13,7 +13,7 @@ function formatRemaining(targetIso: string | null, now: Date): string {
   return `${mm}:${ss}`
 }
 
-function DemoQrGraphic({ seed }: { seed: string }) {
+export function DemoQrGraphic({ seed }: { seed: string }) {
   // Deterministic decorative QR matrix for offline demo (no real banking transfer)
   const cells: Array<{ x: number; y: number }> = []
   let hash = 7

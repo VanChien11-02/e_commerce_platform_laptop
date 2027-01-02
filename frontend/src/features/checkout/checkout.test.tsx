@@ -61,7 +61,7 @@ it('renders real selection and COD checkout instead of the demo store when real 
   const html = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter><CheckoutPage /></MemoryRouter></QueryClientProvider>)
   expect(html).toContain('Chọn sản phẩm')
   expect(html).toContain('Thanh toán khi nhận hàng (COD)')
-  expect(html).not.toContain('Chuyển khoản QR')
+  expect(html).toMatch(/disabled=""[^>]*aria-label="Chuyển khoản QR"/)
 })
 it('shows the authoritative quote quantity, configuration, warranty and line price that will be ordered', () => {
   vi.stubEnv('VITE_REAL_MODULES', 'auth,user,cart,voucher,checkout,order')

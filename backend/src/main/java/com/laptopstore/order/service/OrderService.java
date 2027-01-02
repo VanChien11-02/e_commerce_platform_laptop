@@ -227,7 +227,7 @@ public class OrderService {
     public OrderResponse completePickup(Long orderId,OrderActor admin){
         if(!admin.isAdmin())throw new AppException(OrderErrorCode.ORDER_ACCESS_DENIED);
         Order order=lockOrderOrThrow(orderId);
-        if(!isPickup(order)||order.getPaymentMethod()!=PaymentMethod.COD)throw new AppException(OrderErrorCode.ORDER_DELIVERY_METHOD_MISMATCH);
+        if(!isPickup(order))throw new AppException(OrderErrorCode.ORDER_DELIVERY_METHOD_MISMATCH);
         shipLocked(order,admin,null);
         return deliverOrder(orderId,admin); // Same transaction: export, handoff, collect COD and warranty start.
     }
@@ -294,7 +294,7 @@ public class OrderService {
         }
         orderRepository.saveAndFlush(order);
 
-        String note = isPickup(order) ? "Khách đã nhận máy tại cửa hàng, thu COD "+order.getTotalDue()+" đ và bắt đầu tính bảo hành."
+        String note = isPickup(order) ? (order.getPaymentMethod()==PaymentMethod.QR ? "Khách đã nhận máy tại cửa hàng, đã thanh toán QR, không thu thêm; bắt đầu tính bảo hành." : "Khách đã nhận máy tại cửa hàng, thu COD "+order.getTotalDue()+" đ và bắt đầu tính bảo hành.")
             : order.getPaymentMethod() == PaymentMethod.COD
             ? "Giao thành công, thu COD " + order.getTotalDue() + " đ và bắt đầu tính bảo hành."
             : "Giao thành công (thu hộ 0 đ) và bắt đầu tính bảo hành.";

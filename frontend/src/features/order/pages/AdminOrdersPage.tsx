@@ -271,11 +271,11 @@ export function AdminOrdersPage() {
       )}
 
       <Modal open={Boolean(pickupOrder)} onClose={()=>{if(!pickupPending)setPickupOrder(null)}} title="Bàn giao máy tại cửa hàng">
-        {pickupOrder&&<div className="space-y-4 text-sm"><p>Xác nhận khách đã nhận đủ máy theo SKU và cửa hàng đã thu tiền COD:</p>
-          <MoneyText amount={pickupOrder.totalDue} className="text-xl text-blue-700"/>
+        {pickupOrder&&<div className="space-y-4 text-sm"><p>{pickupOrder.paymentMethod==='QR'?'Đơn đã thanh toán QR. Xác nhận khách đã nhận đủ máy; không thu thêm tiền.':'Xác nhận khách đã nhận đủ máy theo SKU và cửa hàng đã thu tiền COD:'}</p>
+          <MoneyText amount={pickupOrder.paymentMethod==='QR'?0:pickupOrder.totalDue} className="text-xl text-blue-700"/>
           <p className="text-xs text-slate-600">Thao tác xuất kho, ghi nhận đã nhận máy và bắt đầu bảo hành trong cùng giao dịch. Không tạo mã vận đơn.</p>
           {pickupError&&<ErrorBanner message={pickupError}/>}
-          <Button disabled={pickupPending} onClick={()=>void(async()=>{setPickupPending(true);setPickupError('');try{await completePickupOrderAction(pickupOrder.id);await refreshOrders();toast('Đã bàn giao và thu COD tại cửa hàng.','success');setPickupOrder(null)}catch(failure){setPickupError(normalizeApiError(failure).message)}finally{setPickupPending(false)}})()}>{pickupPending?'Đang hoàn tất…':'Đã giao máy và thu đủ COD'}</Button>
+          <Button disabled={pickupPending} onClick={()=>void(async()=>{setPickupPending(true);setPickupError('');try{await completePickupOrderAction(pickupOrder.id);await refreshOrders();toast(pickupOrder.paymentMethod==='QR'?'Đã bàn giao tại cửa hàng, không thu thêm tiền.':'Đã bàn giao và thu COD tại cửa hàng.','success');setPickupOrder(null)}catch(failure){setPickupError(normalizeApiError(failure).message)}finally{setPickupPending(false)}})()}>{pickupPending?'Đang hoàn tất…':pickupOrder.paymentMethod==='QR'?'Đã giao máy, không thu thêm':'Đã giao máy và thu đủ COD'}</Button>
         </div>}
       </Modal>
       {/* Detail modal */}

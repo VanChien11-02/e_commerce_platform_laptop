@@ -9,10 +9,12 @@ import type { UserProfile } from '../../user/types'
 import { fetchDeliverySettings, fetchDeliveryOptions, findCheckoutOrder, placeCheckoutOrder, previewCheckout } from '../api'
 import { clearAttempt, readAttempt, saveAttempt } from '../checkoutAttempt'
 import { expectedQuote, isCheckoutEligible } from '../checkoutModel'
-import type { Order, DeliveryMethod } from '../types'
+import type { Order, DeliveryMethod, PaymentMethod } from '../types'
 import { deliveryQueryKey, normalizeAddress, millisecondsUntilExpiry, quoteMatchesContext } from '../deliveryModel'
 import { DeliverySelector } from '../components/DeliverySelector'
 import { CheckoutItems } from '../components/CheckoutItems'
+import { PaymentSelector } from '../components/PaymentSelector'
+import { canOpenRealPayment } from '../../payment/paymentModel'
 
 const field = 'mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100'
 
@@ -24,6 +26,7 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
   const [recipientPhone, setRecipientPhone] = useState(user.phone ?? '')
   const [shippingAddress, setShippingAddress] = useState(user.address ?? '')
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod|null>(null)
+  const [paymentMethod,setPaymentMethod]=useState<PaymentMethod>('COD')
   const [debouncedAddress,setDebouncedAddress] = useState(normalizeAddress(user.address??''))
   const [tick,setTick] = useState(()=>performance.now())
   const [voucherDraft, setVoucherDraft] = useState('')
@@ -44,7 +47,7 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
     try { clearAttempt(user.id) } catch { /* Khôi phục lần sau vẫn trỏ về đúng đơn cũ. */ }
     void cache.invalidateQueries({ queryKey: ['cart'] })
     void cache.invalidateQueries({ queryKey: ['orders'] })
-    navigate(`/orders/${order.id}`, { replace: true })
+    navigate(`/orders/${order.id}${order.paymentMethod==='QR'&&canOpenRealPayment()?'/payment':''}`, { replace: true })
   }
 
   useEffect(() => {
@@ -91,10 +94,11 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
   const currentQuote=quoteMatchesContext(quote.data,selectedIds,destination,deliveryMethod)&&deliveryReady?quote.data:undefined
   const remaining=currentQuote?millisecondsUntilExpiry(currentQuote,tick-currentQuote.requestStartedAt):0
   const expired=Boolean(currentQuote&&remaining<=0)
+  const qrEnabled=Boolean(canOpenRealPayment()&&currentQuote?.availablePaymentMethods.includes('QR')&&remaining>0&&!quote.error&&!quote.isFetching)
   useEffect(()=>{if(expired)setNeedsConsent(true)},[expired])
   const busy = submitting || recovering
   const canSubmit = ready && !busy && !cart.isFetching && !quote.isFetching && !quote.error
-    && Boolean(currentQuote) && deliveryReady && remaining>0 && selectedIds.length > 0 && selectedIds.length <= 100 && !needsConsent
+    && Boolean(currentQuote) && deliveryReady && remaining>0 && selectedIds.length > 0 && selectedIds.length <= 100 && !needsConsent && (paymentMethod==='COD'||qrEnabled)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -107,7 +111,7 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
       // Lưu trước POST: F5/mất phản hồi luôn có khóa để tra kết quả. Chỉ lưu UUID.
       saveAttempt(user.id, key); attempt.current = key
       const order = await placeCheckoutOrder({ requestKey: key, cartItemIds: selectedIds, recipientName: recipientName.trim(),
-        recipientPhone: recipientPhone.trim(), shippingAddress: currentQuote.delivery.destinationAddress, deliveryMethod:currentQuote.delivery.method, quoteId:currentQuote.quoteId, paymentMethod: 'COD', voucherCode,
+        recipientPhone: recipientPhone.trim(), shippingAddress: currentQuote.delivery.destinationAddress, deliveryMethod:currentQuote.delivery.method, quoteId:currentQuote.quoteId, paymentMethod, voucherCode,
         expectedQuote: expectedQuote(currentQuote) })
       success = true; finish(order)
     } catch (failure) {
@@ -126,7 +130,7 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
           message += ' Chưa xác minh được kết quả. Hãy kiểm tra lại kết quả trước khi gửi tiếp.'
         } finally { setRecovering(false) }
       }
-      if (apiError.status === 409 && apiError.code !== 'CHECKOUT_REQUEST_KEY_REUSED') {
+      if ((apiError.status === 409 && apiError.code !== 'CHECKOUT_REQUEST_KEY_REUSED')||apiError.code==='QR_OUTSIDE_HOURS') {
         setNeedsConsent(true)
         await cache.invalidateQueries({ queryKey: ['cart'] })
         await cache.invalidateQueries({ queryKey: ['checkout-preview', user.id] })
@@ -174,8 +178,7 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
           <p className="text-xs text-slate-500">Thông tin được lưu riêng trên đơn hàng.</p>
         </Card>
         <Card className="space-y-3 p-5"><h2 className="text-lg font-bold text-slate-900">4. Thanh toán</h2>
-          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4"><p className="text-sm font-bold text-blue-950">Thanh toán khi nhận hàng (COD)</p>
-            <p className="mt-2 text-xs leading-relaxed text-blue-900">{deliveryMethod==='PICKUP'?'Thanh toán tại quầy khi nhận máy. ':''}Đơn chờ cửa hàng xác nhận. Đặt COD chưa giữ máy; cửa hàng sẽ kiểm tra tồn kho trước khi xác nhận đơn.</p></div>
+          <PaymentSelector method={paymentMethod} qrEnabled={qrEnabled} busy={busy} onChange={setPaymentMethod}/>
         </Card>
       </fieldset>
       <Card className="min-w-0 space-y-4 p-5 lg:col-span-5 lg:sticky lg:top-24">
@@ -204,7 +207,7 @@ export function RealCheckoutPage({ user }: { user: UserProfile }) {
           <p>Thông tin đã thay đổi. Kiểm tra sản phẩm và báo giá mới trước khi đặt lại.</p>
           <Button variant="outline" disabled={busy || quote.isFetching || cart.isFetching || !currentQuote || remaining<=0 || Boolean(quote.error)} onClick={() => { setNeedsConsent(false); setError('') }}>Đồng ý thông tin mới</Button>
         </div>}
-        <Button type="submit" size="lg" className="w-full" disabled={!canSubmit}>{submitting ? 'Đang tạo đơn…' : 'Đặt đơn COD'}</Button>
+        <Button type="submit" size="lg" className="w-full" disabled={!canSubmit}>{submitting ? 'Đang tạo đơn…' : `Đặt đơn ${paymentMethod}`}</Button>
         <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-500"><ShieldCheck size={16} className="shrink-0 text-blue-600" />Mỗi lần đặt có mã chống gửi lặp. Nếu mất kết nối, hãy kiểm tra kết quả trước khi đặt tiếp.</p>
       </Card>
     </form>

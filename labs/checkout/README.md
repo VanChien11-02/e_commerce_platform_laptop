@@ -52,7 +52,7 @@ Stop đóng cửa sổ lab, dừng các helper do lab tạo, giữ DB và toàn 
 
 L11: hai COD PENDING chưa giữ hàng là đúng baseline. Chỉ một confirm được phép giữ chiếc cuối. L15: khách chỉ tự hủy COD khi còn PENDING; nếu confirm thắng trước, cancel có thể trả **403 ORDER_CANCEL_FORBIDDEN**, trạng thái CONFIRMED và lượng giữ vẫn phải khớp. Nếu cancel thắng, confirm trả409. Không chấp nhận500 hay tồn âm.
 
-G01 chọn delivery/phí, G03 hết hạn quote, G04 địa chỉ/phương thức với response đảo thứ tự, G05 lỗi provider đã có runner. D01 làm tròn quãng đường, D02 ngoài vùng, D03 chống giả phí/context và D04 bàn giao pickup cũng chạy thật. Chỉ G02 chọn QR và G06 giờ/hạn/tiền QR muộn còn là **Chưa tích hợp**, không có kết quả pass giả.
+G01 chọn delivery/phí, G03 hết hạn quote, G04 địa chỉ/phương thức với response đảo thứ tự, G05 lỗi provider đã có runner. D01 làm tròn quãng đường, D02 ngoài vùng, D03 chống giả phí/context và D04 bàn giao pickup cũng chạy thật. G02/G06 chưa có runner trong console này. [Checkout QR](../../docs/tv2-checkout-qr/README.md) đã nối ứng dụng và có kiểm thử riêng; nhãn khoảng trống ở đây chỉ nói phạm vi runner lab, không nói ứng dụng còn từ chối QR.
 
 Các ngoại lệ cần giữ khi nối giao hàng/thanh toán tiếp theo: đổi phương thức khi request cũ còn chạy; báo giá hết hạn hoặc đổi bảng phí giữa hai bước; địa chỉ mơ hồ hay ngoài vùng; voucher không được làm tổng thanh toán âm; QR thiếu/thừa tiền hoặc hai khoản thu cùng nội dung; mã giao dịch ngân hàng bị gửi lại; duyệt đúng lúc hết giữ; hoàn tiền sau hủy không được giao/giữ máy trở lại. Hạn QR/quote phải theo thời gian server, không theo đồng hồ người dùng. Các ca tiền này thuộc checklist phối hợp TV4, chưa được tính vào25 runner hiện tại.
 

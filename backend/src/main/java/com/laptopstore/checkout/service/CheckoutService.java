@@ -12,6 +12,7 @@ import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.port.CreateOrderCommand;
 import com.laptopstore.order.port.OrderClock;
 import com.laptopstore.order.service.OrderCreationService;
+import com.laptopstore.payment.port.QrPaymentPolicy;
 import com.laptopstore.user.api.UserAccountApi;
 import com.laptopstore.user.entity.UserRole;
 import java.util.*;
@@ -29,9 +30,11 @@ public class CheckoutService {
     private final CheckoutQuoteService issuer;
     private final CheckoutQuoteRepository quotes;
     private final CheckoutCalculator calculator;
+    private final QrPaymentPolicy qrPolicy;
     public CheckoutService(CartRepository carts,UserAccountApi users,OrderCreationService orders,OrderClock clock,
-        DeliveryPolicy deliveryPolicy,CheckoutQuoteService issuer,CheckoutQuoteRepository quotes,CheckoutCalculator calculator){
+        DeliveryPolicy deliveryPolicy,CheckoutQuoteService issuer,CheckoutQuoteRepository quotes,CheckoutCalculator calculator,QrPaymentPolicy qrPolicy){
         this.carts=carts;this.users=users;this.orders=orders;this.clock=clock;this.deliveryPolicy=deliveryPolicy;this.issuer=issuer;this.quotes=quotes;this.calculator=calculator;
+        this.qrPolicy=qrPolicy;
     }
     // No transaction here: provider resolution must finish before buyer/voucher/SKU locks.
     public CheckoutQuote preview(Long userId,CheckoutPreviewRequest request){
@@ -55,15 +58,19 @@ public class CheckoutService {
         }
         var issued=stored.orElseThrow(()->new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_NOT_FOUND));
         if(issued.orderId()!=null)throw new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_USED);
-        if(request.paymentMethod()!=PaymentMethod.COD)throw new AppException(CheckoutErrorCode.CHECKOUT_PAYMENT_UNAVAILABLE);
         requireCurrent(issued);
         if(!matchesContext(issued.quote(),request))throw new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_CHANGED);
+        // TV4's independent cleanup must finish before this transaction holds voucher/SKU locks.
+        if(request.paymentMethod()==PaymentMethod.QR)qrPolicy.prepareBeforeStockLock(userId);
         var fresh=calculator.calculate(userId,request.cartItemIds(),request.voucherCode(),issued.quote().delivery(),issued.expiresAt());
         if(!samePricesAndItems(fresh.value(),issued.quote()))throw new AppException(CheckoutErrorCode.CHECKOUT_QUOTE_CHANGED);
         requireCurrent(issued); // Includes time spent waiting on SKU/voucher locks.
+        String orderCode=request.paymentMethod()==PaymentMethod.QR?"DH"+UUID.randomUUID().toString().replace("-","").substring(0,10).toUpperCase(Locale.ROOT):null;
+        var terms=request.paymentMethod()==PaymentMethod.QR?qrPolicy.issueTermsAfterStockLock(orderCode):null;
+        requireCurrent(issued);
         var q=fresh.value();var snapshots=q.items().stream().map(i->new CreateOrderCommand.ItemSnapshot(i.variantId(),i.productName(),i.sku(),i.configuration(),i.warrantyMonths(),i.unitPrice(),i.quantity())).toList();
-        var order=orders.createOrder(new CreateOrderCommand(userId,request.requestKey(),null,request.recipientName(),request.recipientPhone(),q.delivery().destinationAddress(),PaymentMethod.COD,
-            fresh.voucherId(),q.voucherCode(),q.discountAmount(),q.shippingFee(),null,null,null,null,snapshots,q.delivery()));
+        var order=orders.createOrder(new CreateOrderCommand(userId,request.requestKey(),orderCode,request.recipientName(),request.recipientPhone(),q.delivery().destinationAddress(),request.paymentMethod(),
+            fresh.voucherId(),q.voucherCode(),q.discountAmount(),q.shippingFee(),terms==null?null:terms.transferCode(),terms==null?null:terms.createdAt(),terms==null?null:terms.payBy(),terms==null?null:terms.holdUntil(),snapshots,q.delivery()));
         quotes.consume(q.quoteId(),order.id());carts.deleteSelected(userId,request.cartItemIds());return order;
     }
     private void requireCurrent(CheckoutQuoteRepository.Stored stored){

@@ -9,6 +9,8 @@ import com.laptopstore.inventory.service.InventoryService;
 import com.laptopstore.order.entity.PaymentMethod;
 import com.laptopstore.order.port.DeliverySnapshot;
 import com.laptopstore.order.port.OrderClock;
+import com.laptopstore.payment.port.QrPaymentPolicy;
+import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.voucher.service.VoucherPricingService;
 import java.time.Instant;
 import java.util.*;
@@ -22,7 +24,8 @@ public class CheckoutCalculator {
     public record Calculated(CheckoutQuote value,Long voucherId){}
     private final CartRepository carts;private final CatalogService catalog;private final InventoryService inventory;
     private final VoucherPricingService vouchers;private final OrderClock clock;
-    public CheckoutCalculator(CartRepository carts,CatalogService catalog,InventoryService inventory,VoucherPricingService vouchers,OrderClock clock){this.carts=carts;this.catalog=catalog;this.inventory=inventory;this.vouchers=vouchers;this.clock=clock;}
+    private final QrPaymentPolicy qrPolicy;
+    public CheckoutCalculator(CartRepository carts,CatalogService catalog,InventoryService inventory,VoucherPricingService vouchers,OrderClock clock,QrPaymentPolicy qrPolicy){this.carts=carts;this.catalog=catalog;this.inventory=inventory;this.vouchers=vouchers;this.clock=clock;this.qrPolicy=qrPolicy;}
     public static void validateSelection(List<Long> ids){
         if(ids==null||ids.isEmpty()||ids.size()>100||ids.stream().anyMatch(id->id==null||id<=0)||new HashSet<>(ids).size()!=ids.size())throw new AppException(CheckoutErrorCode.CHECKOUT_INVALID_SELECTION);
     }
@@ -39,6 +42,8 @@ public class CheckoutCalculator {
         }
         long discount=vouchers.discount(voucherId,userId,subtotal),net=subtotal-discount;
         if(delivery.fee()<0||delivery.fee()>CartRepository.MAX_SAFE_MONEY-net)throw new AppException(CartErrorCode.CART_TOTAL_TOO_LARGE);
-        return new Calculated(new CheckoutQuote(List.copyOf(items),subtotal,discount,delivery.fee(),net+delivery.fee(),voucherCode,clock.now(),List.of(PaymentMethod.COD),delivery.quoteId(),expiresAt,delivery),voucherId);
+        var serverNow=clock.now();var methods=new ArrayList<>(List.of(PaymentMethod.COD));
+        try{qrPolicy.assertWithinQrHours(serverNow);methods.add(PaymentMethod.QR);}catch(AppException failure){if(failure.errorCode()!=PaymentErrorCode.QR_OUTSIDE_HOURS)throw failure;}
+        return new Calculated(new CheckoutQuote(List.copyOf(items),subtotal,discount,delivery.fee(),net+delivery.fee(),voucherCode,serverNow,List.copyOf(methods),delivery.quoteId(),expiresAt,delivery),voucherId);
     }
 }

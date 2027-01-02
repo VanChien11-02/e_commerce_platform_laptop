@@ -19,7 +19,7 @@ export const scenarios=[
   run('L16','Đóng tài khoản trong lúc đặt','Checkout hoặc đóng tài khoản thắng hợp lệ; không tạo đơn mới cho tài khoản đã đóng.','A preview','Admin đóng và A đặt đồng thời','Kiểm tài khoản/đơn/giỏ'),
   run('L17','TCP reset và retry của trình duyệt','Dù trình duyệt có gửi lại POST ở tầng mạng, cùng key vẫn chỉ có một đơn.','Backend commit rồi TCP reset trước header','Quan sát số POST thực tế và mã attempt','Đối chiếu đúng một orderId'),
   run('G01','Chọn delivery và phí theo địa chỉ','Đơn STANDARD20.000đ và EXPRESS85.000đ lưu snapshot tuyến/giá.','A chọn tiêu chuẩn2,4km; B nhanh12,2km','Đặt COD','GET lại đơn và đối chiếu DB'),
-  gap('G02','Chọn QR tại checkout thật','Còn thiếu: baseline trả409 CHECKOUT_PAYMENT_UNAVAILABLE.','Xem hợp đồng COD/QR','Nâng cấp theo policy hai pha của TV4'),
+  gap('G02','QR — chưa có runner trong console','Ứng dụng đã hỗ trợ checkout QR; console này chưa có runner QR.','Xem docs/tv2-checkout-qr','Kiểm thử QR riêng dùng policy hai pha TV4'),
   run('G03','Báo giá hết hạn','DB từ chối quote cũ; UI hết hạn khóa đặt, yêu cầu lấy lại và đồng ý.','Hết hạn quote trong DB, thử POST','Tiến đồng hồ UI qua TTL để quan sát khóa','Lấy báo giá mới và xác nhận lại'),
   run('G04','Đổi địa chỉ khi đang tính phí','Response địa chỉ/phương thức cũ không ghi đè; đơn lưu phí mới50.000đ.','MEDIUM chậm, đổi sang5.001m','Tiêu chuẩn chậm, đổi sang nhanh','Đặt đơn và F5 đối chiếu'),
   run('G05','Google timeout/quota/không có đường','Fixture lỗi: home delivery không khả dụng, fee=null; chỉ pickup miễn phí.','AMBIGUOUS/NO_ROUTE/TIMEOUT/QUOTA','API preview giao tận nơi trả409','Chọn pickup một cách tường minh'),

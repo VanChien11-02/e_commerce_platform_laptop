@@ -34,7 +34,7 @@ public class CheckoutController {
     @Parameter(name = "X-XSRF-TOKEN", in = ParameterIn.HEADER, required = true)
     public CheckoutQuote preview(@Valid @RequestBody CheckoutPreviewRequest request) { return checkout.preview(current.require().userId(), request); }
     @PostMapping("/orders")
-    @Operation(summary = "CUSTOMER · Tạo đơn COD nguyên tử; cùng requestKey/nội dung trả đơn cũ")
+    @Operation(summary = "CUSTOMER · Tạo đơn COD hoặc QR nguyên tử; cùng requestKey/nội dung trả đơn cũ")
     @Parameter(name = "X-XSRF-TOKEN", in = ParameterIn.HEADER, required = true)
     public OrderResponse place(@Valid @RequestBody CheckoutOrderRequest request) { return checkout.place(current.require().userId(), request); }
     @GetMapping("/orders/by-request-key/{requestKey}")

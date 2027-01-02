@@ -165,7 +165,7 @@ class CheckoutPostgresIT extends SessionHttpTestSupport {
         var input = request(a,line,""); input.put("userId",buyer);
         place(a,input).andExpect(status().isBadRequest()); input.remove("userId");
         input.put("subtotal",1); place(a,input).andExpect(status().isBadRequest()); input.remove("subtotal");
-        input.put("paymentMethod","QR"); place(a,input).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHECKOUT_PAYMENT_UNAVAILABLE")); cartUnchanged();
+        input.put("paymentMethod","OTHER"); place(a,input).andExpect(status().isBadRequest()); cartUnchanged();
         for (String ids : List.of("[]", "["+line+","+line+"]", "[1.5]", "[\"1\"]", "[null]")) {
             mvc.perform(as(post(ROOT+"/preview"),a).content("{\"cartItemIds\":"+ids+"}")).andExpect(status().isBadRequest());
         }
