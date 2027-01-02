@@ -24,7 +24,7 @@ export function HomePage() {
   const { user } = useAuth()
   const isMock = isModuleMockEnabled('catalog')
   const showCheckout = user?.role !== 'ADMIN' && canOpen('checkout')
-  const showPromo = showCheckout && isModuleMockEnabled('auth') && canOpen('voucher')
+  const showPromo = showCheckout && canOpen('voucher')
   const showPayment = showCheckout && canOpen('payment')
   const canShop = canCustomerShop(canOpen('cart'), user?.role)
   const [filter, setFilter] = useState<CatalogFilter>({ sort: 'price_asc' })

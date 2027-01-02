@@ -26,8 +26,10 @@
     linear-gradient(110deg, #060c19 10%, #0b1a30 67%, #0b1324);
 }
 
-.studio-stage[data-sku="B32"] { --spot: 133 81 237; --accent: #c5a9ff; }
-.studio-stage[data-sku="C16G"] { --spot: 211 67 34; --accent: #ffaf8b; }
+.studio-stage[data-sku="B32"],
+.studio-stage[data-sku="B14-32"] { --spot: 133 81 237; --accent: #c5a9ff; }
+.studio-stage[data-sku="C16G"],
+.studio-stage[data-sku="C16-16G"] { --spot: 211 67 34; --accent: #ffaf8b; }
 
 .studio-layout {
   position: relative;
@@ -320,8 +322,10 @@
 }
 
 @keyframes studio-reveal { from { opacity: .55; } }
-[data-sku="B32"] .laptop-display { filter: hue-rotate(58deg); }
-[data-sku="C16G"] .laptop-display { filter: hue-rotate(152deg); }
+[data-sku="B32"] .laptop-display,
+[data-sku="B14-32"] .laptop-display { filter: hue-rotate(58deg); }
+[data-sku="C16G"] .laptop-display,
+[data-sku="C16-16G"] .laptop-display { filter: hue-rotate(152deg); }
 
 .laptop-base {
   --edge: linear-gradient(#e7effa, #79899f 22%, #415064 80%, #20293a);
@@ -333,8 +337,10 @@
   box-shadow: inset 0 -1px #fff;
 }
 
-[data-sku="B32"] .laptop-base { background: linear-gradient(120deg, #54647c, #97a4b6, #455069); }
-[data-sku="C16G"] .laptop-base { background: linear-gradient(120deg, #1d222b, #495164, #232733); }
+[data-sku="B32"] .laptop-base,
+[data-sku="B14-32"] .laptop-base { background: linear-gradient(120deg, #54647c, #97a4b6, #455069); }
+[data-sku="C16G"] .laptop-base,
+[data-sku="C16-16G"] .laptop-base { background: linear-gradient(120deg, #1d222b, #495164, #232733); }
 
 .laptop-base::before {
   content: "";

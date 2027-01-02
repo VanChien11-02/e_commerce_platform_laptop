@@ -37,11 +37,21 @@ it('chỉ mở sản phẩm, tồn kho và nhà cung cấp khi bật đồng th�
   expect(canOpen('inventory', both)).toBe(true)
 })
 
-it.each([
-  'productReviews', 'dashboard',
-] as const)('chỉ mở %s ở demo kể cả khi bật mọi API thật', feature => {
-  expect(canOpen(feature, configuredModules(''))).toBe(true)
-  expect(canOpen(feature, configuredModules('', 'false'))).toBe(false)
+it('mở đánh giá công khai trên sản phẩm khi bật đồng thời catalog và review hoặc ở demo', () => {
+  expect(canOpen('productReviews', configuredModules(''))).toBe(true)
+  expect(canOpen('productReviews', configuredModules('catalog'))).toBe(false)
+  expect(canOpen('productReviews', configuredModules('review'))).toBe(false)
+  expect(canOpen('productReviews', configuredModules('catalog,review'))).toBe(true)
+  expect(canOpen('productReviews', configuredModules('', 'false'))).toBe(true)
+})
+
+it('mở tổng quan quản trị khi bật đồng thời order, inventory và payment hoặc ở demo', () => {
+  expect(canOpen('dashboard', configuredModules(''))).toBe(true)
+  expect(canOpen('dashboard', configuredModules('order,inventory'))).toBe(false)
+  expect(canOpen('dashboard', configuredModules('order,payment'))).toBe(false)
+  expect(canOpen('dashboard', configuredModules('inventory,payment'))).toBe(false)
+  expect(canOpen('dashboard', configuredModules('order,inventory,payment'))).toBe(true)
+  expect(canOpen('dashboard', configuredModules('', 'false'))).toBe(true)
 })
 
 it('opens implemented TV2 and payment APIs through the shared menu/route policy', () => {

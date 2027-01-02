@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Clock,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { fetchAdminQrOrders } from '../features/payment/api'
 import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { useAuth } from '../shared/auth/AuthContext'
 import { adminPageEnabled } from '../shared/auth/moduleAccess'
@@ -45,9 +47,19 @@ export function AdminLayout() {
 
   const demo = isModuleMockEnabled('auth')
   const visibleNav = ADMIN_NAV.filter(item => adminPageEnabled(item.to))
-  const pendingQrCount = !demo || !adminPageEnabled('/admin/payments') ? 0 : mockStore
-    .getState()
-    .orders.filter(o => o.paymentMethod === 'QR' && o.status === 'PENDING').length
+  const realPaymentsEnabled = !demo && adminPageEnabled('/admin/payments')
+  const pendingQrQuery = useQuery({
+    queryKey: ['admin', 'payments', 'pending-count'],
+    queryFn: () => fetchAdminQrOrders({ status: 'PENDING' }),
+    enabled: realPaymentsEnabled,
+    retry: false,
+    staleTime: 15_000,
+  })
+  const pendingQrCount = realPaymentsEnabled
+    ? (pendingQrQuery.data?.length ?? 0)
+    : !demo || !adminPageEnabled('/admin/payments')
+      ? 0
+      : mockStore.getState().orders.filter(o => o.paymentMethod === 'QR' && o.status === 'PENDING').length
   const qrOpen = isQrWindowOpen()
 
   const navContent = (

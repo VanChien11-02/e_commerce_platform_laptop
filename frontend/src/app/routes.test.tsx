@@ -99,8 +99,10 @@ it.each([
   expect(visit(path, role, '')).toBe(page)
 })
 
-it('chỉ chuyển trang gốc quản trị đến danh sách người dùng khi chạy thật', () => {
+it('mở trang gốc quản trị khi đủ order, inventory, payment và chuyển hướng sang người dùng khi thiếu', () => {
   expect(visit('/admin', 'ADMIN')).toContain('/admin/users')
+  expect(visit('/admin', 'ADMIN', 'order,inventory')).toContain('/admin/users')
+  expect(visit('/admin', 'ADMIN', 'order,inventory,payment')).toBe('DASHBOARD')
   expect(visit('/admin/users', 'ADMIN')).toBe('ADMIN_USERS')
   expect(visit('/admin', 'ADMIN', '')).toBe('DASHBOARD')
   expect(visit('/admin/users', 'ADMIN', '')).toBe('ADMIN_USERS')

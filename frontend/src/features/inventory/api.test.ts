@@ -140,6 +140,8 @@ describe('inventory real API mode', () => {
 
 describe('inventory mock mode contract', () => {
   it('maps mock import response and supplier fields to the backend DTO shape', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'true')
+    vi.stubEnv('VITE_REAL_MODULES', '')
     const admin = mockStore.getState().users.find(u => u.role === 'ADMIN')!
     const suppliers = await fetchAdminSuppliers()
     expect(suppliers.length).toBeGreaterThan(0)

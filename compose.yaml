@@ -24,7 +24,7 @@ services:
       DB_USERNAME: laptop_store
       DB_PASSWORD: ${LAPTOP_DB_PASSWORD:-laptop_dev_only}
       API_DOCS_ENABLED: "true"
-      DELIVERY_PROVIDER: "${DELIVERY_PROVIDER:-NONE}"
+      DELIVERY_PROVIDER: "${DELIVERY_PROVIDER:-FIXTURE}"
       DELIVERY_ORIGIN_ADDRESS: "${DELIVERY_ORIGIN_ADDRESS:-227 Nguyễn Văn Cừ, TP.HCM}"
       DELIVERY_POLICY_VERSION: "${DELIVERY_POLICY_VERSION:-sample-2027-01-v1}"
       DELIVERY_QUOTE_TTL_SECONDS: "${DELIVERY_QUOTE_TTL_SECONDS:-300}"
@@ -79,7 +79,7 @@ services:
     environment:
       API_TARGET: http://backend:8080
       VITE_USE_POLLING: "true"
-      VITE_REAL_MODULES: "${VITE_REAL_MODULES-auth,user}"
+      VITE_REAL_MODULES: "${VITE_REAL_MODULES-auth,user,catalog,cart,voucher,checkout,order,review,payment,inventory}"
     depends_on:
       backend:
         condition: service_healthy

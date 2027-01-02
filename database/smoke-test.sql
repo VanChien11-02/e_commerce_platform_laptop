@@ -73,7 +73,7 @@ BEGIN
     END;
     UPDATE orders SET status='CANCELLED', cancel_reason='test' WHERE order_code='LAST';
     INSERT INTO vouchers(code,min_subtotal,discount_type,discount_value,starts_at,ends_at,usage_limit_per_user)
-      VALUES ('LAP300',15000000,'FIXED',300000,now()-interval '1 day',now()+interval '1 day',1)
+      VALUES ('SMOKE_LAP300',15000000,'FIXED',300000,now()-interval '1 day',now()+interval '1 day',1)
       RETURNING id INTO voucher;
     INSERT INTO vouchers(code,discount_type,discount_value,max_discount,starts_at,ends_at,usage_limit)
       VALUES ('P10','PERCENTAGE',10,500000,now()-interval '1 day',now()+interval '1 day',1)
@@ -97,7 +97,7 @@ BEGIN
     INSERT INTO orders(order_code,user_id,request_key,recipient,phone,shipping_address,payment_method,
                        subtotal,voucher_id,voucher_code,discount,transfer_code,created_at,pay_by,hold_until)
       VALUES ('DH1042',buyer,gen_random_uuid(),'Khách','0000000000','TP.HCM','QR',
-              17900000,voucher,'LAP300',300000,'LT1042',at_time,at_time+interval '15 min',at_time+interval '30 min')
+              17900000,voucher,'SMOKE_LAP300',300000,'LT1042',at_time,at_time+interval '15 min',at_time+interval '30 min')
       RETURNING id INTO qr;
     INSERT INTO order_items(order_id,variant_id,product_name,sku,configuration,warranty_months,unit_price,quantity)
       VALUES (qr,large_id,'Mẫu A15','A32','i5 / 32 / 512',12,17900000,1) RETURNING id INTO item;

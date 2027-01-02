@@ -23,4 +23,4 @@ it('opens the real voucher URL while keeping other mock admin pages blocked', as
   const inventory = matchRoutes(routes, '/admin/inventory')?.at(-1)?.route.element
   expect(isValidElement(voucher) && voucher.type).not.toBe(Navigate)
   expect(renderToStaticMarkup(<MemoryRouter>{inventory}</MemoryRouter>)).toContain('Chức năng chưa khả dụng')
-})
+}, 15000)

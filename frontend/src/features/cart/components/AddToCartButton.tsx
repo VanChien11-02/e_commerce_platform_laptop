@@ -1,37 +1,60 @@
 import { ArrowRight, CircleCheck, LoaderCircle, ShoppingBag, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { mockStore } from '../../../shared/mock/mockStore'
 import { Button, MoneyText } from '../../../shared/ui'
 import { cartFlight } from '../cartFlight'
 import './addToCart.css'
 
+export interface CartReceiptLine {
+  quantity: number
+  lineTotal: number | null
+  availableQty: number
+}
+
 interface AddToCartButtonProps {
   sku: string
   userId?: number
   photo: RefObject<HTMLImageElement | null>
-  onAdd: () => boolean
+  onAdd: () => boolean | Promise<boolean>
+  cartLines?: CartReceiptLine[]
 }
 
-export function AddToCartButton({ sku, userId, photo, onAdd }: AddToCartButtonProps) {
-  const [phase, setPhase] = useState<'idle' | 'flying' | 'added'>('idle')
+export function AddToCartButton({ sku, userId, photo, onAdd, cartLines }: AddToCartButtonProps) {
+  const [phase, setPhase] = useState<'idle' | 'submitting' | 'flying' | 'added'>('idle')
   const [receipt, setReceipt] = useState<{ image: string; nearBottom: boolean } | null>(null)
   const locked = useRef(false)
   const control = useRef<HTMLDivElement>(null)
   const flyer = useRef<HTMLImageElement>(null)
-  const cart = receipt && userId != null ? mockStore.getCart(userId) : []
+  const cart = receipt
+    ? (cartLines ?? (isModuleMockEnabled('cart') && userId != null ? mockStore.getCart(userId) : []))
+    : []
   const hasStockIssue = cart.some(line => line.quantity > line.availableQty)
 
-  function handleClick() {
+  async function handleClick() {
     if (locked.current) return
-    setReceipt(null)
-    if (!onAdd()) return
-
     locked.current = true
+    setReceipt(null)
+    setPhase('submitting')
+
+    let added = false
+    try {
+      added = await onAdd()
+    } catch {
+      added = false
+    }
+
+    if (!added) {
+      locked.current = false
+      setPhase('idle')
+      return
+    }
+
     const image = photo.current?.src ?? ''
-    const nearBottom = control.current!.getBoundingClientRect().bottom > window.innerHeight - 160
+    const nearBottom = (control.current?.getBoundingClientRect().bottom ?? 0) > window.innerHeight - 160
     setReceipt({ image, nearBottom })
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     setPhase(reduce || !image ? 'added' : 'flying')
   }
 
@@ -85,28 +108,34 @@ export function AddToCartButton({ sku, userId, photo, onAdd }: AddToCartButtonPr
     locked.current = false
   }
 
+  const busy = phase === 'submitting' || phase === 'flying'
+
   return (
     <div ref={control} className="min-w-52 flex-1">
       <Button
         size="lg"
         className="w-full aria-disabled:cursor-default"
-        onClick={handleClick}
-        aria-busy={phase === 'flying'}
+        onClick={() => void handleClick()}
+        aria-busy={busy}
         aria-disabled={phase !== 'idle'}
       >
         {phase === 'idle' && <><ShoppingBag size={17} /> Thêm {sku} vào giỏ hàng</>}
-        {phase === 'flying' && <><LoaderCircle className="motion-safe:animate-spin" size={20} /><span className="sr-only">Đang thêm vào giỏ</span></>}
+        {busy && <><LoaderCircle className="motion-safe:animate-spin" size={20} /><span className="sr-only">Đang thêm vào giỏ</span></>}
         {phase === 'added' && <><CircleCheck size={19} className="cart-check" /><span>Đã thêm vào giỏ</span></>}
       </Button>
       {receipt && phase === 'flying' && (
         <img ref={flyer} src={receipt.image} className="cart-flyer" aria-hidden="true" alt="" />
       )}
-      {receipt && phase !== 'flying' && cart.length > 0 && (
+      {receipt && !busy && (
         <div className="cart-receipt" data-top={receipt.nearBottom}>
           <img src={receipt.image} alt="" className="h-12 w-14 rounded-lg bg-slate-50 object-contain" />
           <div className="min-w-0 flex-1 text-xs text-slate-600" role="status">
             <span className="block font-bold text-slate-900">Đã thêm {sku}</span>
-            {cart.reduce((total, line) => total + line.quantity, 0)} máy · <MoneyText amount={cart.reduce((total, line) => total + line.lineTotal, 0)} />
+            {cart.length > 0 ? (
+              <>{cart.reduce((total, line) => total + line.quantity, 0)} máy · <MoneyText amount={cart.reduce((total, line) => total + (line.lineTotal ?? 0), 0)} /></>
+            ) : (
+              <>Đã cập nhật giỏ hàng</>
+            )}
           </div>
           <Link to={hasStockIssue ? '/cart' : '/checkout'}>
             {hasStockIssue ? 'Kiểm tra giỏ' : 'Thanh toán ngay'} <ArrowRight size={14} />

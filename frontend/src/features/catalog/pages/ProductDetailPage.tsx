@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, CheckCircle2, ShieldCheck, ShoppingBag } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -6,11 +6,11 @@ import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { canOpen } from '../../../shared/auth/moduleAccess'
-import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import { Badge, Button, Card, EmptyState, ErrorBanner, MoneyText, SkuTag, useToast } from '../../../shared/ui'
 import { formatSsd } from '../../../shared/utils/format'
 import { isQrWindowOpen } from '../../../shared/utils/vnClock'
+import { addCartItem, cartQueryKey, fetchCart } from '../../cart/api'
 import { AddToCartButton } from '../../cart/components/AddToCartButton'
 import { ProductReviewsSection } from '../../review/components/ProductReviewsSection'
 import { fetchCatalogMetadata, fetchProductDetail, readMockCatalogMetadataSync, readMockProductDetailSync } from '../api'
@@ -28,13 +28,17 @@ import {
 } from '../viewModel'
 
 export function ProductDetailPage() {
-  useStoreVersion()
+  const storeVersion = useStoreVersion()
   const { slug = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const { user } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const isMock = isModuleMockEnabled('catalog')
+  const isCartMock = isModuleMockEnabled('cart')
+  const sameCartSource = isMock === isCartMock
+  const canShop = canCustomerShop(canOpen('cart') && sameCartSource, user?.role)
 
   const [error, setError] = useState('')
   const [qty, setQty] = useState(1)
@@ -53,6 +57,12 @@ export function ProductDetailPage() {
     queryFn: fetchCatalogMetadata,
     enabled: !isMock,
     staleTime: 60_000,
+  })
+  const cartQuery = useQuery({
+    queryKey: cartQueryKey(user?.id, storeVersion),
+    queryFn: () => fetchCart(user!.id),
+    enabled: canShop && !isCartMock && user?.role === 'CUSTOMER',
+    retry: false,
   })
 
   const loading = !isMock && detailQuery.isPending
@@ -112,7 +122,6 @@ export function ProductDetailPage() {
       ? activeImage
       : (cover?.url ?? PRODUCT_IMAGE_FALLBACK)
   const qrOpen = isQrWindowOpen()
-  const canShop = canCustomerShop(canOpen('cart') && isMock && isModuleMockEnabled('cart'), user?.role)
   const inStock = Boolean(current && (current.active ?? true) && current.availableQty > 0)
   const canBuy = canShop && inStock
 
@@ -123,7 +132,7 @@ export function ProductDetailPage() {
     setSearchParams({ sku }, { replace: true })
   }
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     setError('')
     if (!current || !canBuy) return false
     if (!user) {
@@ -132,7 +141,10 @@ export function ProductDetailPage() {
       return false
     }
     try {
-      mockStore.addToCart(user.id, current.id, qty)
+      await addCartItem(user.id, current.id, qty)
+      if (!isCartMock) {
+        await queryClient.invalidateQueries({ queryKey: ['cart'] })
+      }
       return true
     } catch (err) {
       setError(normalizeApiError(err).message)
@@ -318,6 +330,7 @@ export function ProductDetailPage() {
                   sku={current.sku}
                   photo={photo}
                   onAdd={handleAddToCart}
+                  cartLines={isCartMock ? undefined : cartQuery.data}
                 />
               ) : current && !inStock ? (
                 <Button size="lg" className="flex-1 whitespace-normal" disabled>
@@ -328,11 +341,13 @@ export function ProductDetailPage() {
 
               {!canShop && (
                 <p className="w-full rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-sm text-sky-950">
-                  {!isMock
-                    ? 'Để mua bằng API thật, vào giỏ hàng và chọn đúng cấu hình laptop.'
-                    : isModuleMockEnabled('auth')
-                      ? 'Tài khoản quản trị chỉ xem thông tin sản phẩm.'
-                      : 'Đây là dữ liệu mẫu. Bạn chỉ xem được thông tin sản phẩm và chưa thể đặt mua.'}
+                  {user?.role === 'ADMIN'
+                    ? 'Tài khoản quản trị chỉ xem thông tin sản phẩm.'
+                    : !isMock && canOpen('cart')
+                      ? 'Để mua bằng API thật, vào giỏ hàng và chọn đúng cấu hình laptop.'
+                      : isMock
+                        ? 'Đây là dữ liệu mẫu. Bạn chỉ xem được thông tin sản phẩm và chưa thể đặt mua.'
+                        : 'Chức năng giỏ hàng chưa được bật cho cấu hình hiện tại.'}
                   {canOpen('cart') && user?.role !== 'ADMIN' && <Link to="/cart" className="ml-2 font-semibold underline">Chọn laptop trong giỏ</Link>}
                 </p>
               )}

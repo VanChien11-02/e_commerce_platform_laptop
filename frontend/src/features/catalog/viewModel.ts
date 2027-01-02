@@ -226,14 +226,11 @@ export function isStaleRequest(latestRequestId: number, currentRequestId: number
 }
 
 export function canCustomerShop(canOpenCart: boolean, userRole?: string | null): boolean {
-  // Backend TV2 chưa có nên catalog chạy API thật tạm thời luôn khóa mua hàng.
-  return (
-    canOpenCart &&
-    isModuleMockEnabled('catalog') &&
-    isModuleMockEnabled('cart') &&
-    isModuleMockEnabled('auth') &&
-    userRole !== 'ADMIN'
-  )
+  const catalogMock = isModuleMockEnabled('catalog')
+  const cartMock = isModuleMockEnabled('cart')
+  const authMock = isModuleMockEnabled('auth')
+  const sameSource = catalogMock === cartMock && cartMock === authMock
+  return canOpenCart && sameSource && userRole !== 'ADMIN'
 }
 
 export function formatApiError(err: unknown): string {

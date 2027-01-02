@@ -67,6 +67,7 @@ export function RealOrderPaymentPage(){
       </dl>
       {detail.matchedTransactions.map(tx=><div key={tx.id} className="space-y-1 border-t border-slate-100 pt-2 text-xs">
         <p className="break-all">Giao dịch: {tx.bankReference}</p><MoneyText amount={tx.amount}/>
+        {tx.content&&<p className="break-words">Nội dung: {tx.content}</p>}
         <p>Ghi có: {formatDateTimeVN(tx.creditedAt)}</p>
         {tx.refundAmount>0&&<p>Khoản hoàn: <MoneyText amount={tx.refundAmount}/> · {tx.refundStatus}</p>}
         {tx.refundReference&&<p className="break-all">Mã hoàn: {tx.refundReference}</p>}

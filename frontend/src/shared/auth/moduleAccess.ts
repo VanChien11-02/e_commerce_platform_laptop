@@ -14,13 +14,14 @@ export function canOpen(
     case 'users': return true
     case 'orders': return modules.has('order')
     case 'orderReview': return modules.has('order') && modules.has('review')
+    case 'productReviews': return modules.has('catalog') && modules.has('review')
     case 'productsAdmin': return modules.has('catalog') && modules.has('inventory')
     case 'inventory': return modules.has('catalog') && modules.has('inventory')
     case 'cart': return modules.has('cart')
     case 'voucher': return modules.has('voucher')
     case 'checkout': return ['cart','voucher','checkout','order'].every(module=>modules.has(module))
     case 'payment': return modules.has('order') && modules.has('payment')
-    // Các màn hình còn lại vẫn dùng dữ liệu demo, kể cả khi đã bật API.
+    case 'dashboard': return modules.has('order') && modules.has('inventory') && modules.has('payment')
     default: return false
   }
 }
