@@ -24,6 +24,7 @@ import { formatDateTimeVN } from '../../../shared/utils/format'
 import { cancelOrderAction, fetchOrderById } from '../api'
 import { OrderMoneyBreakdown } from '../components/OrderMoneyBreakdown'
 import { OrderTimeline } from '../components/OrderTimeline'
+import { OrderDeliverySummary } from '../components/OrderDeliverySummary'
 import { WarrantyCard } from '../components/WarrantyCard'
 import { canCustomerCancelOrder, resolveCollectOnDelivery } from '../orderViewModel'
 
@@ -231,7 +232,7 @@ export function OrderDetailPage() {
 
           <Card className="p-5 space-y-4">
             <h2 className="text-base font-bold text-slate-900">Lịch sử trạng thái đơn</h2>
-            <OrderTimeline history={order.history} />
+            <OrderTimeline history={order.history} deliveryMethod={order.delivery?.method} />
           </Card>
         </div>
 
@@ -241,6 +242,7 @@ export function OrderDetailPage() {
             <p><span className="text-slate-500">Người nhận:</span> <strong>{order.recipientName}</strong></p>
             <p><span className="text-slate-500">Điện thoại:</span> <strong className="font-code">{order.recipientPhone}</strong></p>
             <p><span className="text-slate-500">Địa chỉ:</span> {order.shippingAddress}</p>
+            <OrderDeliverySummary delivery={order.delivery}/>
             {order.shippingTrackingCode && (
               <p>
                 <span className="text-slate-500">Mã vận đơn:</span>{' '}

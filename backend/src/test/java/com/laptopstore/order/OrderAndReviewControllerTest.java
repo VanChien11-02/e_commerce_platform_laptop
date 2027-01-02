@@ -388,7 +388,8 @@ class OrderAndReviewControllerTest {
             )),
             List.of(new OrderStatusHistoryResponse(
                 1L, id, null, status, CUSTOMER.id(), "Khách A", "Init", NOW
-            ))
+            )),
+            null
         );
     }
 }

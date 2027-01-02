@@ -100,10 +100,11 @@ class JwtSecurityIT extends IntegrationDatabase {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
         db.update("update auth_sessions set revoked_at = now() where id = ?", sid);
         reject(token, "SESSION_REVOKED");
+        // Use the application's clock with a clear margin; PostgreSQL now() is a different clock.
         db.update("""
                 update auth_sessions set revoked_at = null, created_at = now() - interval '1 day',
-                    expires_at = now() where id = ?
-                """, sid);
+                    expires_at = ? where id = ?
+                """, java.sql.Timestamp.from(Instant.now().minusSeconds(1)), sid);
         reject(token, "SESSION_REVOKED");
     }
 

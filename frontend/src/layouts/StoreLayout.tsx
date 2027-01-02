@@ -1,10 +1,10 @@
 import { Laptop, LogOut, Mail, Package, Phone, Search, Shield, ShoppingBag, User as UserIcon } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { useAuth } from '../shared/auth/AuthContext'
 import { adminPageEnabled, canOpen } from '../shared/auth/moduleAccess'
-import { mockStore } from '../shared/mock/mockStore'
+import { cartQueryKey, fetchCart } from '../features/cart/api'
 import { STORE_BANK_INFO } from '../shared/mock/seedData'
 import { useStoreVersion } from '../shared/mock/useMockStore'
 import { useToast } from '../shared/ui'
@@ -12,7 +12,7 @@ import { isQrWindowOpen } from '../shared/utils/vnClock'
 import { DemoControlBar } from './DemoControlBar'
 
 export function StoreLayout() {
-  useStoreVersion()
+  const mockVersion = useStoreVersion()
   const { user, logout } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
@@ -54,10 +54,8 @@ export function StoreLayout() {
   const showCheckout = !admin && canOpen('checkout')
   const showPayment = showCheckout && canOpen('payment')
   const adminHome = adminPageEnabled('/admin') ? '/admin' : '/admin/users'
-  const demoCart = showCart && isModuleMockEnabled('auth')
-  const cartCount = demoCart && user
-    ? mockStore.getCart(user.id).reduce((sum, item) => sum + item.quantity, 0)
-    : 0
+  const {data:cart=[]}=useQuery({queryKey:cartQueryKey(user?.id,mockVersion),queryFn:()=>fetchCart(user!.id),enabled:showCart&&user?.role==='CUSTOMER',retry:false})
+  const cartCount=showCart&&user?cart.reduce((sum,item)=>sum+item.quantity,0):0
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault()

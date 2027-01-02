@@ -38,10 +38,22 @@ it('chỉ mở sản phẩm, tồn kho và nhà cung cấp khi bật đồng th�
 })
 
 it.each([
-  'productReviews', 'payment', 'cart', 'checkout', 'voucher', 'dashboard',
+  'productReviews', 'dashboard',
 ] as const)('chỉ mở %s ở demo kể cả khi bật mọi API thật', feature => {
   expect(canOpen(feature, configuredModules(''))).toBe(true)
   expect(canOpen(feature, configuredModules('', 'false'))).toBe(false)
+})
+
+it('opens implemented TV2 and payment APIs through the shared menu/route policy', () => {
+  const all=configuredModules('auth,user,cart,voucher,checkout,order,payment')
+  for(const feature of ['cart','voucher','checkout','payment'] as const) expect(canOpen(feature,all)).toBe(true)
+  expect(canOpen('cart',configuredModules('cart'))).toBe(true)
+  expect(canOpen('voucher',configuredModules('voucher'))).toBe(true)
+  expect(canOpen('payment',configuredModules('payment'))).toBe(false)
+  expect(canOpen('payment',configuredModules('order,payment'))).toBe(true)
+  for(const missing of ['cart','voucher','checkout','order']){
+    const incomplete=new Set(all);incomplete.delete(missing);expect(canOpen('checkout',incomplete)).toBe(false)
+  }
 })
 
 it('không cho phép URL quản trị ngoài danh sách ngay cả ở demo', () => {

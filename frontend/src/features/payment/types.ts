@@ -87,6 +87,9 @@ export interface OrderPaymentDetail {
   matchedTransactions: CustomerMatchedTransaction[]
 }
 
+export type PaymentDetail = OrderPaymentDetail & { requestStartedAt: number }
+export type TransferReport = ReportTransferResult
+
 export interface QrOrderQueueItem {
   orderId: number
   orderCode: string

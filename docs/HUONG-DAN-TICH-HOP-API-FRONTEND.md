@@ -222,7 +222,11 @@ Ví dụ `GET /api/v1/admin/users?status=ALL&q=an&page=0&size=20&sort=createdAt,
 
 Tham số sai trả 400 `VALIDATION_ERROR`. Đích là ADMIN (kể cả chính mình) trả 403 `ADMIN_ACTION_FORBIDDEN` khi thay đổi trạng thái. ID không tồn tại trả 404 `USER_NOT_FOUND`. Khi ngừng, 409 `USER_HAS_PENDING_ORDERS` hoặc `USER_HAS_PENDING_REFUND` nghĩa là còn giao dịch cần xử lý. Với 503 `ACCOUNT_CHECK_UNAVAILABLE`, chưa thể kiểm tra. Cả 409 và 503 đều giữ nguyên tài khoản và các phiên.
 
-**Lịch sử Task 09.** Khi nhánh TV1 còn thiếu bộ đọc của TV3 và TV4, ngừng khách đang hoạt động luôn trả 503. Backend hiện đã tích hợp cả hai bộ đọc. Khách đủ điều kiện được ngừng với 204 và bị thu hồi phiên dù frontend chưa mở trang đơn hoặc thanh toán. Xem [truy vấn và thứ tự kiểm tra](tv1-user-auth/PHOI-HOP.md#điều-kiện-ngừng-khách-hàng).
+**Mốc Task09 và trạng thái nhánh TV2 hiện tại.** Task09 chưa có hai bộ đọc; nhánh TV2 hiện đã dùng `OrderAccountClosureQuery` và `PaymentRefundReader` thật. Thiếu một bean hoặc không xác định được kết quả vẫn trả503. `Tv2HandoffPostgresIT` kiểm checkout thật tranh chấp với ngừng tài khoản ở cả hai thứ tự khóa; xem [bằng chứng bàn giao](tv2-handoff/README.md). Các ghi chú phối hợp TV3/TV4 dưới đây không thay thế nghiệm thu toàn bộ nghiệp vụ của hai thành viên.
+
+- TV3 xác nhận `OrderReader.hasPendingOrders` với `PENDING`, `CONFIRMED`, `SHIPPING`, `RETURNING`. Các trạng thái `DELIVERED`, `CANCELLED`, `RETURNED` không tự chặn.
+- TV4 xác nhận `RefundReader.hasPendingRefund` dựa trên `bank_transactions.refund_status=PENDING` qua `order_id → orders.user_id`, kể cả đơn đã hủy. TV3 và TV4 còn cần chốt `REVIEW_REQUIRED` và giao dịch chưa gắn đơn. Không suy ra người mua từ nội dung chuyển khoản. Chỉ trả false khi đã xác nhận không có vướng mắc. Nếu không xác định được, ném ngoại lệ để API trả 503.
+- TV2 đã kiểm checkout thật khóa và đọc lại CUSTOMER trước khi ghi đơn: đặt trước thì ngừng thấy đơn và trả409; ngừng trước thì checkout chờ trả409, không tạo đơn/xóa giỏ/dùng quote. TV3/TV4 tiếp tục giữ thứ tự khóa tài khoản trước những thay đổi ảnh hưởng điều kiện ngừng. Test mô phỏng TV1 cũ vẫn lưu như bằng chứng lịch sử, không dùng thay cho ca thật mới.
 
 ### Dùng danh tính đã xác thực ở backend
 
@@ -230,17 +234,17 @@ Tiêm `com.laptopstore.common.identity.CurrentUserProvider` qua constructor. Tro
 
 TV2–TV5 tự kiểm tra quyền sở hữu của từng tài nguyên. Ví dụ khi đọc đơn của tôi, lọc theo cả ID đơn và `current.userId()`. Không dùng ID người mua trong body hoặc query để quyết định quyền. Thử lại bằng khách B trên dữ liệu khách A sau khi có API nghiệp vụ. Các route phân quyền thử trong test không có trên server thật.
 
-## 5. Đối chiếu endpoint theo module
+## 5. Endpoint `/api/v1/*` và trạng thái tích hợp
 
-Đường dẫn dưới đây dùng tiền tố `/api/v1`. Kiểm tra phương thức và dữ liệu trong [controller](../backend/src/main/java/com/laptopstore/) hoặc Swagger UI trước khi sửa `api.ts`. Phạm vi giao diện xem mục 2.
+TV2 đã có hợp đồng thực thi và kiểm tra OpenAPI ở [API bàn giao](tv2-handoff/API.md). Các dòng module khác giữ vai trò bản đồ phối hợp ban đầu; đối chiếu controller/Swagger và tài liệu của người phụ trách trước khi nối.
 
-| Module | Ví dụ API |
+| Module | Endpoint / tài liệu đối chiếu |
 |---|---|
-| **TV1** | 14 thao tác tài khoản ở mục 4. |
-| **TV5** | Công khai `GET /products`, `GET /products/{slug}`, `GET /catalog/metadata`. ADMIN dùng `GET /admin/products`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `GET /admin/suppliers`. |
-| **TV2** | Đề xuất, chưa có controller trên nhánh này. `GET /cart`, `PATCH/DELETE /cart/items/{id}`, `POST /vouchers/preview`, `POST /admin/vouchers`, `POST /checkout/orders`. |
-| **TV3** | `GET /orders`, `GET /orders/{id}`, `GET /orders/{id}/warranties`, `POST /orders/{id}/cancel`, `POST /admin/orders/{id}/confirm`, `GET /products/{id}/reviews`, `GET/POST /orders/{id}/reviews`. |
-| **TV4** | `POST /orders/{id}/payment/report`, `POST /admin/payments/transactions`, `POST /admin/payments/orders/{id}/verify`, `PATCH /admin/payments/transactions/{id}/refund`, `POST /admin/payments/expire-overdue`. |
+| **TV1 (`auth`, `user`)** | React dùng14 API ở mục4; checkout/ngừng đã kiểm với dịch vụ thật trên nhánh TV2. Phần nghiệm thu tài khoản/hoàn tiền toàn diện xem tài liệu TV1/TV3/TV4. |
+| **TV5 (`catalog`, `inventory`)** | Khách chưa đăng nhập có thể gọi `GET /products`, `GET /products/:slug` và `GET /catalog/metadata` khi tích hợp controller TV5. ADMIN dùng `POST/PUT /admin/products`, `POST /admin/products/:id/variants`, `PUT/PATCH /admin/variants/:id`, `POST /admin/inventory/imports`, `POST /admin/inventory/adjustments`, `POST/PUT /admin/suppliers` |
+| **TV2 (`cart`, `voucher`, `checkout`)** | Đã có15 thao tác: giỏ, admin voucher, delivery-settings/options, checkout preview/orders/recovery và maintenance. Xem [đầy đủ DTO/ví dụ](tv2-handoff/API.md). Không có `/vouchers/preview`; voucher tính trong `/checkout/preview` từ giỏ server. |
+| **TV3 (`order`, `review`)** | `POST /orders/:id/cancel`, `POST /admin/orders/:id/{confirm,ship,deliver,returning,returned}`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |
+| **TV4 (`payment`)** | `POST /orders/:id/payment/report`, `POST /admin/payments/transactions`, `POST /admin/payments/orders/:id/verify`, `PATCH /admin/payments/transactions/:id/refund`, `POST /admin/payments/expire-overdue` |
 
 ---
 

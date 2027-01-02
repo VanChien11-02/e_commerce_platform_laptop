@@ -86,14 +86,16 @@ it.each([
 })
 
 it.each([
-  ['/orders/42/payment', 'CUSTOMER', 'PAYMENT'],
-  ['/cart', 'CUSTOMER', 'CART'],
-  ['/checkout', 'CUSTOMER', 'CHECKOUT'],
-  ['/admin/payments', 'ADMIN', 'ADMIN_PAYMENTS'],
-  ['/admin/vouchers', 'ADMIN', 'VOUCHERS'],
-] as const)('chỉ hiển thị %s ở demo', (path, role, page) => {
+  ['/orders/42/payment', 'CUSTOMER', 'PAYMENT', 'order,payment'],
+  ['/cart', 'CUSTOMER', 'CART', 'cart'],
+  ['/checkout', 'CUSTOMER', 'CHECKOUT', 'cart,voucher,checkout,order'],
+  ['/admin/payments', 'ADMIN', 'ADMIN_PAYMENTS', 'order,payment'],
+  ['/admin/vouchers', 'ADMIN', 'VOUCHERS', 'voucher'],
+] as const)('mở %s khi đủ API thật và đúng vai trò', (path, role, page, modules) => {
   expectUnavailable(visit(path, role, 'auth,user,order'), page)
-  expectUnavailable(visit(path, role, 'order,review,payment,cart,checkout,catalog,inventory,voucher'), page)
+  expect(visit(path, role, 'order,review,payment,cart,checkout,catalog,inventory,voucher')).toBe(page)
+  expect(visit(path,role,modules)).toBe(page)
+  expect(visit(path,role==='ADMIN'?'CUSTOMER':'ADMIN',modules)).toContain('403')
   expect(visit(path, role, '')).toBe(page)
 })
 

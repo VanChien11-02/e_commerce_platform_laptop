@@ -131,6 +131,18 @@ public class OrderCreationService {
         if (command.shippingFee() < 0) {
             throw OrderErrorCode.INVALID_ORDER_REQUEST.forField("shippingFee", "Phí vận chuyển không được âm.");
         }
+        if(command.delivery()!=null){
+            var delivery=command.delivery();
+            if(delivery.quoteId()==null||delivery.method()==null||delivery.fee()!=command.shippingFee()||!shippingAddress.equals(delivery.destinationAddress())
+                ||delivery.originAddress()==null||delivery.originAddress().isBlank()||delivery.etaLabel()==null||delivery.policyVersion()==null)
+                throw new AppException(OrderErrorCode.INVALID_ORDER_REQUEST);
+            boolean validHome="GOOGLE".equals(delivery.provider())?delivery.distanceMeters()==null
+                :"FIXTURE".equals(delivery.provider())&&delivery.distanceMeters()!=null&&delivery.distanceMeters()>=0;
+            if(delivery.method()==com.laptopstore.order.port.DeliverySnapshot.Method.PICKUP
+                ? delivery.fee()!=0||delivery.distanceMeters()!=null||!"STORE".equals(delivery.provider())||!delivery.originAddress().equals(delivery.destinationAddress())
+                : !validHome)
+                throw new AppException(OrderErrorCode.INVALID_ORDER_REQUEST);
+        }
 
         long subtotal = 0L;
         Set<Long> seenVariantIds = new HashSet<>();
@@ -213,6 +225,7 @@ public class OrderCreationService {
         order.setSubtotal(subtotal);
         order.setDiscount(command.discount());
         order.setShippingFee(command.shippingFee());
+        order.setDelivery(command.delivery());
         order.setTransferCode(transferCode);
         order.setPayBy(payBy);
         order.setHoldUntil(holdUntil);

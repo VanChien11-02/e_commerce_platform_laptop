@@ -112,7 +112,7 @@ export function ProductDetailPage() {
       ? activeImage
       : (cover?.url ?? PRODUCT_IMAGE_FALLBACK)
   const qrOpen = isQrWindowOpen()
-  const canShop = canCustomerShop(canOpen('cart'), user?.role)
+  const canShop = canCustomerShop(canOpen('cart') && isMock && isModuleMockEnabled('cart'), user?.role)
   const inStock = Boolean(current && (current.active ?? true) && current.availableQty > 0)
   const canBuy = canShop && inStock
 
@@ -329,10 +329,11 @@ export function ProductDetailPage() {
               {!canShop && (
                 <p className="w-full rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-sm text-sky-950">
                   {!isMock
-                    ? 'Bạn hiện chỉ xem được thông tin sản phẩm — đặt mua trực tuyến đang tạm khóa cho đến khi tích hợp xong giỏ hàng và thanh toán.'
+                    ? 'Để mua bằng API thật, vào giỏ hàng và chọn đúng cấu hình laptop.'
                     : isModuleMockEnabled('auth')
                       ? 'Tài khoản quản trị chỉ xem thông tin sản phẩm.'
                       : 'Đây là dữ liệu mẫu. Bạn chỉ xem được thông tin sản phẩm và chưa thể đặt mua.'}
+                  {canOpen('cart') && user?.role !== 'ADMIN' && <Link to="/cart" className="ml-2 font-semibold underline">Chọn laptop trong giỏ</Link>}
                 </p>
               )}
             </div>

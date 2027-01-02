@@ -22,6 +22,38 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 app:
+  checkout:
+    cleanup:
+      enabled: ${CHECKOUT_QUOTE_CLEANUP_ENABLED:true}
+      retention-hours: ${CHECKOUT_QUOTE_RETENTION_HOURS:24}
+      batch-size: ${CHECKOUT_QUOTE_CLEANUP_BATCH_SIZE:200}
+      fixed-delay-ms: ${CHECKOUT_QUOTE_CLEANUP_DELAY_MS:3600000}
+  delivery:
+    provider: ${DELIVERY_PROVIDER:NONE}
+    origin-address: ${DELIVERY_ORIGIN_ADDRESS:227 Nguyễn Văn Cừ, TP.HCM}
+    policy-version: ${DELIVERY_POLICY_VERSION:sample-2027-01-v1}
+    quote-ttl-seconds: ${DELIVERY_QUOTE_TTL_SECONDS:300}
+    tariffs:
+      pickup-eta-label: ${DELIVERY_PICKUP_ETA_LABEL:Sau khi cửa hàng xác nhận sẵn sàng}
+      standard:
+        base-fee: ${DELIVERY_STANDARD_BASE_FEE:20000}
+        included-meters: ${DELIVERY_STANDARD_INCLUDED_METERS:5000}
+        extra-per-km: ${DELIVERY_STANDARD_EXTRA_PER_KM:3000}
+        max-meters: ${DELIVERY_STANDARD_MAX_METERS:50000}
+        eta-label: ${DELIVERY_STANDARD_ETA_LABEL:1–2 ngày}
+      express:
+        base-fee: ${DELIVERY_EXPRESS_BASE_FEE:35000}
+        included-meters: ${DELIVERY_EXPRESS_INCLUDED_METERS:3000}
+        extra-per-km: ${DELIVERY_EXPRESS_EXTRA_PER_KM:5000}
+        max-meters: ${DELIVERY_EXPRESS_MAX_METERS:20000}
+        eta-label: ${DELIVERY_EXPRESS_ETA_LABEL:2–4 giờ}
+    google:
+      api-key: ${DELIVERY_GOOGLE_API_KEY:}
+      origin-place-id: ${DELIVERY_GOOGLE_ORIGIN_PLACE_ID:}
+      timeout-ms: ${DELIVERY_GOOGLE_TIMEOUT_MS:2500}
+      max-requests-per-minute: ${DELIVERY_GOOGLE_MAX_REQUESTS_PER_MINUTE:20}
+      max-requests-per-day: ${DELIVERY_GOOGLE_MAX_REQUESTS_PER_DAY:200}
+      max-concurrent: ${DELIVERY_GOOGLE_MAX_CONCURRENT:2}
   mail:
     enabled: ${MAIL_ENABLED:false}
     host: ${MAIL_HOST:smtp.gmail.com}

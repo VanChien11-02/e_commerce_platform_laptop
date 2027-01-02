@@ -221,7 +221,8 @@ public class OrderResponseAssembler {
             isCustomerCancellable(order, now),
             money,
             itemDtos,
-            historyDtos
+            historyDtos,
+            order.getDelivery()
         );
     }
 

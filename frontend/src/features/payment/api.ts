@@ -13,6 +13,8 @@ import type {
   ExpireOverdueResult,
   OrderMoneySummary,
   OrderPaymentDetail,
+  PaymentDetail,
+  TransferReport,
   OrderPaymentItemSummary,
   QrOrderQueueItem,
   ReportTransferResult,
@@ -183,13 +185,19 @@ function buildMockVerifyResult(
   }
 }
 
-export async function fetchOrderPaymentDetail(orderId: number, actorId: number): Promise<OrderPaymentDetail> {
+export async function fetchOrderPaymentDetail(orderId: number, actorId?: number): Promise<PaymentDetail> {
+  const requestStartedAt=performance.now()
   if (isModuleMockEnabled('payment')) {
+    if(actorId==null)throw new AppApiError({status:401,code:'AUTH_REQUIRED',message:'Cần đăng nhập để đọc thanh toán.'})
     const order = mockStore.getOrderById(orderId, actorId)
-    return mapMockOrderPaymentDetail(order)
+    return {...mapMockOrderPaymentDetail(order),requestStartedAt}
   }
   const res = await httpClient.get<OrderPaymentDetail>(`/orders/${orderId}/payment`)
-  return res.data
+  return {...res.data,requestStartedAt}
+}
+
+export async function reportOrderTransfer(orderId:number):Promise<TransferReport>{
+  return (await httpClient.post<TransferReport>(`/orders/${orderId}/payment/report`)).data
 }
 
 export async function reportQrTransferAction(orderId: number, userId: number): Promise<ReportTransferResult> {

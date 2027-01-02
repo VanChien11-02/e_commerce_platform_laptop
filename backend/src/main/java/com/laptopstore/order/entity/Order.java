@@ -13,6 +13,9 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import com.laptopstore.order.port.DeliverySnapshot;
 
 @Entity
 @Table(
@@ -75,6 +78,13 @@ public class Order {
 
     @Column(name = "shipping_fee", nullable = false)
     private Long shippingFee = 0L;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name="delivery_snapshot",columnDefinition="jsonb")
+    private DeliverySnapshot delivery;
+
+    public DeliverySnapshot getDelivery(){return delivery;}
+    public void setDelivery(DeliverySnapshot delivery){this.delivery=delivery;}
 
     @Generated(event = {EventType.INSERT, EventType.UPDATE})
     @Column(name = "total_due", insertable = false, updatable = false)

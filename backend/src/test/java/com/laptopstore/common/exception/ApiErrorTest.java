@@ -9,6 +9,8 @@ import com.laptopstore.payment.exception.PaymentErrorCode;
 import com.laptopstore.review.exception.ReviewErrorCode;
 import com.laptopstore.security.exception.SecurityErrorCode;
 import com.laptopstore.user.exception.UserErrorCode;
+import com.laptopstore.voucher.exception.VoucherErrorCode;
+import com.laptopstore.cart.exception.CartErrorCode;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -24,7 +26,7 @@ class ApiErrorTest {
         var codes = Stream.of(CommonErrorCode.values(), UserErrorCode.values(),
                         AuthErrorCode.values(), SecurityErrorCode.values(),
                         PaymentErrorCode.values(), CatalogErrorCode.values(),
-                        InventoryErrorCode.values(), OrderErrorCode.values(), ReviewErrorCode.values())
+                        InventoryErrorCode.values(), OrderErrorCode.values(), ReviewErrorCode.values(), VoucherErrorCode.values(), CartErrorCode.values())
                 .flatMap(java.util.Arrays::stream).map(ErrorCode::code).toList();
         assertThat(codes).doesNotHaveDuplicates().allMatch(code -> code.matches("[A-Z][A-Z0-9_]+"));
     }

@@ -8,6 +8,12 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 [Triển khai TV1 và 14 API](docs/tv1-user-auth/TRIEN-KHAI.md) · [Phối hợp TV2–TV5](docs/tv1-user-auth/PHOI-HOP.md) · [Kiểm thử và giới hạn tích hợp](docs/tv1-user-auth/NGHIEM-THU.md) · [Postman TV1](docs/postman/TV1.postman_collection.json)
 
+**[Checkout Lab: 25 ca giao dịch, hai khách A/B và waterfall request](labs/checkout/README.md)** · Chạy trên PostgreSQL riêng; có nút tạo tình huống đổi giá/tồn/voucher/TTL, gây lỗi mạng và giao hàng tính phí bởi backend. Xem [delivery checkout: luồng, API và các ca nên review](docs/tv2-delivery/README.md). Preview dùng fixture; [provider Google đã có mã tích hợp](docs/tv2-google-delivery/README.md), chờ Cloud project/key để nghiệm thu tuyến thật. Checkout QR đã có ở ứng dụng, xem báo cáo QR; console lab chưa bổ sung runner QR.
+
+[Bảng phí và bảo trì báo giá checkout](docs/tv2-quote-maintenance/README.md) · Cấu hình phí/ETA, phiên bản chính sách tự đổi, dọn quote cũ theo batch và API admin chạy thử; giữ quote đã tạo đơn để khôi phục giao dịch.
+
+**[Bàn giao và nghiệm thu TV2 hiện tại](docs/tv2-handoff/README.md)** · [15 thao tác API, DTO và ví dụ checkout đầy đủ](docs/tv2-handoff/API.md), ma trận kiểm thử, ảnh A32/COD/QR, lệnh nghiệm thu trên database riêng và các giới hạn tích hợp còn lại.
+
 ## Quy định Git bắt buộc
 
 **Mỗi nhiệm vụ phải bắt đầu trên một nhánh mới từ `main` đã cập nhật.** Không code, commit hoặc push trực tiếp lên `main`. Push nhánh của mình, mở pull request vào `main` và chỉ merge khi **Build and test** của commit mới nhất đã đạt.

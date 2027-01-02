@@ -15,6 +15,12 @@ export type OrderStatus =
 
 export type PaymentMethod = 'COD' | 'QR'
 
+export type DeliveryMethod = 'PICKUP' | 'STANDARD' | 'EXPRESS'
+export interface DeliverySnapshot {
+  quoteId: string; method: DeliveryMethod; provider: string; originAddress: string; destinationAddress: string
+  distanceMeters: number | null; fee: number; etaLabel: string; policyVersion: string
+}
+
 export type PaymentStatus =
   | 'UNPAID'
   | 'PENDING_VERIFICATION'
@@ -172,6 +178,7 @@ export interface OrderStatusHistory {
 }
 
 export interface Order {
+  delivery?: DeliverySnapshot | null
   id: number
   orderCode: string
   userId: number

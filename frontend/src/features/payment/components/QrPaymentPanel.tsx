@@ -12,7 +12,7 @@ function formatRemaining(targetIso: string | null, now: Date): string {
   return `${mm}:${ss}`
 }
 
-function DemoQrGraphic({ seed }: { seed: string }) {
+export function DemoQrGraphic({ seed }: { seed: string }) {
   const cells: Array<{ x: number; y: number }> = []
   let hash = 7
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) % 9973

@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 
 public enum OrderErrorCode implements ErrorCode {
+    ORDER_DELIVERY_METHOD_MISMATCH(HttpStatus.CONFLICT,"Thao tác bàn giao không phù hợp phương thức nhận hàng của đơn."),
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng."),
     ORDER_ACCESS_DENIED(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập đơn hàng này."),
     ORDER_CANCEL_FORBIDDEN(HttpStatus.FORBIDDEN, "Đơn hàng đã được xác nhận, vui lòng liên hệ cửa hàng để yêu cầu hủy."),
