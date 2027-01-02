@@ -8,10 +8,10 @@ import {ApiSession} from '../../../../labs/checkout/src/api.mjs'
 import {BrowserManager,waitFor} from '../../../../labs/checkout/src/browser.mjs'
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../..'),require=createRequire(path.join(root,'labs/checkout/package.json')),{Client,types}=require('pg')
 types.setTypeParser(20,value=>{const parsed=Number(value);assert.equal(Number.isSafeInteger(parsed),true);return parsed})
-const config=JSON.parse(await readFile(path.join(root,'../.tools/google-browser-runtime.json'),'utf8'))
+const config=JSON.parse(await readFile(process.env.TV2_GOOGLE_RUNTIME_FILE??path.join(root,'../.tools/google-browser-runtime.json'),'utf8'))
 assert.match(config.schema,/^google_browser_[a-f0-9]{12}$/);assert.equal(config.origin,'http://127.0.0.3:15176')
 const db=new Client({host:'127.0.0.1',port:55434,database:'laptop_store_test',user:config.dbUser,password:config.dbPassword,options:`-c search_path=${config.schema}`});await db.connect()
-const manager=new BrowserManager(config.origin),browser=await manager.launch(false),images=path.join(root,'docs/tv2-google-delivery/images'),errors=[],checks=[],pages=[];await mkdir(images,{recursive:true})
+const manager=new BrowserManager(config.origin),browser=await manager.launch(false),images=process.env.TV2_EVIDENCE_DIR??path.join(root,'docs/tv2-google-delivery/images'),errors=[],checks=[],pages=[];await mkdir(images,{recursive:true})
 const setMode=mode=>writeFile(config.modeFile,mode)
 async function fixture(label){
   const session=new ApiSession(config.origin+'/api/v1'),email=`google-${randomUUID()}@example.test`,password=randomUUID(),user=await session.register(email,password,label),tag=randomUUID().replaceAll('-','').slice(0,12).toUpperCase()
@@ -57,5 +57,5 @@ try{
   checks.push('quota gives unavailable home delivery, no zero-fee fallback; explicit pickup remains independently available')
   await setMode('PARTIAL');const c=await fixture('Google C'),partial=await pageFor(c);await partial.getByRole('textbox',{name:/Địa chỉ giao hàng/}).fill('Nguyễn Văn Cừ, Thành phố Hồ Chí Minh');await partial.getByRole('button',{name:'Kiểm tra địa chỉ',exact:true}).click();await partial.getByText(/Địa chỉ chưa đủ rõ/).first().waitFor();assert.equal(await partial.getByRole('button',{name:'Giao tiêu chuẩn',exact:true}).isDisabled(),true)
   checks.push('partial match asks for a precise address and cannot create a home-delivery quote')
-  assert.deepEqual(errors,[]);await writeFile(path.join(root,'../.tools/google-browser-result.json'),JSON.stringify({passed:true,liveGoogle:false,checks,orderId:id,schema:config.schema},null,2));console.log('PASS (synthetic HTTP upstream only): '+checks.join('; ')+'; no page errors.')
+  assert.deepEqual(errors,[]);await writeFile(process.env.TV2_BROWSER_RESULT_FILE??path.join(root,'../.tools/google-browser-result.json'),JSON.stringify({passed:true,liveGoogle:false,checks,orderId:id,schema:config.schema},null,2));console.log('PASS (synthetic HTTP upstream only): '+checks.join('; ')+'; no page errors.')
 }catch(error){const page=pages.at(-1);if(page&&!page.isClosed()){await page.screenshot({path:path.join(root,'../.tools/google-browser-failure.png'),fullPage:true});console.error('Browser diagnostics:',JSON.stringify({url:page.url(),errors,body:(await page.locator('body').innerText()).slice(0,5000)}))}throw error}finally{await manager.close();await db.end()}

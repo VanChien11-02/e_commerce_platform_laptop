@@ -1,5 +1,7 @@
 # TV2 — Đầu việc 3: bảng phí và bảo trì báo giá checkout
 
+> Báo cáo increment tại thời điểm triển khai. Xem [bàn giao TV2 hiện tại](../tv2-handoff/README.md) và [hợp đồng API đã cập nhật](../tv2-handoff/API.md) để dùng đúng luồng/DTO mới nhất; các số kiểm thử bên dưới là lịch sử của increment này.
+
 Backend đã có cấu hình bảng phí giao hàng, tự nhận diện khi chính sách thay đổi và API admin để xem/chạy dọn báo giá cũ. Đây là phần vận hành phía máy chủ; giao diện checkout tiếp tục dùng các API hiện có.
 
 ## Dữ liệu nào được dọn?

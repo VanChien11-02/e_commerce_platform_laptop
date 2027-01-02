@@ -1,5 +1,7 @@
 # TV2 · Review giỏ hàng thật
 
+> Báo cáo increment tại thời điểm triển khai. Xem [bàn giao TV2 hiện tại](../tv2-handoff/README.md) và [hợp đồng API đã cập nhật](../tv2-handoff/API.md) để dùng đúng luồng/DTO mới nhất; các số kiểm thử bên dưới là lịch sử của increment này.
+
 Tài liệu này ghi phạm vi commit giỏ `ff0fd19`. Phần tiếp theo đã có [checkout COD thật](../tv2-checkout-cod/README.md); bật thêm `checkout,order` theo hướng dẫn đó để mở nút đặt hàng.
 
 Đầu việc kế tiếp của #9, sau quản trị voucher ở commit `9a00f59`. Giỏ lưu PostgreSQL, giá/tồn đọc lại từ server, không giữ hàng. Không đổi migration hoặc nghiệp vụ catalog/kho/order.

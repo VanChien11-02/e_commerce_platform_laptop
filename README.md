@@ -12,6 +12,8 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 [Bảng phí và bảo trì báo giá checkout](docs/tv2-quote-maintenance/README.md) · Cấu hình phí/ETA, phiên bản chính sách tự đổi, dọn quote cũ theo batch và API admin chạy thử; giữ quote đã tạo đơn để khôi phục giao dịch.
 
+**[Bàn giao và nghiệm thu TV2 hiện tại](docs/tv2-handoff/README.md)** · [15 thao tác API, DTO và ví dụ checkout đầy đủ](docs/tv2-handoff/API.md), ma trận kiểm thử, ảnh A32/COD/QR, lệnh nghiệm thu trên database riêng và các giới hạn tích hợp còn lại.
+
 ## Quy định Git bắt buộc
 
 **Mỗi nhiệm vụ phải bắt đầu trên một nhánh mới từ `main` đã cập nhật.** Không code, commit hoặc push trực tiếp lên `main`. Push nhánh của mình, mở pull request vào `main` và chỉ merge khi **Build and test** của commit mới nhất đã đạt.

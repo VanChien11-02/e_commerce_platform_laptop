@@ -1,5 +1,7 @@
 # TV2 · Review quản trị voucher
 
+> Báo cáo increment tại thời điểm triển khai. Xem [bàn giao TV2 hiện tại](../tv2-handoff/README.md) và [hợp đồng API đã cập nhật](../tv2-handoff/API.md) để dùng đúng luồng/DTO mới nhất; các số kiểm thử bên dưới là lịch sử của increment này.
+
 Phạm vi đầu tiên của issue #9: danh sách, tạo, sửa và đặt trạng thái voucher qua API thật. Không đổi schema/migration và không thay snapshot của đơn cũ.
 
 ## Chạy bằng Docker

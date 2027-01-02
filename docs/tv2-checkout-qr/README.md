@@ -1,5 +1,7 @@
 # TV2 — Checkout QR
 
+> Báo cáo increment tại thời điểm triển khai. Xem [bàn giao TV2 hiện tại](../tv2-handoff/README.md) và [hợp đồng API đã cập nhật](../tv2-handoff/API.md) để dùng đúng luồng/DTO mới nhất; các số kiểm thử bên dưới là lịch sử của increment này.
+
 Khách đã có thể chọn **COD hoặc QR** trên checkout thật. QR tạo đơn và giữ đủ các SKU trước khi mở trang thanh toán; trang này đọc API TV4, giữ nguyên mã/hạn khi F5, cho báo đã chuyển và theo dõi kết quả đối chiếu. Đây là đầu việc1 trong bốn việc còn lại của TV2, tiếp nối [delivery checkout](../tv2-delivery/README.md).
 
 **Phạm vi đồ án:** hình QR và tài khoản nhận được ghi rõ là minh họa, không dùng chuyển tiền thật. Hình không phải mã VietQR có thể quét để chuyển khoản. Đơn, giá/voucher, giữ kho, báo chuyển và đối chiếu API dùng dữ liệu thật trong PostgreSQL; không có kết nối ngân hàng. Admin vẫn đối chiếu thủ công qua nghiệp vụ TV4.

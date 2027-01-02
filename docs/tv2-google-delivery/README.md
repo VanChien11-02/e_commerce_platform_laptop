@@ -1,5 +1,7 @@
 # TV2 — Giao hàng qua Google
 
+> Báo cáo increment tại thời điểm triển khai. Xem [bàn giao TV2 hiện tại](../tv2-handoff/README.md) và [hợp đồng API đã cập nhật](../tv2-handoff/API.md) để dùng đúng luồng/DTO mới nhất; các số kiểm thử bên dưới là lịch sử của increment này.
+
 Đã có provider **GOOGLE**: backend kiểm tra địa chỉ bằng Geocoding và lấy quãng đường đường bộ bằng Routes, sau đó áp bảng phí của cửa hàng. Giao diện yêu cầu bấm **Kiểm tra địa chỉ**, không gọi Google theo từng lần gõ. Luồng quote, COD/QR, chống gửi lặp và snapshot phí giữ nguyên.
 
 **Chưa có Google Cloud project/key trong phiên làm việc này.** Mã tích hợp đã kiểm bằng HTTP server giả lập đúng hợp đồng Google; chưa xác minh địa chỉ Việt Nam, billing, quyền key hoặc kết quả tuyến từ Google thật. Preview chính vẫn chạy FIXTURE, không âm thầm chuyển sang Google và không giả kết quả là dữ liệu Google đã xác minh.

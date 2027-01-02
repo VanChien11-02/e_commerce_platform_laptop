@@ -20,6 +20,22 @@ export function RealOrderPaymentPage(){
   useEffect(()=>{const timer=setInterval(()=>setTick(performance.now()),500);return()=>clearInterval(timer)},[])
   const query=useQuery({queryKey:paymentQueryKey(user?.id??0,orderId),queryFn:()=>fetchOrderPaymentDetail(orderId),enabled:Boolean(user)&&valid,retry:false,refetchInterval:5000})
   const detail=query.data,elapsed=detail?Math.max(0,tick-detail.requestStartedAt):0
+  const observedDeadlines=useRef(new Set<string>())
+  useEffect(()=>{observedDeadlines.current.clear()},[user?.id,orderId])
+  useEffect(()=>{
+    if(!detail||detail.paymentMethod!=='QR'||detail.status!=='PENDING'||query.isFetching)return
+    const crossed=['payBy','holdUntil'].filter(field=>{
+      const target=detail[field as 'payBy'|'holdUntil'],key=`${field}:${target}`
+      const budget=Date.parse(target??'')-Date.parse(detail.serverNow)
+      if(!Number.isFinite(budget)||observedDeadlines.current.has(key))return false
+      // A fresh server read already observed a past deadline; do not fetch it again.
+      if(budget<=0){observedDeadlines.current.add(key);return false}
+      return elapsed>=budget
+    })
+    if(crossed.length===0)return
+    for(const field of crossed)observedDeadlines.current.add(`${field}:${detail[field as 'payBy'|'holdUntil']}`)
+    void query.refetch()
+  },[detail,elapsed,query.isFetching,query.refetch])
   const fresh=Boolean(detail&&!query.error&&!query.isFetching&&elapsed<10000)
   const view=detail?paymentState(detail,elapsed,fresh):undefined
   async function act(action:'report'|'cancel'){

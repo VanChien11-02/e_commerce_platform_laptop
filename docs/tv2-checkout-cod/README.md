@@ -1,5 +1,7 @@
 # TV2 — Giỏ → báo giá → đơn COD thật
 
+> Báo cáo increment tại thời điểm triển khai. Xem [bàn giao TV2 hiện tại](../tv2-handoff/README.md) và [hợp đồng API đã cập nhật](../tv2-handoff/API.md) để dùng đúng luồng/DTO mới nhất; các số kiểm thử bên dưới là lịch sử của increment này.
+
 > Đây là tài liệu mốc COD ban đầu. Hợp đồng hiện tại bổ sung deliveryMethod, quoteId, TTL và shippingFee; có migration V7. Xem [delivery checkout](../tv2-delivery/README.md) để chạy/review phiên bản hiện tại; payload preview/đặt đơn bên dưới là lịch sử trước V7.
 
 Phần này tiếp nối [quản trị voucher](../tv2-voucher-admin/README.md) và [giỏ hàng](../tv2-cart/README.md). Khách có thể chọn một phần giỏ, áp voucher, nhập thông tin nhận hàng, tạo COD và xem đơn đã lưu qua API TV3. QR là đầu việc tiếp theo.

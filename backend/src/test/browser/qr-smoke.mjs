@@ -9,11 +9,11 @@ import {BrowserManager,waitFor} from '../../../../labs/checkout/src/browser.mjs'
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../..')
 const require=createRequire(path.join(root,'labs/checkout/package.json')),{Client,types}=require('pg')
 types.setTypeParser(20,value=>{const parsed=Number(value);assert.equal(Number.isSafeInteger(parsed),true);return parsed})
-const config=JSON.parse(await readFile(path.join(root,'../.tools/qr-browser-runtime.json'),'utf8'))
+const config=JSON.parse(await readFile(process.env.TV2_QR_RUNTIME_FILE??path.join(root,'../.tools/qr-browser-runtime.json'),'utf8'))
 assert.match(config.schema,/^qr_browser_[a-f0-9]{12}$/);assert.match(config.dbUrl,/^jdbc:postgresql:\/\/127\.0\.0\.1:55434\/laptop_store_test$/)
 const db=new Client({host:'127.0.0.1',port:55434,database:'laptop_store_test',user:config.dbUser,password:config.dbPassword,options:`-c search_path=${config.schema}`})
 await db.connect()
-const manager=new BrowserManager(config.origin),browser=await manager.launch(false),errors=[],checks=[],images=path.join(root,'docs/tv2-checkout-qr/images')
+const manager=new BrowserManager(config.origin),browser=await manager.launch(false),errors=[],checks=[],images=process.env.TV2_EVIDENCE_DIR??path.join(root,'docs/tv2-checkout-qr/images')
 await mkdir(images,{recursive:true})
 const setTime=async(minutes)=>writeFile(config.clockFile,new Date(Date.parse(config.baseTime)+minutes*60000).toISOString())
 const expectStatus=(r,status)=>assert.equal(r.status,status,JSON.stringify(r.body))
@@ -36,6 +36,32 @@ async function paymentDetail(user,id){const r=await user.session.get(`/orders/${
 async function submit(page){await page.getByRole('button',{name:'Đặt đơn QR',exact:true}).click();await page.waitForURL(/\/orders\/\d+\/payment$/);await page.getByText('Mô phỏng đồ án — QR minh họa, không dùng chuyển tiền thật.',{exact:true}).waitFor({timeout:8000}).catch(async error=>{await page.screenshot({path:path.join(root,'../.tools/qr-browser-failure.png'),fullPage:true});throw new Error(error.message+'\n'+await page.locator('body').innerText())});return Number(page.url().match(/orders\/(\d+)/)[1])}
 try{
   await setTime(0)
+  const boundaryUser=await fixture('Khách kiểm tra mốc hạn'),boundaryPage=await pageFor(boundaryUser)
+  await chooseQr(boundaryPage);const boundaryId=await submit(boundaryPage),boundary=await paymentDetail(boundaryUser,boundaryId)
+  const paymentUrl=`/api/v1/orders/${boundaryId}/payment`,refresh=boundaryPage.getByRole('button',{name:'Cập nhật trạng thái',exact:true})
+  let reads=0;boundaryPage.on('request',r=>{if(r.method()==='GET'&&r.url().endsWith(paymentUrl))reads++})
+  async function nearDeadline(deadline){
+    await setTime((Date.parse(deadline)-Date.parse(config.baseTime)-1200)/60000)
+    const response=boundaryPage.waitForResponse(r=>r.request().method()==='GET'&&r.url().endsWith(paymentUrl))
+    await refresh.click();await response;await waitFor(()=>refresh.isEnabled(),'Đang đọc mốc hạn từ server.')
+  }
+  await nearDeadline(boundary.payBy)
+  let failNext=true
+  await boundaryPage.route('**'+paymentUrl,route=>{if(failNext){failNext=false;return route.fulfill({status:503,contentType:'application/json',body:'{"message":"Deadline acceptance temporary unavailable"}'})}return route.continue()})
+  const beforePay=reads
+  await boundaryPage.waitForResponse(r=>r.url().endsWith(paymentUrl)&&r.status()===503,{timeout:2500})
+  await boundaryPage.getByText(/Chưa cập nhật được trạng thái/).waitFor();assert.equal(reads,beforePay+1)
+  await boundaryPage.waitForTimeout(900);assert.equal(reads,beforePay+1,'Failed deadline refresh must not retry every tick')
+  assert.equal(await boundaryPage.getByRole('button',{name:'Tôi đã chuyển khoản',exact:true}).count(),0)
+  await boundaryPage.unroute('**'+paymentUrl);await nearDeadline(boundary.holdUntil)
+  const beforeHold=reads
+  await boundaryPage.waitForResponse(r=>r.request().method()==='GET'&&r.url().endsWith(paymentUrl)&&r.status()===200,{timeout:2500})
+  await boundaryPage.getByRole('heading',{name:'Đơn đã kết thúc hoặc hết hạn giữ hàng',exact:true}).waitFor()
+  await boundaryPage.waitForTimeout(900);assert.equal(reads,beforeHold+1,'An expired server response must not cause a refetch loop')
+  const boundaryAfter=await paymentDetail(boundaryUser,boundaryId);assert.equal(boundaryAfter.payBy,boundary.payBy);assert.equal(boundaryAfter.holdUntil,boundary.holdUntil)
+  await boundaryPage.screenshot({path:path.join(images,'qr-deadline-refresh.png'),fullPage:true})
+  checks.push('payBy/holdUntil trigger one immediate status read before ordinary polling; failed reads do not loop; server deadlines stay fixed')
+  await boundaryPage.context().close();await setTime(0)
   const admin=await actor('QR Admin');await db.query("UPDATE users SET role='ADMIN' WHERE id=$1",[admin.id])
   const a=await fixture('Khách QR A'),page=await pageFor(a);let posts=0;page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/checkout/orders'))posts++})
   await chooseQr(page)
@@ -80,6 +106,6 @@ try{
   const recoveredId=await submit(recovery);assert.equal((await db.query('SELECT count(*)::int AS n FROM orders WHERE user_id=$1',[d.id])).rows[0].n,1);assert.equal((await paymentDetail(d,recoveredId)).paymentMethod,'QR')
   checks.push('lost POST response recovers same QR order/payment route without creating another order')
   assert.deepEqual(errors,[])
-  await writeFile(path.join(root,'../.tools/qr-browser-result.json'),JSON.stringify({passed:true,checks,orders:{paidPickup:id,expired:expiryId,recovered:recoveredId},schema:config.schema},null,2))
+  await writeFile(process.env.TV2_BROWSER_RESULT_FILE??path.join(root,'../.tools/qr-browser-result.json'),JSON.stringify({passed:true,checks,orders:{paidPickup:id,expired:expiryId,recovered:recoveredId},schema:config.schema},null,2))
   console.log('PASS: '+checks.join('; ')+'; no page errors.')
 }finally{await manager.close();await db.end()}
