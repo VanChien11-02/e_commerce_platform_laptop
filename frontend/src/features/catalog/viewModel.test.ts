@@ -193,6 +193,11 @@ describe('misc helpers', () => {
 
     vi.stubEnv('VITE_REAL_MODULES', 'auth,user,catalog,inventory')
     expect(canCustomerShop(true, 'CUSTOMER')).toBe(false)
+
+    vi.stubEnv('VITE_REAL_MODULES', 'auth,user,catalog,cart')
+    expect(canCustomerShop(true, 'CUSTOMER')).toBe(true)
+    expect(canCustomerShop(true, null)).toBe(true)
+    expect(canCustomerShop(true, 'ADMIN')).toBe(false)
   })
 
   it('formats 409 errors with fieldErrors and keeps numeric product query keys', () => {

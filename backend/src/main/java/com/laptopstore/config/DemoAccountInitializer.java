@@ -6,10 +6,12 @@ import java.util.Arrays;
 import java.util.Set;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 @Component
+@Order(10)
 @Profile("demo")
 public record DemoAccountInitializer(Environment environment, DemoAccountService accounts) implements CommandLineRunner {
     @Override

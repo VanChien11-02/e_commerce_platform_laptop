@@ -1,19 +1,23 @@
+import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Clock,
   Laptop,
   LayoutDashboard,
   Menu,
+  MessageSquare,
   PackageCheck,
   QrCode,
   TicketPercent,
   Truck,
   Users,
   Warehouse,
+  Wrench,
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { fetchAdminQrOrders } from '../features/payment/api'
 import { isModuleMockEnabled } from '../shared/api/featureFlags'
 import { useAuth } from '../shared/auth/AuthContext'
 import { adminPageEnabled } from '../shared/auth/moduleAccess'
@@ -30,6 +34,8 @@ const ADMIN_NAV = [
   { to: '/admin/inventory', label: 'Tồn kho SKU', icon: Warehouse },
   { to: '/admin/suppliers', label: 'Nhà cung cấp', icon: Truck },
   { to: '/admin/vouchers', label: 'Voucher', icon: TicketPercent },
+  { to: '/admin/reviews', label: 'Đánh giá', icon: MessageSquare },
+  { to: '/admin/maintenance', label: 'Vận hành & Tích hợp', icon: Wrench },
   { to: '/admin/users', label: 'Tài khoản', icon: Users },
 ]
 
@@ -45,9 +51,19 @@ export function AdminLayout() {
 
   const demo = isModuleMockEnabled('auth')
   const visibleNav = ADMIN_NAV.filter(item => adminPageEnabled(item.to))
-  const pendingQrCount = !demo || !adminPageEnabled('/admin/payments') ? 0 : mockStore
-    .getState()
-    .orders.filter(o => o.paymentMethod === 'QR' && o.status === 'PENDING').length
+  const realPaymentsEnabled = !demo && adminPageEnabled('/admin/payments')
+  const pendingQrQuery = useQuery({
+    queryKey: ['admin', 'payments', 'pending-count'],
+    queryFn: () => fetchAdminQrOrders({ status: 'PENDING' }),
+    enabled: realPaymentsEnabled,
+    retry: false,
+    staleTime: 15_000,
+  })
+  const pendingQrCount = realPaymentsEnabled
+    ? (pendingQrQuery.data?.length ?? 0)
+    : !demo || !adminPageEnabled('/admin/payments')
+      ? 0
+      : mockStore.getState().orders.filter(o => o.paymentMethod === 'QR' && o.status === 'PENDING').length
   const qrOpen = isQrWindowOpen()
 
   const navContent = (

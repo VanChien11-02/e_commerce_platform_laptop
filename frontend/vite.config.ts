@@ -8,6 +8,18 @@ export default defineConfig(({ mode }) => {
   return {
     cacheDir: '.vite',
     plugins: [react(), tailwindcss()],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined
+            if (id.includes('lucide-react')) return 'vendor-icons'
+            if (id.includes('axios')) return 'vendor-http'
+            return 'vendor'
+          },
+        },
+      },
+    },
     server: {
       proxy,
       watch: process.env.VITE_USE_POLLING === 'true'

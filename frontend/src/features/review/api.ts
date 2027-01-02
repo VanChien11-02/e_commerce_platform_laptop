@@ -63,6 +63,26 @@ export async function createOrderItemReview(
   return res.data
 }
 
+export async function fetchAdminReviews(filters?: { productId?: number; visible?: boolean }): Promise<Review[]> {
+  if (isModuleMockEnabled('review')) {
+    return mockStore
+      .getState()
+      .reviews.filter(r => {
+        if (filters?.productId !== undefined && r.productId !== filters.productId) return false
+        if (filters?.visible !== undefined && r.visible !== filters.visible) return false
+        return true
+      })
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  }
+  const params: Record<string, string | number | boolean> = {}
+  if (filters?.productId !== undefined) params.productId = filters.productId
+  if (filters?.visible !== undefined) params.visible = filters.visible
+  const res = await httpClient.get<Review[]>('/admin/reviews', {
+    params: Object.keys(params).length > 0 ? params : undefined,
+  })
+  return res.data
+}
+
 export async function updateReviewVisibilityAction(reviewId: number, visible: boolean): Promise<Review> {
   if (isModuleMockEnabled('review')) {
     const review = mockStore.getState().reviews.find(r => r.id === reviewId)

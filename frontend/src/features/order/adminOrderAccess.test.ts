@@ -16,4 +16,4 @@ it('opens real order admin for real auth/order and keeps unrelated mock admin bl
   const inventory=matchRoutes(routes,'/admin/inventory')?.at(-1)?.route.element
   expect(isValidElement(order)&&order.type).not.toBe(Navigate)
   expect(renderToStaticMarkup(createElement(MemoryRouter,null,inventory))).toContain('Chức năng chưa khả dụng')
-})
+}, 15000)

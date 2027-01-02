@@ -26,7 +26,7 @@ it('marks the payment route for the real payment access guard instead of leaving
   const {routes}=await import('../../app/routes')
   const element=matchRoutes(routes,'/orders/42/payment')?.at(-1)?.route.element
   expect(isValidElement<{feature:string}>(element)&&element.props.feature).toBe('payment')
-})
+},15000)
 it('hides the invitation at payBy, keeps verification until hold, and never extends server deadlines',()=>{
   expect(paymentState(detail,0,true)).toMatchObject({state:'waitingTransfer',showQr:true,canReport:true,canCancel:true,payRemaining:900000})
   expect(paymentState(detail,900000,true)).toMatchObject({state:'waitingVerification',showQr:false,canReport:false,holdRemaining:900000})

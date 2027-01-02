@@ -42,7 +42,10 @@ public class SecurityConfig {
         var recovery = new OrRequestMatcher(
                 paths.matcher(HttpMethod.POST, "/api/v1/auth/forgot-password"),
                 paths.matcher(HttpMethod.POST, "/api/v1/auth/verify-otp"),
-                paths.matcher(HttpMethod.POST, "/api/v1/auth/reset-password"));
+                paths.matcher(HttpMethod.POST, "/api/v1/auth/reset-password"),
+                paths.matcher(HttpMethod.POST, "/api/v1/newsletter/subscriptions"),
+                paths.matcher("/api/ai/**"),
+                paths.matcher("/api/v1/ai/**"));
         var bearer = new DefaultBearerTokenResolver();
         return http
             .logout(logout -> logout.disable())

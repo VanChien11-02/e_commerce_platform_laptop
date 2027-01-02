@@ -1,0 +1,60 @@
+@keyframes aiChatFabIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aiChatPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aiThinkingBounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.ai-chat-fab-enter {
+  animation: aiChatFabIn 0.35s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+.ai-chat-panel-enter {
+  animation: aiChatPanelIn 0.22s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+.ai-dot {
+  animation: aiThinkingBounce 1.15s infinite ease-in-out both;
+}
+
+.ai-dot-2 {
+  animation-delay: 0.16s;
+}
+
+.ai-dot-3 {
+  animation-delay: 0.32s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat-fab-enter,
+  .ai-chat-panel-enter,
+  .ai-dot {
+    animation: none !important;
+  }
+}

@@ -1,19 +1,102 @@
+import { useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowLeft, ArrowRight, Check, Copy, Mouse, SlidersHorizontal } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
 import { useToast } from '../../../shared/ui'
 import { effectiveVariantPrice, formatSsd, formatVnd } from '../../../shared/utils/format'
+import { fetchProductDetail } from '../api'
 import { getLaptopPose } from '../utils/laptopPose'
 import { StudioLaptop } from './StudioLaptop'
 import './studioLaptop.css'
 
-const HERO_SKUS = [
-  { sku: 'A32', description: 'Chỉ 1,4 kg, gọn nhẹ để mang theo từ giảng đường đến văn phòng.' },
-  { sku: 'B32', description: 'Màn hình OLED 2.8K sắc nét trong thân máy mỏng nhẹ, dễ mang theo.' },
-  { sku: 'C16G', description: 'Đồ họa RTX 4060 cho dựng phim, thiết kế 3D và chơi game.' },
-]
+const HERO_TARGETS = [
+  {
+    slug: 'dell-a15-gen13',
+    realSku: 'A15-32',
+    mockSku: 'A32',
+    description: 'Chỉ 1,4 kg, gọn nhẹ để mang theo từ giảng đường đến văn phòng.',
+  },
+  {
+    slug: 'lenovo-b14-pro',
+    realSku: 'B14-32',
+    mockSku: 'B32',
+    description: 'Màn hình OLED 2.8K sắc nét trong thân máy mỏng nhẹ, dễ mang theo.',
+  },
+  {
+    slug: 'asus-studio-c16',
+    realSku: 'C16-16G',
+    mockSku: 'C16G',
+    description: 'Đồ họa RTX 4060 cho dựng phim, thiết kế 3D và chơi game.',
+  },
+] as const
+
+interface HeroSlide {
+  sku: string
+  slug: string
+  productName: string
+  description: string
+  cpuModel: string
+  ramGb: number
+  ssdGb: number
+  price: number
+  stock: number
+  screen: string | null
+  warrantyMonths: number
+}
+
+async function fetchRealHeroSlides(): Promise<HeroSlide[]> {
+  const results = await Promise.allSettled(HERO_TARGETS.map(target => fetchProductDetail(target.slug)))
+  const slides: HeroSlide[] = []
+  results.forEach((result, idx) => {
+    if (result.status !== 'fulfilled' || !result.value) return
+    const target = HERO_TARGETS[idx]
+    const detail = result.value
+    const variant =
+      detail.variants.find(v => v.sku === target.realSku && (v.active ?? true)) ??
+      detail.variants.find(v => v.active ?? true) ??
+      detail.variants[0]
+    if (!variant) return
+    slides.push({
+      sku: variant.sku,
+      slug: detail.slug,
+      productName: detail.name,
+      description: target.description,
+      cpuModel: variant.cpuModel,
+      ramGb: variant.ramGb,
+      ssdGb: variant.ssdGb,
+      price: variant.effectivePrice,
+      stock: variant.availableQty,
+      screen: detail.screen,
+      warrantyMonths: variant.warrantyMonths,
+    })
+  })
+  return slides
+}
+
+function readMockHeroSlides(): HeroSlide[] {
+  const { variants, products, cpus } = mockStore.getState()
+  return HERO_TARGETS.flatMap(({ mockSku, description }) => {
+    const variant = variants.find(v => v.sku === mockSku && v.active)
+    const product = variant && products.find(p => p.id === variant.productId && p.active)
+    if (!variant || !product) return []
+    return [{
+      sku: variant.sku,
+      slug: product.slug,
+      productName: product.name,
+      description,
+      cpuModel: cpus.find(c => c.id === variant.cpuId)?.model ?? '—',
+      ramGb: variant.ramGb,
+      ssdGb: variant.ssdGb,
+      price: effectiveVariantPrice(variant.listPrice, variant.salePrice),
+      stock: mockStore.getSkuInventory(variant.id).availableQty,
+      screen: product.screen ?? null,
+      warrantyMonths: variant.warrantyMonths,
+    }]
+  })
+}
 
 function useLaptopScroll(enabled: boolean) {
   const trackRef = useRef<HTMLElement>(null)
@@ -88,20 +171,32 @@ function PromoTicket() {
 
 export function StudioLaptopHero({ showPromo }: { showPromo: boolean }) {
   useStoreVersion()
+  const isMock = isModuleMockEnabled('catalog')
   const [index, setIndex] = useState(0)
-  const { variants, products, cpus } = mockStore.getState()
-  const slides = HERO_SKUS.flatMap(({ sku, description }) => {
-    const variant = variants.find(v => v.sku === sku && v.active)
-    const product = variant && products.find(p => p.id === variant.productId && p.active)
-    return variant && product ? [{ variant, product, description }] : []
+
+  const realSlidesQuery = useQuery({
+    queryKey: ['catalog', 'hero-slides'],
+    queryFn: fetchRealHeroSlides,
+    enabled: !isMock,
+    staleTime: 60_000,
   })
+
+  const slides = isMock ? readMockHeroSlides() : (realSlidesQuery.data ?? [])
   const { trackRef, stageRef } = useLaptopScroll(slides.length > 0)
-  if (!slides.length) return null
+
+  if (!slides.length) {
+    if (!isMock && realSlidesQuery.isPending) {
+      return (
+        <section className="studio-track py-16 text-center text-sm text-slate-300" aria-label="Laptop nổi bật">
+          Đang tải laptop nổi bật...
+        </section>
+      )
+    }
+    return null
+  }
+
   const current = index % slides.length
-  const { variant, product, description } = slides[current]
-  const cpu = cpus.find(c => c.id === variant.cpuId)?.model
-  const price = effectiveVariantPrice(variant.listPrice, variant.salePrice)
-  const stock = mockStore.getSkuInventory(variant.id).availableQty
+  const slide = slides[current]
 
   const switchSlide = (direction: number) => {
     setIndex(i => (i + direction + slides.length) % slides.length)
@@ -109,35 +204,35 @@ export function StudioLaptopHero({ showPromo }: { showPromo: boolean }) {
 
   return (
     <section ref={trackRef} className="studio-track" aria-label="Laptop nổi bật">
-      <div ref={stageRef} className="studio-stage" data-sku={variant.sku}>
+      <div ref={stageRef} className="studio-stage" data-sku={slide.sku}>
         <div className="studio-layout container-app">
           {showPromo && <PromoTicket />}
           <div className="studio-copy">
             <div aria-live="polite" aria-atomic="true">
-              <div className="studio-label">Laptop nổi bật <span>/</span> {variant.sku}</div>
-              <h1>{product.name}</h1>
-              <p className="studio-description">{description}</p>
+              <div className="studio-label">Laptop nổi bật <span>/</span> {slide.sku}</div>
+              <h1>{slide.productName}</h1>
+              <p className="studio-description">{slide.description}</p>
               <dl className="studio-specs">
-                <div><dt>CPU</dt><dd>{cpu}</dd></div>
-                <div><dt>RAM</dt><dd>{variant.ramGb} GB</dd></div>
-                <div><dt>SSD</dt><dd>{formatSsd(variant.ssdGb)}</dd></div>
+                <div><dt>CPU</dt><dd>{slide.cpuModel}</dd></div>
+                <div><dt>RAM</dt><dd>{slide.ramGb} GB</dd></div>
+                <div><dt>SSD</dt><dd>{formatSsd(slide.ssdGb)}</dd></div>
               </dl>
               <div className="studio-price tabular-nums">
-                {formatVnd(price)}
-                <span className={stock <= 0 ? 'text-rose-300' : stock === 1 ? 'text-amber-300' : 'text-emerald-300'}>
-                  {stock <= 0 ? 'Tạm hết hàng' : stock === 1 ? 'Chỉ còn 1 máy' : `Còn ${stock} máy`}
+                {formatVnd(slide.price)}
+                <span className={slide.stock <= 0 ? 'text-rose-300' : slide.stock === 1 ? 'text-amber-300' : 'text-emerald-300'}>
+                  {slide.stock <= 0 ? 'Tạm hết hàng' : slide.stock === 1 ? 'Chỉ còn 1 máy' : `Còn ${slide.stock} máy`}
                 </span>
               </div>
             </div>
             <div className="studio-actions">
-              <Link to={`/products/${product.slug}?sku=${variant.sku}`} className="tactile-btn">
+              <Link to={`/products/${slide.slug}?sku=${slide.sku}`} className="tactile-btn">
                 Xem cấu hình <ArrowRight size={17} />
               </Link>
               <a href="#home-catalog"><SlidersHorizontal size={16} /> Lọc máy</a>
             </div>
           </div>
 
-          <StudioLaptop sku={variant.sku} onNext={() => switchSlide(1)} />
+          <StudioLaptop sku={slide.sku} onNext={() => switchSlide(1)} />
 
           <div className="studio-controls">
             <button type="button" onClick={() => switchSlide(-1)} aria-label="Mẫu trước">
@@ -163,7 +258,9 @@ export function StudioLaptopHero({ showPromo }: { showPromo: boolean }) {
             <span>Cuộn để mở máy</span><span>Cuộn để xem danh mục</span>
             <ArrowDown size={14} />
           </a>
-          <div className="studio-details">{product.screen} <span>·</span> Bảo hành {variant.warrantyMonths} tháng</div>
+          <div className="studio-details">
+            {slide.screen ?? '—'} <span>·</span> Bảo hành {slide.warrantyMonths} tháng
+          </div>
         </div>
       </div>
     </section>
