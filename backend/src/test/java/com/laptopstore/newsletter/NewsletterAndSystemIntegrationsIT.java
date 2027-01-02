@@ -90,6 +90,10 @@ class NewsletterAndSystemIntegrationsIT extends IntegrationDatabase {
             .andExpect(jsonPath("$.delivery.provider").isNotEmpty())
             .andExpect(jsonPath("$.mail.host").isNotEmpty())
             .andExpect(jsonPath("$.payment.bankName").isNotEmpty())
+            .andExpect(jsonPath("$.ai.model").isNotEmpty())
+            .andExpect(jsonPath("$.ai.enabled").isBoolean())
+            .andExpect(jsonPath("$.ai.geminiConfigured").isBoolean())
+            .andExpect(jsonPath("$.ai.zaloConfigured").isBoolean())
             .andReturn();
         assertThat(intRes.getResponse().getContentAsString()).doesNotContain("password", "apiKey", "secretKey");
     }

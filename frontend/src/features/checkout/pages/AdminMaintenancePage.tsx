@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Mail, MapPin, QrCode, RefreshCw, Trash2, Wrench } from 'lucide-react'
+import { Bot, Mail, MapPin, QrCode, RefreshCw, Trash2, Wrench } from 'lucide-react'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { fetchAdminNewsletterSubscriptions } from '../../../shared/api/newsletterApi'
 import { Badge, Button, Card, ErrorBanner, MoneyText, useToast } from '../../../shared/ui'
@@ -56,7 +56,7 @@ export function AdminMaintenancePage() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">Vận hành giao hàng, bảo trì &amp; tích hợp</h1>
           <p className="mt-1 text-xs text-slate-500">
-            Quản lý dọn dẹp báo giá giao hàng quá hạn, bảng phí vận chuyển, trạng thái dịch vụ ngoài (Google Maps, Gmail OTP, QR ngân hàng) và danh sách đăng ký ưu đãi.
+            Quản lý dọn dẹp báo giá giao hàng quá hạn, bảng phí vận chuyển, trạng thái dịch vụ ngoài (Google Maps, Gmail OTP, QR ngân hàng, AI Gemini + Zalo) và danh sách đăng ký ưu đãi.
           </p>
         </div>
         <Button
@@ -168,7 +168,7 @@ export function AdminMaintenancePage() {
       </Card>
 
       {/* 2. Trạng thái tích hợp dịch vụ ngoài */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card className="p-4 space-y-2 text-xs">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
@@ -217,6 +217,29 @@ export function AdminMaintenancePage() {
           </p>
           <p className="text-slate-500">
             Chủ TK: {integrations?.payment.accountHolder} · Khung giờ: {integrations?.payment.qrWindow}
+          </p>
+        </Card>
+
+        <Card className="p-4 space-y-2 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
+              <Bot size={15} className="text-blue-600" /> Trợ lý AI (Gemini + Zalo)
+            </span>
+            <Badge tone={integrations?.ai?.enabled ? (integrations.ai.geminiConfigured ? 'emerald' : 'amber') : 'slate'}>
+              {integrations?.ai?.enabled
+                ? integrations.ai.geminiConfigured
+                  ? 'Gemini Live'
+                  : 'Fallback DB'
+                : 'Đang tắt'}
+            </Badge>
+          </div>
+          <p className="text-slate-600">
+            Model: <code className="font-code font-bold">{integrations?.ai?.model || '—'}</code>
+          </p>
+          <p className="text-slate-500">
+            Gemini API Key:{' '}
+            <strong>{integrations?.ai?.geminiConfigured ? 'Đã cấu hình' : 'Chưa đặt (tư vấn từ DB)'}</strong> · Zalo:{' '}
+            <strong>{integrations?.ai?.zaloConfigured ? 'Đã cấu hình' : 'Chưa đặt'}</strong>
           </p>
         </Card>
       </div>

@@ -68,6 +68,7 @@ export function StoreLayout() {
   }
 
   const admin = user?.role === 'ADMIN'
+  const catalogMock = isModuleMockEnabled('catalog')
   const showOrders = user?.role === 'CUSTOMER' && canOpen('orders')
   const showCart = !admin && canOpen('cart')
   const showCheckout = !admin && canOpen('checkout')
@@ -107,7 +108,7 @@ export function StoreLayout() {
                 type="search"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Tìm laptop A15, RAM 32 GB, SKU A32, RTX 4060..."
+                placeholder={catalogMock ? 'Tìm laptop A15, RAM 32 GB, SKU A32, RTX 4060...' : 'Tìm laptop A15, RAM 32 GB, SKU A15-32, RTX 4060...'}
                 className="w-full rounded-full border border-white/15 bg-white/10 py-2 pr-14 pl-10 text-xs text-white placeholder:text-slate-300 focus:border-sky-400 focus:bg-white/15 focus:outline-none"
               />
               <button
@@ -230,9 +231,30 @@ export function StoreLayout() {
               <h3 className="text-base font-semibold text-sky-300">Sản phẩm</h3>
               <ul className="font-code mt-5 space-y-2.5 text-xs text-slate-400">
                 <li><Link to="/products" className="transition hover:text-white">Tất cả laptop</Link></li>
-                <li><Link to="/products/laptop-a15?sku=A32" className="transition hover:text-white">Laptop A15 · SKU A32</Link></li>
-                <li><Link to="/products/laptop-b14?sku=B32" className="transition hover:text-white">Ultrabook B14 · SKU B32</Link></li>
-                <li><Link to="/products/studio-c16-rtx?sku=C16G" className="transition hover:text-white">Studio C16 · RTX 4060</Link></li>
+                <li>
+                  <Link
+                    to={catalogMock ? '/products/laptop-a15?sku=A32' : '/products/dell-a15-gen13?sku=A15-32'}
+                    className="transition hover:text-white"
+                  >
+                    {catalogMock ? 'Laptop A15 · SKU A32' : 'Dell A15 Gen 13 · A15-32'}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to={catalogMock ? '/products/laptop-b14?sku=B32' : '/products/lenovo-b14-pro?sku=B14-32'}
+                    className="transition hover:text-white"
+                  >
+                    {catalogMock ? 'Ultrabook B14 · SKU B32' : 'Lenovo B14 Pro · B14-32'}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to={catalogMock ? '/products/studio-c16-rtx?sku=C16G' : '/products/asus-studio-c16?sku=C16-16G'}
+                    className="transition hover:text-white"
+                  >
+                    {catalogMock ? 'Studio C16 · RTX 4060' : 'ASUS Studio C16 · C16-16G'}
+                  </Link>
+                </li>
                 <li><Link to="/products?ram=32" className="transition hover:text-white">Lọc RAM 32 GB</Link></li>
                 <li><Link to="/products?ram=32&ssd=1024" className="transition hover:text-white">RAM 32 GB + SSD 1 TB</Link></li>
               </ul>

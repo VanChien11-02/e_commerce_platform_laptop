@@ -12,10 +12,17 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (!id.includes('node_modules')) return undefined
-            if (id.includes('lucide-react')) return 'vendor-icons'
-            if (id.includes('axios')) return 'vendor-http'
-            return 'vendor'
+            const normalized = id.replace(/\\/g, '/')
+            if (normalized.includes('node_modules')) {
+              if (normalized.includes('lucide-react')) return 'vendor-icons'
+              if (normalized.includes('axios')) return 'vendor-http'
+              if (normalized.includes('react-router') || normalized.includes('@remix-run')) return 'vendor-router'
+              if (normalized.includes('@tanstack')) return 'vendor-query'
+              if (normalized.includes('react-hook-form')) return 'vendor-forms'
+              return 'vendor-react'
+            }
+            if (normalized.includes('/src/features/ai-chat/')) return 'feature-ai-chat'
+            return undefined
           },
         },
       },
