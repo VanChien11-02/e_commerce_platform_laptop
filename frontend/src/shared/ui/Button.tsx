@@ -36,7 +36,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 border font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLS[variant]} ${SIZE_CLS[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 border font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${VARIANT_CLS[variant]} ${SIZE_CLS[size]} ${className}`}
       {...rest}
     >
       {children}

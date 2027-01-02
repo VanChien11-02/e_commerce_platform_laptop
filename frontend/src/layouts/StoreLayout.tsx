@@ -1,4 +1,4 @@
-import { Laptop, LogOut, Mail, Package, Phone, Search, Shield, ShoppingBag, User as UserIcon } from 'lucide-react'
+import { Laptop, LogOut, Mail, Package, Phone, Search, Shield, ShoppingBag, User as UserIcon, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -20,9 +20,9 @@ export function StoreLayout() {
   const { user, logout } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const isHome = pathname === '/'
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(search).get('q') ?? '')
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterBusy, setNewsletterBusy] = useState(false)
   const qrOpen = isQrWindowOpen()
@@ -31,16 +31,29 @@ export function StoreLayout() {
   // The search and campaign rows wrap differently with viewport size and login state.
   useLayoutEffect(() => {
     const header = headerRef.current!
-    const measure = () => header.parentElement?.style.setProperty('--store-header', `${header.offsetHeight}px`)
+    const measure = () => {
+      const value = `${header.offsetHeight}px`
+      header.parentElement?.style.setProperty('--store-header', value)
+      document.documentElement.style.setProperty('--store-header', value)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(header)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      document.documentElement.style.removeProperty('--store-header')
+    }
   }, [])
 
   useEffect(() => {
-    window.scrollTo(0, 0)
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
   }, [pathname])
+
+  useEffect(() => {
+    if (pathname === '/products') {
+      setSearchQuery(new URLSearchParams(search).get('q') ?? '')
+    }
+  }, [pathname, search])
 
   const handleNewsletter = async (e: FormEvent) => {
     e.preventDefault()
@@ -68,6 +81,7 @@ export function StoreLayout() {
   }
 
   const admin = user?.role === 'ADMIN'
+  const catalogMock = isModuleMockEnabled('catalog')
   const showOrders = user?.role === 'CUSTOMER' && canOpen('orders')
   const showCart = !admin && canOpen('cart')
   const showCheckout = !admin && canOpen('checkout')
@@ -90,12 +104,12 @@ export function StoreLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <header ref={headerRef} className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#081224] text-white shadow-md">
-        <div className="container-app flex flex-wrap items-center justify-between gap-3 py-3.5">
-          <Link to="/" className="flex items-center gap-2.5 font-extrabold tracking-tight">
+        <div className="container-app flex flex-wrap items-center justify-between gap-2 py-3 sm:gap-3 sm:py-3.5">
+          <Link to="/" className="flex items-center gap-2 font-extrabold tracking-tight sm:gap-2.5">
             <span className="hidden h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-500/30 min-[420px]:flex">
               <Laptop size={20} />
             </span>
-            <span className="text-lg">
+            <span className="text-base sm:text-lg">
               LAPTOP<span className="text-sky-400">STORE</span>
             </span>
           </Link>
@@ -105,14 +119,28 @@ export function StoreLayout() {
               <Search size={16} className="pointer-events-none absolute left-3.5 text-slate-400" />
               <input
                 type="search"
+                aria-label="Tìm kiếm laptop theo tên, RAM hoặc mã SKU"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Tìm laptop A15, RAM 32 GB, SKU A32, RTX 4060..."
-                className="w-full rounded-full border border-white/15 bg-white/10 py-2 pr-14 pl-10 text-xs text-white placeholder:text-slate-300 focus:border-sky-400 focus:bg-white/15 focus:outline-none"
+                placeholder={catalogMock ? 'Tìm laptop A15, RAM 32 GB, SKU A32, RTX 4060...' : 'Tìm laptop A15, RAM 32 GB, SKU A15-32, RTX 4060...'}
+                className="w-full rounded-full border border-white/15 bg-white/10 py-2 pr-20 pl-10 text-xs text-white placeholder:text-slate-300 transition focus:border-sky-400 focus:bg-white/15 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  onClick={() => {
+                    setSearchQuery('')
+                    if (pathname === '/products') navigate('/products')
+                  }}
+                  className="absolute right-12 rounded-full p-1 text-slate-300 transition hover:bg-white/15 hover:text-white cursor-pointer"
+                >
+                  <X size={13} />
+                </button>
+              )}
               <button
                 type="submit"
-                className="absolute right-1.5 rounded-full bg-blue-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-blue-500 cursor-pointer"
+                className="absolute right-1.5 rounded-full bg-blue-600 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-blue-500 cursor-pointer"
               >
                 Tìm
               </button>
@@ -123,7 +151,7 @@ export function StoreLayout() {
             <NavLink
               to="/products"
               className={({ isActive }) =>
-                `hidden rounded-lg px-3 py-2 transition sm:inline-flex ${
+                `inline-flex rounded-lg px-2 py-1.5 transition sm:px-3 sm:py-2 ${
                   isActive ? 'bg-white/15 text-sky-300' : 'text-slate-200 hover:bg-white/10 hover:text-white'
                 }`
               }
@@ -136,7 +164,7 @@ export function StoreLayout() {
                 to="/orders"
                 title="Đơn hàng"
                 className={({ isActive }) =>
-                  `inline-flex items-center gap-1.5 rounded-lg p-2 transition lg:px-3 ${
+                  `inline-flex items-center gap-1.5 rounded-lg p-1.5 transition sm:p-2 lg:px-3 ${
                     isActive ? 'bg-white/15 text-sky-300' : 'text-slate-200 hover:bg-white/10 hover:text-white'
                   }`
                 }
@@ -148,11 +176,11 @@ export function StoreLayout() {
             {showCart && <Link
               id="store-cart"
               to="/cart"
-              className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 p-2 text-white hover:bg-blue-500 transition sm:px-3.5"
+              className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-2 py-1.5 text-white transition hover:bg-blue-500 sm:px-3.5 sm:py-2"
             >
               <ShoppingBag size={15} />
               <span className="max-sm:sr-only">Giỏ hàng</span>
-              <span className="font-code rounded-full bg-white/20 px-1.5 py-0.2 text-[11px]">{cartCount}</span>
+              <span className="font-code rounded-full bg-slate-950/35 px-1.5 py-0.2 text-[11px] text-white">{cartCount}</span>
             </Link>}
 
             {user ? (
@@ -199,20 +227,20 @@ export function StoreLayout() {
         </div>
 
         {/* Blue campaign strip */}
-        {showCheckout && canOpen('voucher') && <div className={`bg-gradient-to-r from-blue-700 via-blue-600 to-sky-600 text-white ${isHome ? 'max-md:hidden' : ''}`}>
+        {showCheckout && canOpen('voucher') && <div className={`bg-gradient-to-r from-blue-800 via-blue-700 to-blue-700 text-white ${isHome ? 'max-md:hidden' : ''}`}>
           <div className="container-app flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <span>Ưu đãi laptop cuối tuần · Mã</span>
               <button
                 type="button"
                 onClick={copyLap300}
-                className="font-code rounded bg-white/20 px-1.5 py-0.5 font-bold hover:bg-white/30 cursor-pointer"
+                className="font-code rounded bg-slate-950/30 px-1.5 py-0.5 font-bold text-white transition hover:bg-slate-950/45 cursor-pointer"
               >
                 LAP300
               </button>
               <span>giảm 300.000 đ cho đơn từ 15 triệu</span>
             </div>
-            {showPayment && <span className="text-blue-100">Chuyển khoản QR: 08:00–20:30 giờ VN · COD nhận cả ngày</span>}
+            {showPayment && <span className="hidden text-white/95 md:inline">Chuyển khoản QR: 08:00–20:30 giờ VN · COD nhận cả ngày</span>}
           </div>
         </div>}
       </header>
@@ -222,7 +250,7 @@ export function StoreLayout() {
       </main>
 
       <footer className="mt-16 border-t border-slate-800/80 bg-[#060B17] text-slate-300">
-        <div className="container-app pt-14 pb-10">
+        <div className="container-app pt-14 pb-32 sm:pb-36">
           {/* 4-column editorial layout with individual top hairlines */}
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
             {/* Column 1 */}
@@ -230,9 +258,30 @@ export function StoreLayout() {
               <h3 className="text-base font-semibold text-sky-300">Sản phẩm</h3>
               <ul className="font-code mt-5 space-y-2.5 text-xs text-slate-400">
                 <li><Link to="/products" className="transition hover:text-white">Tất cả laptop</Link></li>
-                <li><Link to="/products/laptop-a15?sku=A32" className="transition hover:text-white">Laptop A15 · SKU A32</Link></li>
-                <li><Link to="/products/laptop-b14?sku=B32" className="transition hover:text-white">Ultrabook B14 · SKU B32</Link></li>
-                <li><Link to="/products/studio-c16-rtx?sku=C16G" className="transition hover:text-white">Studio C16 · RTX 4060</Link></li>
+                <li>
+                  <Link
+                    to={catalogMock ? '/products/laptop-a15?sku=A32' : '/products/dell-a15-gen13?sku=A15-32'}
+                    className="transition hover:text-white"
+                  >
+                    {catalogMock ? 'Laptop A15 · SKU A32' : 'Dell A15 Gen 13 · A15-32'}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to={catalogMock ? '/products/laptop-b14?sku=B32' : '/products/lenovo-b14-pro?sku=B14-32'}
+                    className="transition hover:text-white"
+                  >
+                    {catalogMock ? 'Ultrabook B14 · SKU B32' : 'Lenovo B14 Pro · B14-32'}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to={catalogMock ? '/products/studio-c16-rtx?sku=C16G' : '/products/asus-studio-c16?sku=C16-16G'}
+                    className="transition hover:text-white"
+                  >
+                    {catalogMock ? 'Studio C16 · RTX 4060' : 'ASUS Studio C16 · C16-16G'}
+                  </Link>
+                </li>
                 <li><Link to="/products?ram=32" className="transition hover:text-white">Lọc RAM 32 GB</Link></li>
                 <li><Link to="/products?ram=32&ssd=1024" className="transition hover:text-white">RAM 32 GB + SSD 1 TB</Link></li>
               </ul>
@@ -248,9 +297,9 @@ export function StoreLayout() {
                 {user
                   ? <li><Link to="/profile" className="transition hover:text-white">Hồ sơ cá nhân</Link></li>
                   : <li><Link to="/login" className="transition hover:text-white">Đăng nhập</Link></li>}
-                {showCheckout && <li className="text-slate-500">COD nhận đơn cả ngày</li>}
-                {showPayment && <li className="text-slate-500">QR đối chiếu 08:00–20:30 VN</li>}
-                {showOrders && <li className="text-slate-500">Bảo hành tính từ ngày giao</li>}
+                {showCheckout && <li className="text-slate-400">COD nhận đơn cả ngày</li>}
+                {showPayment && <li className="text-slate-400">QR đối chiếu 08:00–20:30 VN</li>}
+                {showOrders && <li className="text-slate-400">Bảo hành tính từ ngày giao</li>}
               </ul>
             </div>
 
@@ -264,8 +313,8 @@ export function StoreLayout() {
                   {adminPageEnabled('/admin/payments') && <li><Link to="/admin/payments" className="transition hover:text-white">Đối soát QR &amp; Hoàn tiền</Link></li>}
                   {adminPageEnabled('/admin/inventory') && <li><Link to="/admin/inventory" className="transition hover:text-white">Tồn kho SKU</Link></li>}
                 </>}
-                <li className="text-slate-500">Hotline: {STORE_BANK_INFO.supportPhone}</li>
-                <li className="text-slate-500">{STORE_BANK_INFO.storeAddress}</li>
+                <li className="text-slate-400">Hotline: {STORE_BANK_INFO.supportPhone}</li>
+                <li className="text-slate-400">{STORE_BANK_INFO.storeAddress}</li>
               </ul>
             </div>
 
@@ -281,7 +330,7 @@ export function StoreLayout() {
                   disabled={newsletterBusy}
                   onChange={e => setNewsletterEmail(e.target.value)}
                   placeholder="Email của bạn"
-                  className="font-code w-full rounded-md border border-slate-700/90 bg-slate-950/60 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                  className="font-code w-full rounded-md border border-slate-700/90 bg-slate-950/60 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-400 transition focus:border-sky-400 focus:outline-none"
                 />
                 <div className="flex justify-end">
                   <button
@@ -293,7 +342,7 @@ export function StoreLayout() {
                   </button>
                 </div>
               </form>
-              <div className="mt-4 flex items-center justify-end gap-3 text-slate-500">
+              <div className="mt-4 flex items-center justify-end gap-3 text-slate-400">
                 <a
                   href={`tel:${STORE_BANK_INFO.supportPhone.replace(/\D/g, '')}`}
                   title={STORE_BANK_INFO.supportPhone}

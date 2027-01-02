@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, CheckCircle2, ShieldCheck, ShoppingBag } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { canOpen } from '../../../shared/auth/moduleAccess'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
-import { Badge, Button, Card, EmptyState, ErrorBanner, MoneyText, SkuTag, useToast } from '../../../shared/ui'
+import { Badge, Button, Card, DetailSkeleton, EmptyState, ErrorBanner, MoneyText, SkuTag, useToast } from '../../../shared/ui'
 import { formatSsd } from '../../../shared/utils/format'
 import { isQrWindowOpen } from '../../../shared/utils/vnClock'
 import { addCartItem, cartQueryKey, fetchCart } from '../../cart/api'
@@ -45,6 +45,22 @@ export function ProductDetailPage() {
   const [pickedSku, setPickedSku] = useState<string | null>(null)
   const [activeImage, setActiveImage] = useState<string | null>(null)
   const photo = useRef<HTMLImageElement>(null)
+  const requestedSkuParam = searchParams.get('sku')?.trim().toUpperCase() || null
+
+  useEffect(() => {
+    setError('')
+    setQty(1)
+    setPickedSku(null)
+    setActiveImage(null)
+  }, [slug])
+
+  useEffect(() => {
+    if (requestedSkuParam && pickedSku && requestedSkuParam !== pickedSku.toUpperCase()) {
+      setPickedSku(null)
+      setQty(1)
+      setError('')
+    }
+  }, [requestedSkuParam, pickedSku])
 
   const detailQuery = useQuery({
     queryKey: catalogQueryKeys.detail(slug),
@@ -71,11 +87,7 @@ export function ProductDetailPage() {
   const metadata = isMock ? readMockCatalogMetadataSync() : (metadataQuery.data ?? EMPTY_CATALOG_METADATA)
 
   if (loading) {
-    return (
-      <div className="container-app py-16 text-center text-sm text-slate-500">
-        Đang tải thông tin laptop...
-      </div>
-    )
+    return <DetailSkeleton label="Đang tải thông tin laptop..." />
   }
 
   if (loadError) {
@@ -193,13 +205,17 @@ export function ProductDetailPage() {
             </div>
             {images.length > 1 && (
               <div className="flex gap-2">
-                {images.map(img => (
+                {images.map((img, idx) => (
                   <button
                     key={img.id ?? img.position}
                     type="button"
+                    aria-label={`Xem ảnh ${idx + 1} của ${detail.name}`}
+                    aria-pressed={resolvedImage === img.url}
                     onClick={() => setActiveImage(img.url)}
-                    className={`overflow-hidden rounded-lg border p-0.5 cursor-pointer ${
-                      resolvedImage === img.url ? 'border-blue-600 ring-1 ring-blue-600' : 'border-slate-200'
+                    className={`overflow-hidden rounded-lg border p-0.5 transition cursor-pointer ${
+                      resolvedImage === img.url
+                        ? 'border-blue-600 ring-1 ring-blue-600'
+                        : 'border-slate-200 hover:border-blue-300'
                     }`}
                   >
                     <img
@@ -280,19 +296,19 @@ export function ProductDetailPage() {
             {current && (
               <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-4">
                 <div>
-                  <span className="block text-[10px] uppercase text-slate-400">CPU</span>
+                  <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">CPU</span>
                   <strong className="text-slate-900">{current.cpuModel}</strong>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase text-slate-400">GPU</span>
+                  <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">GPU</span>
                   <strong className="text-slate-900">{current.gpuModel}</strong>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase text-slate-400">Màn hình</span>
+                  <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">Màn hình</span>
                   <strong className="text-slate-900">{detail.screen ?? '—'}</strong>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase text-slate-400">Màu · Nặng</span>
+                  <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">Màu · Nặng</span>
                   <strong className="text-slate-900">
                     {current.color} · {formatWeightGrams(detail.weightGrams)}
                   </strong>
@@ -304,19 +320,23 @@ export function ProductDetailPage() {
 
             <div className="flex flex-wrap items-center gap-3">
               {canBuy && current && (
-                <div className="inline-flex items-center rounded-xl border border-slate-300 bg-white">
+                <div className="inline-flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white">
                   <button
                     type="button"
+                    aria-label="Giảm số lượng"
+                    disabled={qty <= 1}
                     onClick={() => setQty(q => Math.max(1, q - 1))}
-                    className="px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="px-3.5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-100 active:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
                     −
                   </button>
                   <span className="font-code w-10 text-center text-sm font-bold">{qty}</span>
                   <button
                     type="button"
+                    aria-label="Tăng số lượng"
+                    disabled={qty >= current.availableQty}
                     onClick={() => setQty(q => Math.min(current.availableQty, q + 1))}
-                    className="px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="px-3.5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-100 active:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
                     +
                   </button>

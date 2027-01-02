@@ -56,6 +56,13 @@ it('hiển thị thông số bảo trì quote, trạng thái dịch vụ ngoài 
       vietqrBankBin: '',
       qrWindow: '08:00–20:30 (Asia/Ho_Chi_Minh)',
     },
+    ai: {
+      enabled: true,
+      model: 'gemini-2.5-flash',
+      geminiConfigured: true,
+      zaloConfigured: true,
+      zaloDisplayName: 'Tư vấn viên LaptopStore',
+    },
   })
   client.setQueryData(['admin', 'newsletter', 'subscriptions'], [
     { id: 1, email: 'khach.uu.dai@example.test', subscribedAt: '2027-01-02T05:00:00Z', alreadySubscribed: false },
@@ -74,5 +81,8 @@ it('hiển thị thông số bảo trì quote, trạng thái dịch vụ ngoài 
   expect(html).toContain('Bảo trì báo giá giao hàng')
   expect(html).toContain('sample-2027-01-v1')
   expect(html).toContain('FIXTURE')
+  expect(html).toContain('Trợ lý AI (Gemini + Zalo)')
+  expect(html).toContain('gemini-2.5-flash')
+  expect(html).toContain('Gemini Live')
   expect(html).toContain('khach.uu.dai@example.test')
 })

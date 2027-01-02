@@ -6,7 +6,7 @@ import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { canOpen } from '../../../shared/auth/moduleAccess'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
-import { Button, Card, EmptyState, ErrorBanner } from '../../../shared/ui'
+import { Button, Card, EmptyState, ErrorBanner, ProductGridSkeleton } from '../../../shared/ui'
 import {
   fetchCatalogMetadata,
   fetchCatalogProducts,
@@ -130,7 +130,7 @@ export function HomePage() {
               </Button>
             </div>
           ) : loadingProducts ? (
-            <p className="py-10 text-center text-xs text-slate-500">Đang tải danh sách laptop...</p>
+            <ProductGridSkeleton label="Đang tải danh sách laptop..." />
           ) : matches.length === 0 ? (
             <EmptyState
               title="Không có cấu hình nào thỏa đồng thời tất cả điều kiện"
@@ -142,7 +142,11 @@ export function HomePage() {
               }
             />
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              className={`grid gap-5 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-3 ${
+                !isMock && productsQuery.isPlaceholderData && productsQuery.isFetching ? 'opacity-65' : ''
+              }`}
+            >
               {matches.map(m => (
                 <ProductCard key={m.productId} match={m} />
               ))}

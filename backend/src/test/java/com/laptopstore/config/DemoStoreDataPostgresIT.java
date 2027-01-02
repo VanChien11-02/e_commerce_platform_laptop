@@ -46,12 +46,31 @@ class DemoStoreDataPostgresIT extends IntegrationDatabase {
             Integer.class
         )).isOne();
 
+        // Kịch bản bảo vệ 5 phút: đơn COD A15-32 chờ xác nhận + đơn cũ hết hạn bảo hành (có LAP300) + đơn giao gần đây.
+        assertThat(db.queryForObject(
+            "SELECT status FROM orders WHERE order_code = 'DH-DEMO-COD-A32'",
+            String.class
+        )).isEqualTo("PENDING");
+        assertThat(db.queryForObject(
+            "SELECT count(*) FROM order_warranties WHERE order_code = 'DH-DEMO-EXPIRED-01' AND expires_on < (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date",
+            Integer.class
+        )).isOne();
+        assertThat(db.queryForObject(
+            "SELECT voucher_code FROM orders WHERE order_code = 'DH-DEMO-EXPIRED-01'",
+            String.class
+        )).isEqualTo("LAP300");
+        assertThat(db.queryForObject(
+            "SELECT status FROM orders WHERE order_code = 'DH-DEMO-RECENT-01'",
+            String.class
+        )).isEqualTo("DELIVERED");
+
         // Chạy lại nhiều lần không nhân đôi tồn kho và không ném lỗi trùng mã.
         initializer.run();
         initializer.run();
 
         assertThat(availableQty("A15-32")).isEqualTo(1);
         assertThat(availableQty("A15-16")).isEqualTo(2);
+        assertThat(availableQty("B14-32")).isEqualTo(3);
         assertThat(db.queryForObject(
             "SELECT count(*) FROM stock_movements WHERE reference_code = 'DEMO-INIT-01'",
             Integer.class
@@ -60,6 +79,10 @@ class DemoStoreDataPostgresIT extends IntegrationDatabase {
             "SELECT count(*) FROM vouchers WHERE code = 'LAP300'",
             Integer.class
         )).isOne();
+        assertThat(db.queryForObject(
+            "SELECT count(*) FROM orders WHERE order_code IN ('DH-DEMO-COD-A32', 'DH-DEMO-EXPIRED-01', 'DH-DEMO-RECENT-01')",
+            Integer.class
+        )).isEqualTo(3);
     }
 
     private Integer availableQty(String sku) {

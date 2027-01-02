@@ -10,7 +10,7 @@ export function ProductCard({ match }: { match: CatalogProductMatch }) {
   return (
     <Link
       to={`/products/${match.slug}?sku=${encodeURIComponent(match.selectedSku)}&variantId=${match.selectedVariantId}`}
-      className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md"
+      className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-2"
     >
       <div>
         <div className="mb-3 flex items-center justify-between gap-2 text-xs">
@@ -27,12 +27,14 @@ export function ProductCard({ match }: { match: CatalogProductMatch }) {
           <img
             src={coverSrc}
             alt={match.name}
+            loading="lazy"
+            decoding="async"
             onError={handleImageError}
-            className="aspect-[16/10] w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            className="aspect-[16/10] w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
           />
         </div>
 
-        <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-700">{match.name}</h3>
+        <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-blue-700">{match.name}</h3>
         <p className="mt-0.5 text-xs text-slate-500">
           {match.matchingVariantCount > 1
             ? `Khớp ${match.matchingVariantCount} phiên bản · mở sẵn ${match.selectedSku}`
@@ -41,21 +43,21 @@ export function ProductCard({ match }: { match: CatalogProductMatch }) {
 
         <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-100 pt-3 text-xs">
           <div>
-            <dt className="text-[10px] uppercase text-slate-400">CPU</dt>
+            <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">CPU</dt>
             <dd className="truncate font-semibold text-slate-800">{match.cpuModel}</dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase text-slate-400">RAM / SSD</dt>
+            <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">RAM / SSD</dt>
             <dd className="font-code font-bold text-slate-900">
               {match.ramGb} GB / {formatSsd(match.ssdGb)}
             </dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase text-slate-400">GPU</dt>
+            <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">GPU</dt>
             <dd className="truncate text-slate-700">{match.gpuModel}</dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase text-slate-400">Bảo hành</dt>
+            <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Bảo hành</dt>
             <dd className="text-slate-700">{match.warrantyMonths} tháng</dd>
           </div>
         </dl>
@@ -63,12 +65,12 @@ export function ProductCard({ match }: { match: CatalogProductMatch }) {
 
       <div className="mt-4 flex items-end justify-between gap-2 border-t border-slate-100 pt-3">
         <div>
-          <span className="block text-[10px] text-slate-400">
+          <span className="block text-[11px] font-medium text-slate-500">
             {match.matchingVariantCount > 1 ? 'Giá từ (khớp lọc)' : `Giá cấu hình ${match.selectedSku}`}
           </span>
           <MoneyText amount={match.displayPrice} className="text-lg text-blue-700" />
         </div>
-        <span className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition group-hover:bg-blue-700">
+        <span className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition-colors group-hover:bg-blue-700">
           Chọn {match.selectedSku} →
         </span>
       </div>

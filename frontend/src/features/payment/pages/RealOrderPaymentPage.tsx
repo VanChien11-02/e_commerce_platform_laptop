@@ -9,6 +9,7 @@ import {cancelOrderAction} from '../../order/api'
 import {fetchOrderPaymentDetail,reportOrderTransfer} from '../api'
 import {paymentQueryKey,paymentState} from '../paymentModel'
 import {DemoQrGraphic} from '../components/QrPaymentPanel'
+import {VietQrCodeCard} from '../components/VietQrCodeCard'
 import type {OrderStatus,PaymentStatus} from '../../../shared/mock/types'
 const countdown=(ms:number)=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`
 
@@ -86,8 +87,19 @@ export function RealOrderPaymentPage(){
           <Button variant="outline" disabled={query.isFetching||busy} onClick={()=>void query.refetch()}>Cập nhật trạng thái</Button>
         </Card>
         {view?.showQr&&<Card className="space-y-4 p-5">
-          <p className="rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-950">Mô phỏng đồ án — QR minh họa, không dùng chuyển tiền thật.</p>
-          <div className="flex flex-wrap items-center gap-6"><DemoQrGraphic seed={detail.transferCode??detail.orderCode}/><dl className="min-w-0 space-y-2 text-sm"><div><dt className="text-slate-500">Ngân hàng</dt><dd>{detail.bankInfo.bankName}</dd></div><div><dt className="text-slate-500">Tài khoản</dt><dd className="flex flex-wrap items-center gap-2"><span className="break-all font-bold">{detail.bankInfo.accountNumber}</span><button type="button" className="text-xs font-semibold text-blue-700 underline cursor-pointer" onClick={()=>{void navigator.clipboard?.writeText(detail.bankInfo.accountNumber);setNotice(`Đã sao chép số tài khoản: ${detail.bankInfo.accountNumber}`)}}>Sao chép</button></dd></div><div><dt className="text-slate-500">Người nhận</dt><dd>{detail.bankInfo.accountHolder}</dd></div><div><dt className="text-slate-500">Số tiền</dt><dd><MoneyText amount={detail.totalDue}/></dd></div><div><dt className="text-slate-500">Nội dung</dt><dd className="flex flex-wrap items-center gap-2"><span className="break-all font-bold">{detail.transferCode}</span>{detail.transferCode&&<button type="button" className="text-xs font-semibold text-blue-700 underline cursor-pointer" onClick={()=>{void navigator.clipboard?.writeText(detail.transferCode!);setNotice(`Đã sao chép nội dung chuyển khoản: ${detail.transferCode}`)}}>Sao chép</button>}</dd></div></dl></div>
+          {detail.bankInfo.vietqrImageUrl
+            ? <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm font-semibold text-blue-950">VietQR chuẩn NAPAS 247 — quét mã bằng ứng dụng ngân hàng để tự động điền đúng số tiền và nội dung chuyển khoản.</p>
+            : <p className="rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-950">Mô phỏng đồ án — QR minh họa, không dùng chuyển tiền thật.</p>}
+          <div className="flex flex-wrap items-center gap-6">
+            <VietQrCodeCard
+              bankInfo={detail.bankInfo}
+              fallbackSeed={detail.transferCode??detail.orderCode}
+              orderCode={detail.orderCode}
+              onCopyPayload={payload=>{void navigator.clipboard?.writeText(payload);setNotice('Đã sao chép chuỗi chuẩn VietQR (EMVCo).')}}
+              fallbackGraphic={<DemoQrGraphic seed={detail.transferCode??detail.orderCode}/>}
+            />
+            <dl className="min-w-0 flex-1 space-y-2 text-sm"><div><dt className="text-slate-500">Ngân hàng</dt><dd className="font-semibold text-slate-900">{detail.bankInfo.bankName}{detail.bankInfo.vietqrBankBin?` · BIN ${detail.bankInfo.vietqrBankBin}`:''}</dd></div><div><dt className="text-slate-500">Tài khoản</dt><dd className="flex flex-wrap items-center gap-2"><span className="break-all font-bold">{detail.bankInfo.accountNumber}</span><button type="button" className="text-xs font-semibold text-blue-700 underline cursor-pointer" onClick={()=>{void navigator.clipboard?.writeText(detail.bankInfo.accountNumber);setNotice(`Đã sao chép số tài khoản: ${detail.bankInfo.accountNumber}`)}}>Sao chép</button></dd></div><div><dt className="text-slate-500">Người nhận</dt><dd className="font-semibold text-slate-900">{detail.bankInfo.accountHolder}</dd></div><div><dt className="text-slate-500">Số tiền</dt><dd className="flex flex-wrap items-center gap-2"><MoneyText amount={detail.totalDue} className="text-base text-blue-700"/><button type="button" className="text-xs font-semibold text-blue-700 underline cursor-pointer" onClick={()=>{void navigator.clipboard?.writeText(String(detail.totalDue));setNotice(`Đã sao chép số tiền: ${detail.totalDue}`)}}>Sao chép</button></dd></div><div><dt className="text-slate-500">Nội dung</dt><dd className="flex flex-wrap items-center gap-2"><span className="break-all font-bold text-blue-800">{detail.transferCode}</span>{detail.transferCode&&<button type="button" className="text-xs font-semibold text-blue-700 underline cursor-pointer" onClick={()=>{void navigator.clipboard?.writeText(detail.transferCode!);setNotice(`Đã sao chép nội dung chuyển khoản: ${detail.transferCode}`)}}>Sao chép</button>}</dd></div></dl>
+          </div>
           <div className="flex flex-wrap gap-3"><Button disabled={busy||!view.canReport} onClick={()=>void act('report')}>{busy?'Đang xử lý…':'Tôi đã chuyển khoản'}</Button><Button variant="outline" disabled={busy||!view.canCancel} onClick={()=>setCancelOpen(true)}>Hủy vì chưa chuyển</Button></div>
           <p className="text-xs text-slate-600">Bấm báo chuyển chỉ gửi thông báo, không xác nhận đã thanh toán. Quản trị viên đối chiếu thủ công.</p>
         </Card>}

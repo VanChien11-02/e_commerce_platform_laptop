@@ -77,9 +77,10 @@ export function FilterBar({
             Hiển thị <strong className="text-slate-900">{totalMatches}</strong> mẫu phù hợp
           </span>
           <select
+            aria-label="Sắp xếp theo giá"
             value={filter.sort ?? 'price_asc'}
             onChange={e => onChange({ ...filter, sort: e.target.value as 'price_asc' | 'price_desc' })}
-            className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+            className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
           >
             <option value="price_asc">Giá tăng dần</option>
             <option value="price_desc">Giá giảm dần</option>
@@ -89,9 +90,10 @@ export function FilterBar({
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
         <select
+          aria-label="Lọc theo hãng"
           value={filter.brandId ?? ''}
           onChange={e => onChange({ ...filter, brandId: e.target.value ? Number(e.target.value) : undefined })}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+          className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:outline-none"
         >
           <option value="">Tất cả hãng</option>
           {brands.map(b => (
@@ -102,9 +104,10 @@ export function FilterBar({
         </select>
 
         <select
+          aria-label="Lọc theo nhu cầu hoặc danh mục"
           value={filter.categoryId ?? ''}
           onChange={e => onChange({ ...filter, categoryId: e.target.value ? Number(e.target.value) : undefined })}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+          className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:outline-none"
         >
           <option value="">Nhu cầu / Danh mục</option>
           {categories.map(c => (
@@ -115,6 +118,7 @@ export function FilterBar({
         </select>
 
         <select
+          aria-label="Lọc theo mức giá"
           value={priceSelectValue}
           onChange={e => {
             const [minStr, maxStr] = e.target.value.split('-')
@@ -124,7 +128,7 @@ export function FilterBar({
               maxPrice: maxStr ? Number(maxStr) : undefined,
             })
           }}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+          className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:outline-none"
         >
           {PRICE_RANGES.map(r => (
             <option key={r.label} value={`${r.min ?? ''}-${r.max ?? ''}`}>
@@ -134,9 +138,10 @@ export function FilterBar({
         </select>
 
         <select
+          aria-label="Lọc theo CPU"
           value={filter.cpuId ?? ''}
           onChange={e => onChange({ ...filter, cpuId: e.target.value ? Number(e.target.value) : undefined })}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+          className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:outline-none"
         >
           <option value="">Tất cả CPU</option>
           {cpus.map(c => (
@@ -147,9 +152,10 @@ export function FilterBar({
         </select>
 
         <select
+          aria-label="Lọc theo dung lượng RAM"
           value={filter.ramGb ?? ''}
           onChange={e => onChange({ ...filter, ramGb: e.target.value ? Number(e.target.value) : undefined })}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+          className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:outline-none"
         >
           <option value="">Tất cả RAM</option>
           <option value="8">RAM 8 GB</option>
@@ -158,9 +164,10 @@ export function FilterBar({
         </select>
 
         <select
+          aria-label="Lọc theo dung lượng SSD"
           value={filter.ssdGb ?? ''}
           onChange={e => onChange({ ...filter, ssdGb: e.target.value ? Number(e.target.value) : undefined })}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+          className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:outline-none"
         >
           <option value="">Tất cả SSD</option>
           <option value="512">SSD 512 GB</option>
@@ -168,6 +175,7 @@ export function FilterBar({
         </select>
 
         <select
+          aria-label="Lọc theo loại GPU"
           value={filter.gpuType ?? ''}
           onChange={e =>
             onChange({
@@ -175,7 +183,7 @@ export function FilterBar({
               gpuType: (e.target.value || undefined) as 'INTEGRATED' | 'DEDICATED' | undefined,
             })
           }
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+          className="col-span-2 cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:outline-none sm:col-span-1"
         >
           <option value="">Tất cả GPU</option>
           <option value="INTEGRATED">Đồ họa tích hợp</option>

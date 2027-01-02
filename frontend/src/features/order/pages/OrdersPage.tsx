@@ -7,7 +7,7 @@ import { normalizeApiError } from '../../../shared/api/httpClient'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { canOpen } from '../../../shared/auth/moduleAccess'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
-import { Badge, Button, Card, EmptyState, ErrorBanner, MoneyText, OrderStatusPill, PaymentStatusPill, SkuTag } from '../../../shared/ui'
+import { Badge, Button, Card, EmptyState, ErrorBanner, ListSkeleton, MoneyText, OrderStatusPill, PaymentStatusPill, SkuTag } from '../../../shared/ui'
 import { formatDateTimeVN } from '../../../shared/utils/format'
 import { fetchMyOrders } from '../api'
 import type { OrderStatus } from '../types'
@@ -66,7 +66,7 @@ export function OrdersPage() {
       {error && <ErrorBanner message={normalizeApiError(error).message} />}
 
       {isLoading ? (
-        <p role="status" className="text-sm text-slate-500">Đang tải danh sách đơn hàng…</p>
+        <ListSkeleton rows={3} label="Đang tải danh sách đơn hàng…" />
       ) : orders.length === 0 ? (
         <EmptyState
           icon={<Package size={24} />}

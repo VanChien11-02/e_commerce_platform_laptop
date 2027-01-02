@@ -38,6 +38,10 @@ export interface BankInfo {
   receivingAccount: string
   accountHolder: string
   supportPhone: string
+  vietqrBankBin?: string | null
+  vietqrTemplate?: string | null
+  vietqrImageUrl?: string | null
+  vietqrPayload?: string | null
 }
 
 export interface OrderPaymentItemSummary {

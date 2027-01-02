@@ -3,6 +3,7 @@ import { Badge, Button, Card, MoneyText, RefundStatusPill, SkuTag, useToast } fr
 import { formatDateTimeVN, formatTimeVN } from '../../../shared/utils/format'
 import { resolveQrPanelState } from '../paymentViewModel'
 import type { OrderPaymentDetail } from '../types'
+import { VietQrCodeCard } from './VietQrCodeCard'
 
 function formatRemaining(targetIso: string | null, now: Date): string {
   if (!targetIso) return '00:00'
@@ -182,7 +183,7 @@ export function QrPaymentPanel({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                Bước chuyển khoản QR (Minh họa demo)
+                {bankInfo.vietqrImageUrl ? 'Thanh toán VietQR · NAPAS 247' : 'Bước chuyển khoản QR (Minh họa demo)'}
               </span>
               <h2 className="text-xl font-extrabold text-slate-900">Quét mã hoặc chuyển khoản đúng nội dung</h2>
             </div>
@@ -200,10 +201,13 @@ export function QrPaymentPanel({
 
           <div className="grid gap-6 md:grid-cols-12 items-center">
             <div className="flex flex-col items-center gap-2 md:col-span-5">
-              <DemoQrGraphic seed={`${detail.orderCode}-${detail.transferCode}-${detail.totalDue}`} />
-              <p className="text-center text-[11px] text-slate-500">
-                Mã QR minh họa cho đồ án — không quét chuyển tiền thật.
-              </p>
+              <VietQrCodeCard
+                bankInfo={bankInfo}
+                fallbackSeed={`${detail.orderCode}-${detail.transferCode}-${detail.totalDue}`}
+                orderCode={detail.orderCode}
+                onCopyPayload={payload => copy(payload, 'chuỗi VietQR (EMVCo)')}
+                fallbackGraphic={<DemoQrGraphic seed={`${detail.orderCode}-${detail.transferCode}-${detail.totalDue}`} />}
+              />
             </div>
 
             <div className="space-y-3 md:col-span-7 text-sm">
