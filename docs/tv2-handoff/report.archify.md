@@ -7,7 +7,7 @@ TV2 đã có luồng mua hàng bằng API thật từ **giỏ theo SKU đến đ
 - QR cập nhật tại hai mốc hạn, giữ nguyên hạn do server cấp.[](source:payment)
 
 @answer scope="Nhánh TV2 · 02/01/2027 · nghiệm thu local · chưa push" span=12
-@meta locale=en style=editorial quality_profile=showcase feedback_links=false
+@meta locale=en style=clean quality_profile=showcase feedback_links=false
 @source checkout title="Checkout: replay, kiểm lại quote và tạo đơn nguyên tử" path=backend/src/main/java/com/laptopstore/checkout/service/CheckoutService.java lines=44:80
 @source acceptance title="Nghiệm thu HTTP thật và tranh chấp tài khoản" path=backend/src/test/java/com/laptopstore/checkout/Tv2HandoffPostgresIT.java lines=88:162
 @source payment title="QR cập nhật khi qua hạn, không lặp mỗi tick" path=frontend/src/features/payment/pages/RealOrderPaymentPage.tsx lines=18:43
@@ -24,13 +24,13 @@ TV2 đã có luồng mua hàng bằng API thật từ **giỏ theo SKU đến đ
 | tv2 | db | Lưu quote và TTL sau tính giá |
 | tv2 | ui | QuoteId, phí và tổng phải trả | return |
 | ui | tv2 | RequestKey và báo giá đã đồng ý |
-| tv2 | tv2 | Tìm đơn cũ, kiểm lại người mua và quote |
+| tv2 | db | Khóa người mua, đọc đơn cũ và quote |
 | tv2 | team | Kiểm kho, chính sách QR và tạo đơn |
 | team | db | Ghi đơn, snapshot và lịch sử |
 | tv2 | db | Dùng quote, xóa riêng dòng đã mua |
 | tv2 | ui | Cùng đơn khi gửi lặp hoặc khôi phục | return |
 
-Tạo đơn, dùng quote và xóa giỏ cùng transaction. Một bước thất bại thì giữ giỏ; COD chưa giữ máy khi đặt, QR giữ đủ máy ngay khi tạo.
+Backend kiểm lại tài khoản và quote, chỉ gọi tạo đơn khi key chưa có kết quả. Tạo đơn, dùng quote và xóa giỏ cùng transaction. Một bước thất bại thì giữ giỏ; COD chưa giữ máy khi đặt, QR giữ đủ máy ngay khi tạo.
 
 @callout level=note title="15 thao tác TV2 đã đối chiếu OpenAPI"
 | Cart4, quản trị voucher4, delivery/checkout5 và bảo trì2. Voucher tính trong checkout/preview, không có endpoint vouchers/preview riêng. |
@@ -94,7 +94,7 @@ Lượt frontend đầu timeout5 giây ở adminOrderAccess.test.ts khi import r
 
 Lệnh browser Windows tạo schema thử riêng, dùng clock thử và provider Google giả lập. Không dừng tiến trình khác hoặc xóa dữ liệu preview chung.
 
-```powershell title="Chạy tại repo sau khi đặt TEST_DB_* cho DB thử trên55434"
+```powershell title="Chạy tại repo sau khi cấu hình DB thử trên55434"
 .\scripts\verify-tv2-browser.ps1 -Suite All
 ```
 

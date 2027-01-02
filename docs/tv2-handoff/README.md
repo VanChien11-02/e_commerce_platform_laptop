@@ -104,6 +104,8 @@ Log local ngoài Git: `../.tools/handoff-full-verify.log`, `handoff-frontend.log
 
 Review độc lập cuối đã đọc toàn bộ thay đổi,15 ảnh và log kiểm chứng; không ghi nhận Critical/Important/Minor. Preview chính đã khôi phục, backend UP và frontend200. Kết quả review này là cơ sở bàn giao local, không thay phê duyệt/CI trên PR.
 
+Báo cáo Archify đã qua kiểm tra cấu trúc, trình duyệt và hiển thị sáng/tối; phần trích mã/test/API gắn commit `a673905`. Nguồn ở `report.archify.md`; bản HTML local ngoài Git tại `../.archify/explainer-tv2-handoff-20270102/ban-giao-tv2.html` tính từ repo. Không cần mạng để đọc sơ đồ và các đoạn mã đã nhúng.
+
 ## Bàn giao theo thành viên và triển khai
 
 | Người nhận | Điều cần giữ khi tích hợp |
