@@ -8,6 +8,9 @@ spring:
       ddl-auto: validate
 
 app:
+  checkout:
+    cleanup:
+      enabled: false
   payment:
     scheduler:
       enabled: false

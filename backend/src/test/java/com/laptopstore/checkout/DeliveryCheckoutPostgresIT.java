@@ -119,6 +119,26 @@ class DeliveryCheckoutPostgresIT extends SessionHttpTestSupport {
         place(a,input).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHECKOUT_QUOTE_USED"));
         assertThat(db.queryForObject("SELECT count(*) FROM orders WHERE user_id=?",Long.class,buyer)).isEqualTo(1);
     }
+    @Test void cleanupRetainsConsumedQuoteAndReplayRecoveryAfterExpiryAndPolicyChange() throws Exception {
+        var input=input("PICKUP",address("PICKUP"));var order=body(place(a,input).andExpect(status().isOk()).andReturn().getResponse());
+        var id=UUID.fromString(input.path("quoteId").asText());
+        db.update("UPDATE checkout_quotes SET created_at=clock_timestamp()-interval '4 days',expires_at=clock_timestamp()-interval '2 days',payload=jsonb_set(payload,'{delivery,policyVersion}','\"old-policy\"'::jsonb) WHERE id=?",id);
+        mvc.perform(as(post("/api/v1/admin/checkout/quotes/cleanup"),admin).content("{\"dryRun\":false}")).andExpect(status().isOk());
+        assertThat(db.queryForObject("SELECT count(*) FROM checkout_quotes WHERE id=? AND order_id=?",Long.class,id,order.path("id").asLong())).isEqualTo(1);
+        place(a,input).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(order.path("id").asLong()));
+        mvc.perform(as(get(ROOT+"/orders/by-request-key/"+input.path("requestKey").asText()),a)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(order.path("id").asLong()));
+        assertThat(db.queryForObject("SELECT count(*) FROM orders WHERE user_id=?",Long.class,buyer)).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT on_hand FROM sku_inventory WHERE variant_id=?",Long.class,variant)).isEqualTo(5);
+        assertThat(db.queryForObject("SELECT available_qty FROM sku_inventory WHERE variant_id=?",Long.class,variant)).isEqualTo(5);
+    }
+    @Test void cleanupOfUnusedQuoteDoesNotTouchCartStockOrCreateAnOrder() throws Exception {
+        var input=input("PICKUP",address("PICKUP"));var id=UUID.fromString(input.path("quoteId").asText());
+        db.update("UPDATE checkout_quotes SET created_at=clock_timestamp()-interval '4 days',expires_at=clock_timestamp()-interval '2 days' WHERE id=?",id);
+        mvc.perform(as(post("/api/v1/admin/checkout/quotes/cleanup"),admin).content("{\"dryRun\":false}")).andExpect(status().isOk());
+        place(a,input).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("CHECKOUT_QUOTE_NOT_FOUND"));
+        unchanged();assertThat(db.queryForObject("SELECT on_hand FROM sku_inventory WHERE variant_id=?",Long.class,variant)).isEqualTo(5);
+    }
     @Test void changedPolicyRequiresNewQuote() throws Exception {
         var input=input("STANDARD",address("NEAR"));
         db.update("UPDATE checkout_quotes SET payload=jsonb_set(payload,'{delivery,policyVersion}','\"old-policy\"'::jsonb) WHERE id=?",UUID.fromString(input.path("quoteId").asText()));

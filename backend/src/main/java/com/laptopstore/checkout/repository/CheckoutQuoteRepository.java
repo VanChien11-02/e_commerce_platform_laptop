@@ -25,4 +25,19 @@ public class CheckoutQuoteRepository {
         },id,userId).stream().findFirst();
     }
     public void consume(UUID id,Long orderId){jdbc.update("UPDATE checkout_quotes SET order_id=? WHERE id=? AND order_id IS NULL",orderId,id);}
+    public Instant databaseNow(){return jdbc.queryForObject("SELECT clock_timestamp()",Timestamp.class).toInstant();}
+    public long countUnusedExpired(Instant cutoff){
+        return jdbc.queryForObject("SELECT count(*) FROM checkout_quotes WHERE order_id IS NULL AND expires_at<=?",Long.class,Timestamp.from(cutoff));
+    }
+    public int deleteUnusedExpired(Instant cutoff,int batchSize){
+        if(batchSize<1||batchSize>1000)throw new IllegalArgumentException("Cleanup batch out of bounds");
+        return jdbc.update("""
+            WITH candidates AS (
+                SELECT id FROM checkout_quotes WHERE order_id IS NULL AND expires_at<=?
+                ORDER BY expires_at,id LIMIT ? FOR UPDATE SKIP LOCKED
+            )
+            DELETE FROM checkout_quotes q USING candidates c
+            WHERE q.id=c.id AND q.order_id IS NULL AND q.expires_at<=?
+            """,Timestamp.from(cutoff),batchSize,Timestamp.from(cutoff));
+    }
 }
