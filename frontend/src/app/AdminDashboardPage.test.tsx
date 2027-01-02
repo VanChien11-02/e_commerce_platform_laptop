@@ -93,3 +93,49 @@ it('hiển thị trạng thái đang tải khi chưa có dữ liệu API thật'
   const html = renderDashboard(new QueryClient())
   expect(html).toContain('Đang tải số liệu vận hành')
 })
+
+it('hiển thị biểu đồ doanh thu, hiệu quả voucher LAP300, biên lợi nhuận gộp và nút xuất CSV', () => {
+  const client = new QueryClient()
+  client.setQueryData(['admin', 'dashboard', 'orders', 'real'], [
+    {
+      id: 10,
+      orderCode: 'DH-LAP300-01',
+      paymentMethod: 'COD',
+      status: 'DELIVERED',
+      paymentStatus: 'PAID',
+      recipientName: 'Khách A',
+      voucherCode: 'LAP300',
+      subtotal: 17_900_000,
+      discountAmount: 300_000,
+      shippingFee: 0,
+      totalDue: 17_600_000,
+      createdAt: '2027-01-01T04:00:00Z',
+      deliveredAt: '2027-01-02T04:00:00Z',
+      items: [{ id: 1, sku: 'A15-32', quantity: 1 }],
+    },
+  ])
+  client.setQueryData(['admin', 'dashboard', 'inventory', 'real'], [])
+  client.setQueryData(['admin', 'dashboard', 'transactions', 'real'], [])
+  client.setQueryData(['admin', 'dashboard', 'import-movements', 'real'], [
+    { id: 1, variantId: 2, sku: 'A15-32', kind: 'IMPORT', delta: 2, unitCost: 16_800_000 },
+  ])
+  client.setQueryData(['admin', 'dashboard', 'vouchers', 'real'], [
+    {
+      id: 1,
+      code: 'LAP300',
+      discountType: 'FIXED',
+      discountValue: 300_000,
+      usageCount: 15,
+      usageLimit: 100,
+      active: true,
+    },
+  ])
+
+  const html = renderDashboard(client)
+  expect(html).toContain('Biểu đồ &amp; phân tích hiệu quả kinh doanh')
+  expect(html).toContain('Xuất CSV')
+  expect(html).toContain('15/100 lượt (15%)')
+  expect(html).toContain('800.000')
+  expect(html).toContain('Biên lãi: 4.5%')
+  expect(html).toContain('aria-label="Biểu đồ doanh thu thuần và số đơn hàng theo ngày"')
+})

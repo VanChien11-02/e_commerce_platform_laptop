@@ -66,6 +66,13 @@ export interface SystemIntegrationsStatusDto {
     vietqrBankBin: string
     qrWindow: string
   }
+  ai?: {
+    enabled: boolean
+    model: string
+    geminiConfigured: boolean
+    zaloConfigured: boolean
+    zaloDisplayName: string
+  }
 }
 
 export async function fetchQuoteMaintenanceStatus(): Promise<QuoteMaintenanceStatusDto> {
@@ -112,6 +119,13 @@ export async function fetchSystemIntegrationsStatus(): Promise<SystemIntegration
         schedulerEnabled: true,
         vietqrBankBin: '',
         qrWindow: '08:00–20:30 (Asia/Ho_Chi_Minh)',
+      },
+      ai: {
+        enabled: true,
+        model: 'gemini-2.5-flash',
+        geminiConfigured: false,
+        zaloConfigured: false,
+        zaloDisplayName: 'Nhân viên tư vấn LaptopStore',
       },
     }
   }

@@ -139,3 +139,16 @@ it('ẩn hàng đợi đối soát trên trang xử lý đơn thật, giữ lạ
   expect(render(<AdminOrdersPage />, 'ADMIN', 'auth,user,order')).not.toContain('href="/admin/payments"')
   expect(render(<AdminOrdersPage />, 'ADMIN', '')).toContain('href="/admin/payments"')
 })
+
+it('trỏ link sản phẩm ở chân trang sang slug và SKU thật khi bật catalog thật, giữ link mẫu ở demo', () => {
+  const realHtml = render(<StoreLayout />, null, 'auth,user,catalog')
+  expect(realHtml).toContain('href="/products/dell-a15-gen13?sku=A15-32"')
+  expect(realHtml).toContain('href="/products/lenovo-b14-pro?sku=B14-32"')
+  expect(realHtml).toContain('href="/products/asus-studio-c16?sku=C16-16G"')
+  expect(realHtml).not.toContain('href="/products/laptop-a15?sku=A32"')
+
+  const mockHtml = render(<StoreLayout />, null, '')
+  expect(mockHtml).toContain('href="/products/laptop-a15?sku=A32"')
+  expect(mockHtml).toContain('href="/products/laptop-b14?sku=B32"')
+  expect(mockHtml).toContain('href="/products/studio-c16-rtx?sku=C16G"')
+})

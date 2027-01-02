@@ -1,5 +1,7 @@
 package com.laptopstore.config;
 
+import com.laptopstore.ai.config.AiProperties;
+import com.laptopstore.ai.service.ZaloSupportService;
 import com.laptopstore.payment.config.PaymentProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -40,18 +42,36 @@ public class SystemIntegrationsController {
         String qrWindow
     ) {}
 
+    public record AiStatus(
+        boolean enabled,
+        String model,
+        boolean geminiConfigured,
+        boolean zaloConfigured,
+        String zaloDisplayName
+    ) {}
+
     public record SystemIntegrationsStatus(
         DeliveryStatus delivery,
         MailStatus mail,
-        PaymentStatus payment
+        PaymentStatus payment,
+        AiStatus ai
     ) {}
 
     private final Environment env;
     private final PaymentProperties paymentProperties;
+    private final AiProperties aiProperties;
+    private final ZaloSupportService zaloSupportService;
 
-    public SystemIntegrationsController(Environment env, PaymentProperties paymentProperties) {
+    public SystemIntegrationsController(
+        Environment env,
+        PaymentProperties paymentProperties,
+        AiProperties aiProperties,
+        ZaloSupportService zaloSupportService
+    ) {
         this.env = env;
         this.paymentProperties = paymentProperties;
+        this.aiProperties = aiProperties;
+        this.zaloSupportService = zaloSupportService;
     }
 
     @GetMapping("/integrations")
@@ -73,6 +93,11 @@ public class SystemIntegrationsController {
 
         String vietqrBankBin = paymentProperties.vietqrBankBin() == null ? "" : paymentProperties.vietqrBankBin().trim();
 
+        boolean aiEnabled = aiProperties.isEnabled();
+        String aiModel = aiProperties.getGemini().getModel();
+        boolean geminiConfigured = hasText(aiProperties.getGemini().getApiKey());
+        var zaloConfig = zaloSupportService.getPublicConfig();
+
         return new SystemIntegrationsStatus(
             new DeliveryStatus(provider, originAddress, policyVersion, googleConfigured),
             new MailStatus(mailEnabled, mailHost, mailPort, fromName, mailCreds, otpKeyConfigured),
@@ -85,6 +110,13 @@ public class SystemIntegrationsController {
                 paymentProperties.scheduler().enabled(),
                 vietqrBankBin,
                 "08:00–20:30 (Asia/Ho_Chi_Minh)"
+            ),
+            new AiStatus(
+                aiEnabled,
+                aiModel,
+                geminiConfigured,
+                zaloConfig.available(),
+                zaloConfig.displayName()
             )
         );
     }
