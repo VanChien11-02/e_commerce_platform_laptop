@@ -68,11 +68,12 @@ app:
     private-key-path: ${JWT_PRIVATE_KEY_PATH:}
     public-key-path: ${JWT_PUBLIC_KEY_PATH:}
   payment:
-    bank-name: "Vietcombank (VCB)"
-    account-number: "1029384756"
-    receiving-account: "VCB-1029384756"
-    account-holder: "CONG TY LAPTOP STORE DEMO"
-    support-phone: "1900 1234 (Mô phỏng)"
+    bank-name: ${PAYMENT_BANK_NAME:Vietcombank (VCB)}
+    account-number: ${PAYMENT_ACCOUNT_NUMBER:1029384756}
+    receiving-account: ${PAYMENT_RECEIVING_ACCOUNT:VCB-1029384756}
+    account-holder: ${PAYMENT_ACCOUNT_HOLDER:CONG TY LAPTOP STORE DEMO}
+    support-phone: ${PAYMENT_SUPPORT_PHONE:1900 1234 (Mô phỏng)}
+    vietqr-bank-bin: ${PAYMENT_VIETQR_BANK_BIN:}
     scheduler:
       enabled: ${PAYMENT_SCHEDULER_ENABLED:true}
       fixed-delay-ms: ${PAYMENT_EXPIRY_DELAY_MS:60000}

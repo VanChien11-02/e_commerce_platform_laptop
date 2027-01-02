@@ -5,12 +5,14 @@ import {
   Laptop,
   LayoutDashboard,
   Menu,
+  MessageSquare,
   PackageCheck,
   QrCode,
   TicketPercent,
   Truck,
   Users,
   Warehouse,
+  Wrench,
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -32,6 +34,8 @@ const ADMIN_NAV = [
   { to: '/admin/inventory', label: 'Tồn kho SKU', icon: Warehouse },
   { to: '/admin/suppliers', label: 'Nhà cung cấp', icon: Truck },
   { to: '/admin/vouchers', label: 'Voucher', icon: TicketPercent },
+  { to: '/admin/reviews', label: 'Đánh giá', icon: MessageSquare },
+  { to: '/admin/maintenance', label: 'Vận hành & Tích hợp', icon: Wrench },
   { to: '/admin/users', label: 'Tài khoản', icon: Users },
 ]
 

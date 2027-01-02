@@ -4,7 +4,7 @@
 
 Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc laptop theo giá, hãng và thông số, chọn một cấu hình có sẵn, đặt hàng rồi theo dõi giao nhận và thời hạn bảo hành. Cửa hàng quản lý giá và tồn kho theo từng mã cấu hình (SKU).
 
-**[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · React mặc định dùng API tài khoản thật (`auth,user`). Xem [hướng dẫn TV1](docs/tv1-user-auth/README.md) để đăng nhập và thử quản lý tài khoản. Xem [cấu hình module](docs/HUONG-DAN-TICH-HOP-API-FRONTEND.md#2-cấu-hình-module) để bật thêm đơn hàng, đánh giá theo đơn hoặc chuyển sang demo.
+**[Chạy dự án và bắt đầu viết code](docs/KHOI-DONG-DU-AN.md)** · Docker Compose mặc định bật đủ **10 module API thật** (`auth,user,catalog,cart,voucher,checkout,order,review,payment,inventory`, gồm cả trang Tổng quan `/admin`, duyệt đánh giá `/admin/reviews`, bảo trì & tích hợp `/admin/maintenance` và đăng ký ưu đãi cuối tuần). Đặt `VITE_REAL_MODULES=` để chạy chế độ demo dữ liệu mẫu. Xem [hướng dẫn TV1](docs/tv1-user-auth/README.md) và [cấu hình module](docs/HUONG-DAN-TICH-HOP-API-FRONTEND.md#2-cấu-hình-module).
 
 [Triển khai TV1 và 14 API](docs/tv1-user-auth/TRIEN-KHAI.md) · [Phối hợp TV2–TV5](docs/tv1-user-auth/PHOI-HOP.md) · [Kiểm thử và giới hạn tích hợp](docs/tv1-user-auth/NGHIEM-THU.md) · [Postman TV1](docs/postman/TV1.postman_collection.json)
 
@@ -28,6 +28,12 @@ Sau khi clone, mở Docker Desktop ở chế độ Linux containers rồi chạy
 docker compose up -d --build --wait
 ```
 
+Hoặc trên Windows PowerShell, dùng lệnh khởi chạy demo 1 bước để tự tạo sẵn 3 tài khoản thử (`admin@example.test`, `customer-a@example.test`, `customer-b@example.test`), lô tồn kho đầu kỳ `DEMO-INIT-01` và voucher `LAP300` (tự nạp cấu hình Gmail OTP / Google Maps / tài khoản QR từ `.env` nếu có; thêm `-ResetDb` để làm sạch DB trước khi bảo vệ):
+
+```powershell
+.\scripts\start-demo.ps1
+```
+
 Mở [cửa hàng](http://localhost:5173/), [trang quản trị](http://localhost:5173/admin), [Swagger](http://localhost:8080/swagger-ui/index.html) hoặc [kiểm tra API](http://localhost:8080/api/v1/health). PostgreSQL dùng cổng `5433` trên máy. Dừng bằng `docker compose down` để giữ dữ liệu. Xem [hướng dẫn Docker](docs/DOCKER.md) để đổi cổng, cập nhật code và chạy kiểm thử.
 
 ## Cấu trúc dự án
@@ -44,7 +50,7 @@ Mở [cửa hàng](http://localhost:5173/), [trang quản trị](http://localhos
 
 [Thiết kế PostgreSQL và 4 sơ đồ ERD](docs/THIET-KE-DATABASE.md) · [Lược đồ minh họa ban đầu](database/schema.sql) · [Kiểm thử SQL](database/smoke-test.sql)
 
-Database ứng dụng sau Flyway V5 có **21 bảng và 3 view**, chưa tính bảng lịch sử Flyway. [Sơ đồ tổng quan](images/07-quan-he-du-lieu.svg) và `schema.sql` mô tả 18 bảng ban đầu, trước khi thêm hai bảng phiên đăng nhập và bảng [khôi phục mật khẩu qua email](docs/tv1-user-auth/README.md#4-khôi-phục-mật-khẩu-qua-gmail). Chỉ nạp `schema.sql` vào database thử riêng để kiểm tra thiết kế ban đầu. Xem mục 7 trong tài liệu thiết kế.
+Database ứng dụng áp dụng Flyway **V1–V8** (23 bảng và 3 view, chưa tính bảng lịch sử Flyway): gồm 21 bảng sau V5, dữ liệu danh mục V6, `checkout_quotes` (V7) và `newsletter_subscriptions` (V8). [Sơ đồ tổng quan](images/07-quan-he-du-lieu.svg) và `schema.sql` mô tả 18 bảng ban đầu, trước khi thêm hai bảng phiên đăng nhập và bảng [khôi phục mật khẩu qua email](docs/tv1-user-auth/README.md#4-khôi-phục-mật-khẩu-qua-gmail). Chỉ nạp `schema.sql` vào database thử riêng để kiểm tra thiết kế ban đầu. Xem mục 7 trong tài liệu thiết kế.
 
 ## Quy trình bán hàng
 

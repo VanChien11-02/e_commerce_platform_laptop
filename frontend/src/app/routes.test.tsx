@@ -16,6 +16,8 @@ vi.mock('react-router-dom', async importOriginal => ({
 vi.mock('../features/order/pages/OrdersPage', () => ({ OrdersPage: () => 'ORDER_LIST' }))
 vi.mock('../features/order/pages/OrderDetailPage', () => ({ OrderDetailPage: () => 'ORDER_DETAIL' }))
 vi.mock('../features/review/pages/ReviewPage', () => ({ ReviewPage: () => 'REVIEW' }))
+vi.mock('../features/review/pages/AdminReviewsPage', () => ({ AdminReviewsPage: () => 'ADMIN_REVIEWS' }))
+vi.mock('../features/checkout/pages/AdminMaintenancePage', () => ({ AdminMaintenancePage: () => 'ADMIN_MAINTENANCE' }))
 vi.mock('../features/payment/pages/OrderPaymentPage', () => ({ OrderPaymentPage: () => 'PAYMENT' }))
 vi.mock('../features/cart/pages/CartPage', () => ({ CartPage: () => 'CART' }))
 vi.mock('../features/checkout/pages/CheckoutPage', () => ({ CheckoutPage: () => 'CHECKOUT' }))
@@ -91,6 +93,8 @@ it.each([
   ['/checkout', 'CUSTOMER', 'CHECKOUT', 'cart,voucher,checkout,order'],
   ['/admin/payments', 'ADMIN', 'ADMIN_PAYMENTS', 'order,payment'],
   ['/admin/vouchers', 'ADMIN', 'VOUCHERS', 'voucher'],
+  ['/admin/reviews', 'ADMIN', 'ADMIN_REVIEWS', 'review'],
+  ['/admin/maintenance', 'ADMIN', 'ADMIN_MAINTENANCE', 'checkout'],
 ] as const)('mở %s khi đủ API thật và đúng vai trò', (path, role, page, modules) => {
   expectUnavailable(visit(path, role, 'auth,user,order'), page)
   expect(visit(path, role, 'order,review,payment,cart,checkout,catalog,inventory,voucher')).toBe(page)

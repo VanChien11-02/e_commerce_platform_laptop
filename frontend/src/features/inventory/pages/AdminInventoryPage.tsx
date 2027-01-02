@@ -1,10 +1,13 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { isModuleMockEnabled } from '../../../shared/api/featureFlags'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { canOpen } from '../../../shared/auth/moduleAccess'
 import { mockStore } from '../../../shared/mock/mockStore'
 import { useStoreVersion } from '../../../shared/mock/useMockStore'
+import { fetchAdminOrders } from '../../order/api'
 import {
   Badge,
   Button,
@@ -65,8 +68,24 @@ export function AdminInventoryPage() {
     void queryClient.invalidateQueries({ queryKey: inventoryQueryKeys.adminProductRoot })
   }
 
+  const canReadHoldingOrders = !isMock && canOpen('orders')
+  const holdingOrdersQuery = useQuery({
+    queryKey: ['admin', 'inventory', 'holding-orders'],
+    queryFn: () => fetchAdminOrders(),
+    enabled: canReadHoldingOrders && holdingModalVariantId !== null,
+    retry: false,
+  })
+
   const holdingOrders =
-    isMock && holdingModalVariantId !== null ? mockStore.getHoldingOrdersForVariant(holdingModalVariantId) : []
+    holdingModalVariantId === null
+      ? []
+      : isMock
+        ? mockStore.getHoldingOrdersForVariant(holdingModalVariantId)
+        : (holdingOrdersQuery.data ?? []).filter(
+            o =>
+              ((o.status === 'PENDING' && o.paymentMethod === 'QR') || o.status === 'CONFIRMED') &&
+              o.items.some(i => i.variantId === holdingModalVariantId),
+          )
   const holdingSku = holdingModalVariantId !== null ? (rows.find(r => r.variantId === holdingModalVariantId)?.sku ?? '') : ''
 
   const activeError =
@@ -316,30 +335,54 @@ export function AdminInventoryPage() {
         title={`Các đơn hàng đang giữ SKU ${holdingSku}`}
       >
         <div className="space-y-2.5 text-xs">
-          {!isMock ? (
+          {!isMock && !canReadHoldingOrders ? (
             <p className="text-slate-600 leading-relaxed">
-              API tra cứu danh sách đơn đang giữ theo từng SKU thuộc module đơn hàng (TV3) nên chưa mở trên trang kho.
-              Vui lòng kiểm tra các đơn ở trạng thái <strong>PENDING</strong> / <strong>CONFIRMED</strong> tại trang{' '}
-              <strong>Đơn hàng (/admin/orders)</strong>.
+              Module đơn hàng chưa được bật trong cấu hình hiện tại. Vui lòng bật <code className="font-code">order</code>{' '}
+              để tra cứu trực tiếp danh sách đơn đang giữ hàng.
             </p>
+          ) : !isMock && holdingOrdersQuery.isPending ? (
+            <p role="status" className="text-slate-500 py-2">Đang tải danh sách đơn đang giữ SKU {holdingSku}...</p>
+          ) : !isMock && holdingOrdersQuery.error ? (
+            <div className="space-y-2">
+              <ErrorBanner message={formatApiError(holdingOrdersQuery.error)} />
+              <Button size="sm" variant="outline" onClick={() => void holdingOrdersQuery.refetch()}>
+                Thử lại
+              </Button>
+            </div>
           ) : holdingOrders.length === 0 ? (
             <p className="text-slate-500">Hiện không còn đơn nào giữ SKU này.</p>
           ) : (
-            holdingOrders.map(o => (
-              <div key={o.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
-                <div>
-                  <strong className="font-code text-slate-900">{o.orderCode}</strong>
-                  <span className="ml-2 text-slate-500">{o.recipientName}</span>
-                  <div className="mt-1 flex gap-1.5">
-                    <Badge tone="blue">{o.paymentMethod}</Badge>
-                    <OrderStatusPill status={o.status} />
+            <>
+              {holdingOrders.map(o => (
+                <div key={o.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                  <div>
+                    <strong className="font-code text-slate-900">{o.orderCode}</strong>
+                    <span className="ml-2 text-slate-500">{o.recipientName}</span>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      <Badge tone="blue">{o.paymentMethod}</Badge>
+                      <OrderStatusPill status={o.status} />
+                      <Badge tone={o.status === 'PENDING' ? 'amber' : 'emerald'}>
+                        {o.status === 'PENDING' ? 'Giữ tạm QR' : 'Giữ chắc'}
+                      </Badge>
+                    </div>
                   </div>
+                  <span className="font-code font-bold text-amber-700">
+                    Giữ {o.items.filter(i => i.variantId === holdingModalVariantId).reduce((s, i) => s + i.quantity, 0)} máy
+                  </span>
                 </div>
-                <span className="font-code font-bold text-amber-700">
-                  Giữ {o.items.find(i => i.variantId === holdingModalVariantId)?.quantity ?? 0} máy
-                </span>
-              </div>
-            ))
+              ))}
+              {canOpen('orders') && (
+                <div className="pt-1 text-right">
+                  <Link
+                    to="/admin/orders"
+                    onClick={() => setHoldingModalVariantId(null)}
+                    className="font-semibold text-blue-600 hover:underline"
+                  >
+                    Mở trang xử lý đơn hàng →
+                  </Link>
+                </div>
+              )}
+            </>
           )}
         </div>
       </Modal>

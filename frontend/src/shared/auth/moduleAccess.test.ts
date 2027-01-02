@@ -54,6 +54,16 @@ it('mở tổng quan quản trị khi bật đồng thời order, inventory và 
   expect(canOpen('dashboard', configuredModules('', 'false'))).toBe(true)
 })
 
+it('mở kiểm duyệt đánh giá theo review và bảo trì/tích hợp theo checkout hoặc ở demo', () => {
+  expect(canOpen('adminReviews', configuredModules(''))).toBe(true)
+  expect(canOpen('adminReviews', configuredModules('order'))).toBe(false)
+  expect(canOpen('adminReviews', configuredModules('review'))).toBe(true)
+
+  expect(canOpen('maintenance', configuredModules(''))).toBe(true)
+  expect(canOpen('maintenance', configuredModules('voucher'))).toBe(false)
+  expect(canOpen('maintenance', configuredModules('checkout'))).toBe(true)
+})
+
 it('opens implemented TV2 and payment APIs through the shared menu/route policy', () => {
   const all=configuredModules('auth,user,cart,voucher,checkout,order,payment')
   for(const feature of ['cart','voucher','checkout','payment'] as const) expect(canOpen(feature,all)).toBe(true)

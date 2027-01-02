@@ -31,6 +31,8 @@ describe('Module routes (all 20 storefront & admin screens)', () => {
     '/admin/payments',
     '/admin/inventory',
     '/admin/suppliers',
+    '/admin/reviews',
+    '/admin/maintenance',
   ])('registers %s', path => {
     const matches = matchRoutes(routes, path)
     expect(matches).not.toBeNull()

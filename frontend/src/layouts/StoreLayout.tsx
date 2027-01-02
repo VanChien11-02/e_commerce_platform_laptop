@@ -2,6 +2,9 @@ import { Laptop, LogOut, Mail, Package, Phone, Search, Shield, ShoppingBag, User
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { isModuleMockEnabled } from '../shared/api/featureFlags'
+import { normalizeApiError } from '../shared/api/httpClient'
+import { subscribeNewsletter } from '../shared/api/newsletterApi'
 import { useAuth } from '../shared/auth/AuthContext'
 import { adminPageEnabled, canOpen } from '../shared/auth/moduleAccess'
 import { cartQueryKey, fetchCart } from '../features/cart/api'
@@ -20,6 +23,7 @@ export function StoreLayout() {
   const isHome = pathname === '/'
   const [searchQuery, setSearchQuery] = useState('')
   const [newsletterEmail, setNewsletterEmail] = useState('')
+  const [newsletterBusy, setNewsletterBusy] = useState(false)
   const qrOpen = isQrWindowOpen()
   const headerRef = useRef<HTMLElement>(null)
 
@@ -37,15 +41,29 @@ export function StoreLayout() {
     window.scrollTo(0, 0)
   }, [pathname])
 
-  const handleNewsletter = (e: FormEvent) => {
+  const handleNewsletter = async (e: FormEvent) => {
     e.preventDefault()
+    if (newsletterBusy) return
     const email = newsletterEmail.trim()
     if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
       toast('Vui lòng nhập địa chỉ email hợp lệ để đăng ký nhận ưu đãi.', 'error')
       return
     }
-    setNewsletterEmail('')
-    toast(`Đã ghi nhận email ${email} nhận thông báo ưu đãi cuối tuần (mô phỏng).`, 'success')
+    setNewsletterBusy(true)
+    try {
+      const result = await subscribeNewsletter(email)
+      setNewsletterEmail('')
+      toast(
+        result.alreadySubscribed
+          ? `Email ${result.email} đã có trong danh sách nhận ưu đãi cuối tuần.`
+          : `Đã lưu email ${result.email} nhận thông báo ưu đãi cuối tuần.`,
+        'success',
+      )
+    } catch (err) {
+      toast(normalizeApiError(err).message, 'error')
+    } finally {
+      setNewsletterBusy(false)
+    }
   }
 
   const admin = user?.role === 'ADMIN'
@@ -253,12 +271,13 @@ export function StoreLayout() {
             {/* Column 4: Newsletter signup */}
             <div className="border-t border-slate-700/70 pt-6">
               <h3 className="text-base font-semibold leading-snug text-sky-300">
-                Đăng ký nhận ưu đãi laptop cuối tuần (mô phỏng)
+                Đăng ký nhận ưu đãi laptop cuối tuần{isModuleMockEnabled('auth') ? ' (mô phỏng)' : ''}
               </h3>
-              <form onSubmit={handleNewsletter} className="mt-5 space-y-3">
+              <form onSubmit={e => void handleNewsletter(e)} className="mt-5 space-y-3">
                 <input
                   type="email"
                   value={newsletterEmail}
+                  disabled={newsletterBusy}
                   onChange={e => setNewsletterEmail(e.target.value)}
                   placeholder="Email của bạn"
                   className="font-code w-full rounded-md border border-slate-700/90 bg-slate-950/60 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
@@ -266,9 +285,10 @@ export function StoreLayout() {
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    className="rounded-md bg-white px-5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-100 cursor-pointer"
+                    disabled={newsletterBusy}
+                    className="rounded-md bg-white px-5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-100 disabled:opacity-60 cursor-pointer"
                   >
-                    Đăng ký
+                    {newsletterBusy ? 'Đang gửi...' : 'Đăng ký'}
                   </button>
                 </div>
               </form>

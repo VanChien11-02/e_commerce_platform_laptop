@@ -1,7 +1,7 @@
 import { configuredModules } from '../api/featureFlags'
 
-export type AccessFeature = 'users' | 'orders' | 'orderReview' | 'productReviews'
-  | 'payment' | 'cart' | 'checkout' | 'productsAdmin' | 'inventory' | 'voucher' | 'dashboard'
+export type AccessFeature = 'users' | 'orders' | 'orderReview' | 'productReviews' | 'adminReviews'
+  | 'payment' | 'cart' | 'checkout' | 'productsAdmin' | 'inventory' | 'voucher' | 'dashboard' | 'maintenance'
 
 export function canOpen(
   feature: AccessFeature,
@@ -15,6 +15,7 @@ export function canOpen(
     case 'orders': return modules.has('order')
     case 'orderReview': return modules.has('order') && modules.has('review')
     case 'productReviews': return modules.has('catalog') && modules.has('review')
+    case 'adminReviews': return modules.has('review')
     case 'productsAdmin': return modules.has('catalog') && modules.has('inventory')
     case 'inventory': return modules.has('catalog') && modules.has('inventory')
     case 'cart': return modules.has('cart')
@@ -22,6 +23,7 @@ export function canOpen(
     case 'checkout': return ['cart','voucher','checkout','order'].every(module=>modules.has(module))
     case 'payment': return modules.has('order') && modules.has('payment')
     case 'dashboard': return modules.has('order') && modules.has('inventory') && modules.has('payment')
+    case 'maintenance': return modules.has('checkout')
     default: return false
   }
 }
@@ -35,6 +37,8 @@ export const adminFeature: Partial<Record<string, AccessFeature>> = {
   '/admin/inventory': 'inventory',
   '/admin/suppliers': 'inventory',
   '/admin/vouchers': 'voucher',
+  '/admin/reviews': 'adminReviews',
+  '/admin/maintenance': 'maintenance',
 }
 
 export function adminPageEnabled(path: string): boolean {
