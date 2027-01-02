@@ -14,6 +14,8 @@ Cửa hàng bán lẻ trực tiếp cho người tiêu dùng (B2C). Khách lọc
 
 **[Bàn giao và nghiệm thu TV2 hiện tại](docs/tv2-handoff/README.md)** · [15 thao tác API, DTO và ví dụ checkout đầy đủ](docs/tv2-handoff/API.md), ma trận kiểm thử, ảnh A32/COD/QR, lệnh nghiệm thu trên database riêng và các giới hạn tích hợp còn lại.
 
+**[AI Customer Support Chatbox (Google Gemini API + Zalo)](docs/AI-CHATBOX.md)** · Trợ lý tư vấn bán laptop nổi ở góc dưới bên phải cửa hàng, truy vấn sản phẩm/giá/tồn kho thật từ PostgreSQL, so sánh laptop trực quan, nhớ ngữ cảnh hội thoại và chuyển tiếp nhân viên qua Zalo. Cấu hình `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_CHAT_ENABLED`, `ZALO_SUPPORT_URL`, `ZALO_SUPPORT_PHONE` trong `.env` (chỉ ở backend, xem [.env.example](.env.example)).
+
 ## Quy định Git bắt buộc
 
 **Mỗi nhiệm vụ phải bắt đầu trên một nhánh mới từ `main` đã cập nhật.** Không code, commit hoặc push trực tiếp lên `main`. Push nhánh của mình, mở pull request vào `main` và chỉ merge khi **Build and test** của commit mới nhất đã đạt.

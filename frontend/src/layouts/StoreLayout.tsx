@@ -13,6 +13,7 @@ import { useStoreVersion } from '../shared/mock/useMockStore'
 import { useToast } from '../shared/ui'
 import { isQrWindowOpen } from '../shared/utils/vnClock'
 import { DemoControlBar } from './DemoControlBar'
+import { AiChatWidget } from '../features/ai-chat/components/AiChatWidget'
 
 export function StoreLayout() {
   const mockVersion = useStoreVersion()
@@ -364,6 +365,7 @@ export function StoreLayout() {
         </div>
       </footer>
 
+      <AiChatWidget />
       <DemoControlBar />
     </div>
   )
