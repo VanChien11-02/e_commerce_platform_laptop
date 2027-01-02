@@ -73,7 +73,8 @@ app:
     receiving-account: ${PAYMENT_RECEIVING_ACCOUNT:VCB-1029384756}
     account-holder: ${PAYMENT_ACCOUNT_HOLDER:CONG TY LAPTOP STORE DEMO}
     support-phone: ${PAYMENT_SUPPORT_PHONE:1900 1234 (Mô phỏng)}
-    vietqr-bank-bin: ${PAYMENT_VIETQR_BANK_BIN:}
+    vietqr-bank-bin: ${PAYMENT_VIETQR_BANK_BIN:970436}
+    vietqr-template: ${PAYMENT_VIETQR_TEMPLATE:compact2}
     scheduler:
       enabled: ${PAYMENT_SCHEDULER_ENABLED:true}
       fixed-delay-ms: ${PAYMENT_EXPIRY_DELAY_MS:60000}

@@ -214,6 +214,13 @@ export function AdminMaintenancePage() {
           </div>
           <p className="text-slate-600">
             {integrations?.payment.bankName} · <code className="font-code font-bold">{integrations?.payment.accountNumber}</code>
+            {integrations?.payment.vietqrBankBin ? (
+              <>
+                {' '}· VietQR BIN <code className="font-code font-bold text-blue-700">{integrations.payment.vietqrBankBin}</code>
+              </>
+            ) : (
+              ' · Chưa đặt BIN VietQR'
+            )}
           </p>
           <p className="text-slate-500">
             Chủ TK: {integrations?.payment.accountHolder} · Khung giờ: {integrations?.payment.qrWindow}

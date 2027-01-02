@@ -71,7 +71,7 @@ public class SystemIntegrationsController {
             && hasText(env.getProperty("app.mail.password"));
         boolean otpKeyConfigured = hasText(env.getProperty("app.mail.otp-secret-key"));
 
-        String vietqrBankBin = env.getProperty("app.payment.vietqr-bank-bin", "").trim();
+        String vietqrBankBin = paymentProperties.vietqrBankBin() == null ? "" : paymentProperties.vietqrBankBin().trim();
 
         return new SystemIntegrationsStatus(
             new DeliveryStatus(provider, originAddress, policyVersion, googleConfigured),

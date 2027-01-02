@@ -78,6 +78,7 @@ public class PaymentService {
     private final PaymentClock paymentClock;
     private final OrderPaymentPort orderPaymentPort;
     private final BankTransactionRepository bankTransactionRepository;
+    private final VietQrService vietQrService;
     private final TransactionTemplate requiresNewTx;
 
     public PaymentService(
@@ -87,10 +88,30 @@ public class PaymentService {
         BankTransactionRepository bankTransactionRepository,
         PlatformTransactionManager transactionManager
     ) {
+        this(
+            paymentProperties,
+            paymentClock,
+            orderPaymentPort,
+            bankTransactionRepository,
+            new VietQrService(),
+            transactionManager
+        );
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PaymentService(
+        PaymentProperties paymentProperties,
+        PaymentClock paymentClock,
+        OrderPaymentPort orderPaymentPort,
+        BankTransactionRepository bankTransactionRepository,
+        VietQrService vietQrService,
+        PlatformTransactionManager transactionManager
+    ) {
         this.paymentProperties = paymentProperties;
         this.paymentClock = paymentClock;
         this.orderPaymentPort = orderPaymentPort;
         this.bankTransactionRepository = bankTransactionRepository;
+        this.vietQrService = vietQrService;
         this.requiresNewTx = new TransactionTemplate(transactionManager);
         this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.requiresNewTx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -136,7 +157,7 @@ public class PaymentService {
             detail.holdUntil(),
             detail.reportedAt(),
             OrderMoneyResponse.fromView(detail.money()),
-            toBankInfo(),
+            toBankInfo(detail.totalDue(), detail.transferCode(), waitingTransfer),
             serverNow,
             waitingTransfer,
             waitingTransfer,
@@ -766,13 +787,26 @@ public class PaymentService {
         return List.copyOf(uniqueIds);
     }
 
-    private BankInfoResponse toBankInfo() {
+    private BankInfoResponse toBankInfo(Long amountVnd, String transferCode, boolean qrVisible) {
+        VietQrService.VietQrData vietQr = vietQrService.buildForTransfer(
+            paymentProperties.vietqrBankBin(),
+            paymentProperties.accountNumber(),
+            paymentProperties.accountHolder(),
+            paymentProperties.vietqrTemplate(),
+            amountVnd,
+            transferCode,
+            qrVisible
+        );
         return new BankInfoResponse(
             paymentProperties.bankName(),
             paymentProperties.accountNumber(),
             paymentProperties.receivingAccount(),
             paymentProperties.accountHolder(),
-            paymentProperties.supportPhone()
+            paymentProperties.supportPhone(),
+            vietQr.bankBin(),
+            vietQr.template(),
+            vietQr.imageUrl(),
+            vietQr.payload()
         );
     }
 
